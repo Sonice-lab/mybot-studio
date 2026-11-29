@@ -1,0 +1,44 @@
+# EC2에서 실행하는 배포용 compose 파일 (저장소 루트에 둡니다)
+# A안: EC2 한 대에서 앱 + MySQL 컨테이너를 함께 실행 (RDS 미사용)
+# MySQL 포트(3306)는 외부에 열지 않고, app 컨테이너만 내부 네트워크로 접속합니다.
+# 비밀번호 같은 값은 EC2의 같은 폴더에 있는 .env 파일에서 읽습니다. .env는 커밋하지 않습니다.
+#
+# .env 예시
+#   MYSQL_DATABASE=teamdb
+#   MYSQL_USER=team
+#   MYSQL_PASSWORD=바꿀것
+#   MYSQL_ROOT_PASSWORD=바꿀것
+services:
+  app:
+    image: ${IMAGE}            # cd.yml이 배포할 이미지 이름을 넣어 줍니다
+    restart: always
+    ports:
+      - "80:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: Asia/Seoul
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql-data:
