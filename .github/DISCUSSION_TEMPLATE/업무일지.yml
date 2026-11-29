@@ -10,7 +10,7 @@ body:
     id: done
     attributes:
       label: 오늘 한 일
-      description: 이슈·PR 번호를 함께 적어 주세요
+      description: 이슈·PR 주소를 붙여 넣으면 제목과 상태 아이콘이 함께 보입니다 (#번호만 적어도 연결됨)
       placeholder: |
         - #12 게시글 수정 API 구현 → PR #15 리뷰 요청
         - #13 수정 화면(Mustache) 에이전트로 초안 작성
@@ -20,6 +20,7 @@ body:
     id: todo
     attributes:
       label: 내일 할 일
+      description: Projects 보드에서 필터 assignee:@me 로 내 카드를 보고 적으면 빠릅니다
       placeholder: |
         - #15 리뷰 반영
         - #14 게시글 삭제 API 시작
