@@ -20,7 +20,7 @@ body:
     id: todo
     attributes:
       label: 내일 할 일
-      description: Projects 보드에서 필터 assignee:@me 로 내 카드를 보고 적으면 빠릅니다
+      description: "Projects 보드 필터에 `assignee:@me` 를 입력해 내 카드를 보고 적으면 빠릅니다"
       placeholder: |
         - #15 리뷰 반영
         - #14 게시글 삭제 API 시작
