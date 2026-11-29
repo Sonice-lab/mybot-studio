@@ -1,0 +1,55 @@
+name: 작업
+description: 기능 개발·설계·문서 등 작업 카드 1장
+title: "[파트] 동사 + 대상"
+labels: []
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: 파트
+      options:
+        - 회원·인증
+        - 핵심 도메인 A
+        - 핵심 도메인 B
+        - 인프라·DB
+        - 화면(에이전트)
+        - 문서·기획
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: 작업 유형
+      options:
+        - 기획·설계
+        - 백엔드
+        - 프론트(에이전트)
+        - DB
+        - 배포·인프라
+        - 테스트
+        - 문서
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 작업 내용
+      placeholder: 무엇을 만들거나 바꾸는지
+    validations:
+      required: true
+  - type: textarea
+    id: checklist
+    attributes:
+      label: 완료 조건
+      value: |
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+  - type: input
+    id: due
+    attributes:
+      label: 마감일
+      placeholder: "12/10"
+    validations:
+      required: true

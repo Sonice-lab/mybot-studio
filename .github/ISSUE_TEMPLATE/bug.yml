@@ -1,0 +1,34 @@
+name: 버그
+description: 동작 오류 신고
+title: "[버그] 증상 한 줄"
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 증상
+      placeholder: 어떤 화면/요청에서 무엇이 잘못되는지
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 방법
+      value: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 동작
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 에러 메시지·로그
+      render: text
+    validations:
+      required: false

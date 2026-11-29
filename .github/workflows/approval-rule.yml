@@ -1,0 +1,72 @@
+# 승인 규칙 검사
+#  - 팀원이 올린 PR  → 팀장(TEAM_LEAD)의 승인이 있어야 통과
+#  - 팀장이 올린 PR  → 팀장이 아닌 팀원 1명 이상의 승인이 있어야 통과
+# 이 검사(approval-rule)를 main ruleset의 "필수 상태 검사"로 등록하면,
+# 통과하지 못한 PR은 누구도 머지할 수 없습니다.
+#
+# 준비: Settings → Secrets and variables → Actions → Variables 탭
+#       → New repository variable: 이름 TEAM_LEAD, 값 = 팀장 GitHub 아이디
+name: approval-rule
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [ main ]
+  pull_request_review:
+    types: [submitted, dismissed, edited]
+
+permissions:
+  pull-requests: read
+  contents: read
+
+jobs:
+  approval-rule:
+    if: github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 승인 규칙 확인
+        uses: actions/github-script@v7
+        env:
+          TEAM_LEAD: ${{ vars.TEAM_LEAD }}
+        with:
+          script: |
+            const lead = (process.env.TEAM_LEAD || '').toLowerCase();
+            if (!lead) {
+              core.setFailed('저장소 변수 TEAM_LEAD(팀장 GitHub 아이디)가 설정되지 않았습니다.');
+              return;
+            }
+            const pr = context.payload.pull_request;
+            const author = pr.user.login.toLowerCase();
+            const headSha = pr.head.sha;
+
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: pr.number,
+            });
+
+            // 리뷰어별 가장 최근 의견만 사용 (COMMENTED는 제외)
+            const latest = {};
+            for (const r of reviews) {
+              if (!r.user || r.state === 'COMMENTED') continue;
+              latest[r.user.login.toLowerCase()] = r;
+            }
+            // 마지막 커밋 이후의 승인만 인정 (승인 뒤 코드가 바뀌면 다시 승인 필요)
+            const approvers = Object.entries(latest)
+              .filter(([, r]) => r.state === 'APPROVED' && r.commit_id === headSha)
+              .map(([login]) => login);
+
+            core.info(`작성자: ${author} / 팀장: ${lead} / 승인한 사람: ${approvers.join(', ') || '없음'}`);
+
+            if (author === lead) {
+              const teammateApproved = approvers.some(a => a !== lead);
+              if (!teammateApproved) {
+                core.setFailed('팀장 PR입니다. 팀원 1명 이상의 승인(Approve)이 필요합니다.');
+              } else {
+                core.info('통과: 팀원이 승인한 팀장 PR입니다. 팀원 누구나 머지할 수 있습니다.');
+              }
+            } else {
+              if (!approvers.includes(lead)) {
+                core.setFailed('팀원 PR입니다. 팀장의 승인(Approve)이 필요합니다. 머지는 팀장이 합니다.');
+              } else {
+                core.info('통과: 팀장이 승인했습니다. 팀장이 머지해 주세요.');
+              }
+            }
