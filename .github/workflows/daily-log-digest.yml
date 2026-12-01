@@ -1,0 +1,130 @@
+# 업무일지 모음
+#  - 팀원이 Discussions "📓 Daily Log"(daily-log)에 양식으로 글을 쓰거나 고치면
+#  - 같은 날짜의 "[YYMMDD] 팀 업무일지 모음" 글(daily-summary 카테고리)에 댓글로 자동 복사합니다.
+#  - 원래 글을 고치면 모음 글의 댓글도 같이 고쳐집니다 (사람당 댓글 1개).
+#
+# 준비: Discussions → 카테고리 연필(✏️) → New category
+#       이름 "🗂️ Daily Summary" (slug: daily-summary), 형식 Open-ended discussion
+name: daily-log-digest
+
+on:
+  discussion:
+    types: [created, edited]
+
+permissions:
+  discussions: write
+  contents: read
+
+# 두 사람이 동시에 글을 올려도 모음 글이 두 개 생기지 않도록 한 번에 하나씩 처리
+concurrency:
+  group: daily-log-digest
+  cancel-in-progress: false
+
+env:
+  SOURCE_SLUG: daily-log
+  SUMMARY_SLUG: daily-summary
+
+jobs:
+  digest:
+    if: github.event.discussion.category.slug == 'daily-log'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 모음 글에 업무일지 복사
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const d = context.payload.discussion;
+            const repo = context.payload.repository;
+            const owner = repo.owner.login;
+            const name = repo.name;
+
+            // 1. 날짜: 제목의 [YYMMDD], 없으면 글 작성 시각(한국 시간)
+            const m = (d.title || '').match(/\[(\d{6})\]/);
+            let ymd;
+            if (m) {
+              ymd = m[1];
+            } else {
+              const kst = new Date(new Date(d.created_at).getTime() + 9 * 60 * 60 * 1000);
+              ymd = kst.toISOString().slice(2, 10).replace(/-/g, '');
+            }
+            const summaryTitle = `[${ymd}] 팀 업무일지 모음`;
+
+            // 2. 모음 카테고리 찾기
+            const cat = await github.graphql(`
+              query($owner: String!, $name: String!) {
+                repository(owner: $owner, name: $name) {
+                  discussionCategories(first: 50) { nodes { id slug } }
+                }
+              }`, { owner, name });
+            const summaryCat = cat.repository.discussionCategories.nodes
+              .find(c => c.slug === process.env.SUMMARY_SLUG);
+            if (!summaryCat) {
+              core.setFailed(`Discussions에 slug가 '${process.env.SUMMARY_SLUG}'인 카테고리가 없습니다.`);
+              return;
+            }
+
+            // 3. 같은 날짜의 모음 글 찾기 → 없으면 만들기
+            const list = await github.graphql(`
+              query($owner: String!, $name: String!, $cat: ID!) {
+                repository(owner: $owner, name: $name) {
+                  discussions(first: 30, categoryId: $cat,
+                              orderBy: { field: CREATED_AT, direction: DESC }) {
+                    nodes { id title url }
+                  }
+                }
+              }`, { owner, name, cat: summaryCat.id });
+            let summary = list.repository.discussions.nodes.find(x => x.title === summaryTitle);
+
+            if (!summary) {
+              const intro = [
+                `📓 **${ymd}** 팀 업무일지를 한곳에 모은 글입니다.`,
+                '',
+                '- 각자 Daily Log 양식으로 쓴 글이 아래 **댓글**로 자동 복사됩니다.',
+                '- 원래 글을 고치면 여기 댓글도 같이 바뀝니다. **여기서 직접 고치지 마세요.**',
+                '- 이 글에서 댓글로 질문하거나 답해도 됩니다.',
+              ].join('\n');
+              const created = await github.graphql(`
+                mutation($repo: ID!, $cat: ID!, $title: String!, $body: String!) {
+                  createDiscussion(input: { repositoryId: $repo, categoryId: $cat,
+                                            title: $title, body: $body }) {
+                    discussion { id title url }
+                  }
+                }`, { repo: repo.node_id, cat: summaryCat.id, title: summaryTitle, body: intro });
+              summary = created.createDiscussion.discussion;
+              core.info(`모음 글 생성: ${summary.url}`);
+            }
+
+            // 4. 댓글 내용 (양식 제목 ### → #### 로 한 단계 낮춤)
+            const marker = `<!-- daily-log-src:${d.node_id} -->`;
+            const content = (d.body || '').replace(/^### /gm, '#### ');
+            const body = [
+              `### 👤 ${d.user.login} · [원문 #${d.number}](${d.html_url})`,
+              '',
+              content,
+              '',
+              marker,
+            ].join('\n');
+
+            // 5. 이 글에서 복사한 댓글이 이미 있으면 고치고, 없으면 새로 달기
+            const comments = await github.graphql(`
+              query($id: ID!) {
+                node(id: $id) {
+                  ... on Discussion { comments(first: 100) { nodes { id body } } }
+                }
+              }`, { id: summary.id });
+            const existing = comments.node.comments.nodes.find(c => c.body.includes(marker));
+
+            if (existing) {
+              await github.graphql(`
+                mutation($id: ID!, $body: String!) {
+                  updateDiscussionComment(input: { commentId: $id, body: $body }) { comment { id } }
+                }`, { id: existing.id, body });
+              core.info('모음 글 댓글을 고쳤습니다.');
+            } else {
+              await github.graphql(`
+                mutation($id: ID!, $body: String!) {
+                  addDiscussionComment(input: { discussionId: $id, body: $body }) { comment { id } }
+                }`, { id: summary.id, body });
+              core.info('모음 글에 댓글을 달았습니다.');
+            }
+            core.summary.addRaw(`업무일지 #${d.number} → ${summary.url}`).write();
