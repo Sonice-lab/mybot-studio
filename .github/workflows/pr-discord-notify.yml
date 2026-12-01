@@ -1,0 +1,73 @@
+# PR 디스코드 알림
+#  - PR이 새로 열리거나(초안이 아닌 경우), 초안에서 "리뷰 준비 완료"로 바뀌거나, 다시 열릴 때만 알립니다.
+#  - 커밋 추가·수정·라벨·리뷰·머지는 알리지 않습니다.
+#
+# 준비: Settings → Secrets and variables → Actions → New repository secret
+#       이름 DISCORD_WEBHOOK_URL, 값 = 디스코드 채널 웹후크 주소 (채팅·코드에 붙여 넣지 말 것)
+name: pr-discord-notify
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    branches: [ dev, main ]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    # 초안(Draft) PR은 열 때 알리지 않고, "Ready for review"로 바꿀 때 알림
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: 디스코드로 PR 알림 보내기
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ACTION: ${{ github.event.action }}
+          TITLE: ${{ github.event.pull_request.title }}
+          URL: ${{ github.event.pull_request.html_url }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          REVIEWERS: ${{ join(github.event.pull_request.requested_reviewers.*.login, ', ') }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_WEBHOOK_URL Secret이 없어 알림을 건너뜁니다."
+            exit 0
+          fi
+
+          case "$ACTION" in
+            opened)           LABEL="🆕 새 PR" ;;
+            reopened)         LABEL="🔁 다시 열린 PR" ;;
+            ready_for_review) LABEL="👀 리뷰 준비 완료" ;;
+            *)                LABEL="PR" ;;
+          esac
+
+          # 대상 브랜치별 색: dev 파랑, main(배포·hotfix) 빨강
+          if [ "$BASE" = "main" ]; then COLOR=15158332; else COLOR=3447003; fi
+          REVIEWERS_TEXT="${REVIEWERS:-지정 안 됨}"
+
+          PAYLOAD=$(jq -n \
+            --arg label "$LABEL" --arg title "$TITLE" --arg url "$URL" --arg num "$NUMBER" \
+            --arg author "$AUTHOR" --arg head "$HEAD" --arg base "$BASE" \
+            --arg reviewers "$REVIEWERS_TEXT" --argjson color "$COLOR" \
+            '{
+              username: "GitHub PR",
+              allowed_mentions: { parse: [] },
+              embeds: [{
+                title: ("#" + $num + " " + $title),
+                url: $url,
+                color: $color,
+                author: { name: $label },
+                fields: [
+                  { name: "작성자", value: $author, inline: true },
+                  { name: "브랜치", value: ("`" + $head + "` → `" + $base + "`"), inline: true },
+                  { name: "리뷰어", value: $reviewers, inline: true }
+                ]
+              }]
+            }')
+
+          curl -sS -f -X POST -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK" \
+            && echo "디스코드 알림 전송 완료" \
+            || echo "::warning::디스코드 알림 전송에 실패했습니다 (웹후크 주소 확인)."

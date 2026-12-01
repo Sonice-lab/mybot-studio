@@ -1,4 +1,5 @@
 # 승인 규칙 검사
+#  - 대상: dev로 가는 PR(기능·버그 수정)과 main으로 가는 PR(배포·hotfix) 모두
 #  - 팀원이 올린 PR  → 팀장(TEAM_LEAD)의 승인이 있어야 통과
 #  - 팀장이 올린 PR  → 팀장이 아닌 팀원 1명 이상의 승인이 있어야 통과
 #
@@ -6,7 +7,7 @@
 #  - PR을 만들 때·커밋을 올릴 때·리뷰를 남길 때마다 이 워크플로가 실행됩니다.
 #  - 실행될 때마다 PR 마지막 커밋에 "approval-rule" 상태 하나를 성공/실패로 **덮어씁니다**.
 #    (예전처럼 실행 기록이 여러 개 남아, 먼저 실패한 기록이 머지를 막는 일이 없습니다)
-#  - main ruleset의 필수 검사 "approval-rule"은 이 상태를 봅니다.
+#  - main·dev ruleset의 필수 검사 "approval-rule"은 이 상태를 봅니다.
 #
 # 준비: Settings → Secrets and variables → Actions → Variables 탭
 #       → TEAM_LEAD = 팀장 GitHub 아이디
@@ -14,8 +15,8 @@ name: approval-rule
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
-    branches: [ main ]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+    branches: [ main, dev ]
   pull_request_review:
     types: [submitted, dismissed, edited]
 
@@ -31,7 +32,7 @@ concurrency:
 
 jobs:
   update-status:
-    if: github.event.pull_request.base.ref == 'main'
+    if: contains(fromJSON('["main","dev"]'), github.event.pull_request.base.ref)
     runs-on: ubuntu-latest
     steps:
       - name: 승인 규칙 확인 → approval-rule 상태 갱신
