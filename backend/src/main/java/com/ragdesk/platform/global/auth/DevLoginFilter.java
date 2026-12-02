@@ -15,7 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 // 개발용 가짜 로그인 (local·test 프로파일에서만 SecurityConfig가 등록, 운영에서는 없음)
-// 요청 헤더로 로그인한 척: X-Dev-User-Id: 1, X-Dev-Role: CLIENT 또는 OPERATOR (생략 시 CLIENT)
+// 요청 헤더로 로그인한 척: X-Dev-User-Id: 1, X-Dev-Role: CLIENT 또는 ADMIN (생략 시 CLIENT)
 // shortcut: 회원 테이블 존재 여부를 확인하지 않음, 구글 로그인(JWT) PR에서 이 필터를 삭제하고 교체
 // 빈(@Component)으로 만들지 않는 이유: 빈이면 서블릿 필터로도 자동 등록되어 프로파일과 상관없이 실행됨
 public class DevLoginFilter extends OncePerRequestFilter {

@@ -39,7 +39,8 @@ class GlobalExceptionHandlerTest {
     void notLoggedInReturns401InCommonFormat() throws Exception {
         mockMvc.perform(get("/test/me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist())
                 .andExpect(jsonPath("$.message").value("로그인이 필요합니다."))
                 .andExpect(jsonPath("$.requestId").isNotEmpty())
                 .andExpect(header().exists(RequestIdFilter.HEADER));
@@ -47,10 +48,10 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void devLoginGivesCurrentUserAndRole() throws Exception {
-        mockMvc.perform(get("/test/me").header("X-Dev-User-Id", "7").header("X-Dev-Role", "OPERATOR"))
+        mockMvc.perform(get("/test/me").header("X-Dev-User-Id", "7").header("X-Dev-Role", "ADMIN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value("7"))
-                .andExpect(jsonPath("$.data.role").value("OPERATOR"));
+                .andExpect(jsonPath("$.data.role").value("ADMIN"));
     }
 
     @Test
@@ -64,13 +65,13 @@ class GlobalExceptionHandlerTest {
     void invalidDevLoginHeaderIsTreatedAsNotLoggedIn() throws Exception {
         mockMvc.perform(get("/test/me").header("X-Dev-User-Id", "abc"))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/test/me").header("X-Dev-User-Id", "1").header("X-Dev-Role", "ADMIN"))
+        mockMvc.perform(get("/test/me").header("X-Dev-User-Id", "1").header("X-Dev-Role", "OPERATOR"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void operatorOnlyPathRejectsClientWith403() throws Exception {
-        mockMvc.perform(get("/test/operator-only").header("X-Dev-User-Id", "1").header("X-Dev-Role", "CLIENT"))
+    void adminOnlyPathRejectsClientWith403() throws Exception {
+        mockMvc.perform(get("/test/admin-only").header("X-Dev-User-Id", "1").header("X-Dev-Role", "CLIENT"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
@@ -79,7 +80,7 @@ class GlobalExceptionHandlerTest {
     void businessExceptionUsesItsErrorCode() throws Exception {
         mockMvc.perform(get("/test/business").header("X-Dev-User-Id", "1"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CONFLICT"));
+                .andExpect(jsonPath("$.code").value("INVALID_STATE"));
     }
 
     @Test
@@ -87,8 +88,9 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(post("/test/valid").with(csrf()).header("X-Dev-User-Id", "1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("name: ")));
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("name"))
+                .andExpect(jsonPath("$.fieldErrors[0].message").isNotEmpty());
     }
 
     @Test
@@ -103,7 +105,14 @@ class GlobalExceptionHandlerTest {
     void unknownPathReturns404() throws Exception {
         mockMvc.perform(get("/test/nothing-here").header("X-Dev-User-Id", "1"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void tooLargeUploadReturns413() throws Exception {
+        mockMvc.perform(get("/test/too-large").header("X-Dev-User-Id", "1"))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
     }
 
     @Test
@@ -128,22 +137,27 @@ class GlobalExceptionHandlerTest {
             return ApiResponse.of(new MeResponse(String.valueOf(loginUser.id()), loginUser.role()));
         }
 
-        @GetMapping("/test/operator-only")
-        ApiResponse<String> operatorOnly(@AuthenticationPrincipal LoginUser loginUser) {
-            if (loginUser.role() != Role.OPERATOR) {
-                throw new org.springframework.security.access.AccessDeniedException("운영자 전용");
+        @GetMapping("/test/admin-only")
+        ApiResponse<String> adminOnly(@AuthenticationPrincipal LoginUser loginUser) {
+            if (loginUser.role() != Role.ADMIN) {
+                throw new org.springframework.security.access.AccessDeniedException("운영자(ADMIN) 전용");
             }
             return ApiResponse.of("ok");
         }
 
         @GetMapping("/test/business")
         ApiResponse<String> business() {
-            throw new BusinessException(CommonErrorCode.CONFLICT);
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
 
         @PostMapping("/test/valid")
         ApiResponse<String> valid(@Valid @RequestBody NameRequest request) {
             return ApiResponse.of(request.name());
+        }
+
+        @GetMapping("/test/too-large")
+        ApiResponse<String> tooLarge() {
+            throw new org.springframework.web.multipart.MaxUploadSizeExceededException(20L * 1024 * 1024);
         }
 
         @GetMapping("/test/boom")

@@ -1,5 +1,7 @@
 package com.ragdesk.platform.global.error;
 
+import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -7,7 +9,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -17,7 +18,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 // 모든 예외를 ErrorResponse 한 가지 모양으로 바꿈
 // - 업무 예외: BusinessException
 // - 로그인·권한 실패: SecurityConfig가 이 클래스로 넘겨 줌
-// - 스프링 기본 예외(입력 검증, 404, 405 등): 부모 클래스가 잡고 handleExceptionInternal에서 모양만 바꿈
+// - 스프링 기본 예외(입력 검증, 404, 413 등): 부모 클래스가 잡고 handleExceptionInternal에서 모양만 바꿈
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
@@ -30,7 +31,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException e) {
-        return toResponse(CommonErrorCode.UNAUTHORIZED);
+        return toResponse(CommonErrorCode.UNAUTHENTICATED);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -49,19 +50,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
             HttpStatusCode statusCode, WebRequest request) {
         CommonErrorCode errorCode = CommonErrorCode.from(statusCode);
-        String message = errorCode.message();
-        // @Valid 실패: 어떤 필드가 왜 틀렸는지 첫 번째 항목을 알려 줌 (예: "name: 공백일 수 없습니다")
+        // @Valid 실패: 틀린 필드마다 이름과 이유를 fieldErrors로 알려 줌
+        List<ErrorResponse.FieldErrorItem> fieldErrors = null;
         if (ex instanceof MethodArgumentNotValidException invalid) {
-            FieldError fieldError = invalid.getBindingResult().getFieldError();
-            if (fieldError != null) {
-                message = fieldError.getField() + ": " + fieldError.getDefaultMessage();
-            }
+            fieldErrors = invalid.getBindingResult().getFieldErrors().stream()
+                    .map(error -> new ErrorResponse.FieldErrorItem(error.getField(), error.getDefaultMessage()))
+                    .toList();
         }
-        return ResponseEntity.status(statusCode).headers(headers).body(ErrorResponse.of(errorCode, message));
+        return ResponseEntity.status(statusCode).headers(headers).body(ErrorResponse.of(errorCode, fieldErrors));
     }
 
     private ResponseEntity<ErrorResponse> toResponse(ErrorCode errorCode) {
-        return ResponseEntity.status(errorCode.status()).body(ErrorResponse.of(errorCode, errorCode.message()));
+        return ResponseEntity.status(errorCode.status()).body(ErrorResponse.of(errorCode));
     }
 
 }

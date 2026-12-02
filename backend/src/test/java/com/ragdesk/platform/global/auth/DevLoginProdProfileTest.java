@@ -23,7 +23,7 @@ class DevLoginProdProfileTest {
 
     @Test
     void devLoginHeaderIsIgnoredInProd() throws Exception {
-        mockMvc.perform(get("/api/anything").header("X-Dev-User-Id", "1").header("X-Dev-Role", "OPERATOR"))
+        mockMvc.perform(get("/api/anything").header("X-Dev-User-Id", "1").header("X-Dev-Role", "ADMIN"))
                 .andExpect(status().isUnauthorized());
     }
 
