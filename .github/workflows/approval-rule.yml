@@ -100,3 +100,4 @@ jobs:
                 await setStatus('failure', '팀원 PR입니다. 팀장의 승인(Approve)이 필요합니다.');
               }
             }
+# re-register
