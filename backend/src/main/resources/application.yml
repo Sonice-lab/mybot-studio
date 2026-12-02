@@ -1,0 +1,26 @@
+# 모든 환경 공통 설정. 환경별 값은 application-{프로파일}.yml 에 둡니다
+spring:
+  application:
+    name: ragdesk
+  profiles:
+    default: local # 프로파일을 지정하지 않으면 H2(local)로 실행
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # 테이블은 Flyway가 만들고, JPA는 일치하는지 검사만
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC # DB에는 UTC로 저장
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  flyway:
+    locations: classpath:db/migration/common # 하위 폴더까지 읽으므로 상위(db/migration)를 지정하면 H2에서도 mysql 폴더가 실행됨
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health # actuator는 health만 노출

@@ -1,0 +1,23 @@
+# 줄바꿈 통일: 저장소와 작업 폴더 모두 LF (Windows 실행 파일만 CRLF)
+* text=auto eol=lf
+
+# Windows 전용 스크립트
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 리눅스(CI·서버)에서 실행되는 스크립트
+gradlew text eol=lf
+*.sh    text eol=lf
+
+# 바이너리 (변환·diff 하지 않음)
+*.jar  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary

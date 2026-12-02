@@ -1,0 +1,9 @@
+# 배포(RDS MySQL 8.4). 값은 환경 변수로만 받습니다 (키 목록: infra/.env.example)
+# 실제 주소·비밀번호를 이 파일에 쓰지 않습니다
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration/common,classpath:db/migration/mysql

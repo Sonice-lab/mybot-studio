@@ -1,0 +1,33 @@
+# 로컬 개발 전용 MySQL 8.4 (배포에는 쓰지 않음. 배포 DB는 RDS MySQL 8.4)
+#   시작: docker compose -f infra/docker-compose.yml up -d
+#   종료: docker compose -f infra/docker-compose.yml down      (데이터 유지)
+#   초기화: docker compose -f infra/docker-compose.yml down -v (데이터까지 삭제)
+name: team-project
+
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - '127.0.0.1:3307:3306' # 이 PC에서만 접속 허용. 설치된 MySQL(3306)과 겹치지 않도록 3307 사용
+    environment:
+      # 아래 값은 전부 공개해도 되는 개발 전용 값입니다 (운영 비밀번호를 쓰지 마세요)
+      MYSQL_DATABASE: teamdb
+      MYSQL_USER: team
+      MYSQL_PASSWORD: team1234
+      MYSQL_ROOT_PASSWORD: root1234
+    # 시간대는 지정하지 않습니다 (DB는 UTC 그대로, docs/tech-stack.md §4.3)
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 127.0.0.1(TCP)로 확인: localhost(소켓)는 첫 초기화용 임시 서버에도 성공해 너무 일찍 healthy가 됨
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  mysql-data:

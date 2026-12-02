@@ -1,0 +1,6 @@
+# 로컬 기본: H2 메모리 DB (Docker 없이 실행, 끄면 데이터가 사라짐)
+spring:
+  datasource:
+    url: jdbc:h2:mem:teamdb;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
