@@ -103,3 +103,11 @@ CLAUDE.local.md
 .omc/
 .superpowers/
 **/docs/superpowers/
+
+### Claude / AI agent files - never commit ###
+.claude/
+.claude.json
+CLAUDE.md
+CLAUDE.local.md
+**/CLAUDE.md
+.mcp.json
