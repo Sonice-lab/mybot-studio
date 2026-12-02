@@ -3,7 +3,7 @@ spring:
   application:
     name: ragdesk
   profiles:
-    default: local # 프로파일을 지정하지 않으면 H2(local)로 실행
+    default: local # 프로파일을 지정하지 않으면 로컬 MySQL(local)로 실행
   jpa:
     open-in-view: false
     hibernate:
@@ -17,7 +17,7 @@ spring:
       max-file-size: 20MB
       max-request-size: 25MB
   flyway:
-    locations: classpath:db/migration/common # 하위 폴더까지 읽으므로 상위(db/migration)를 지정하면 H2에서도 mysql 폴더가 실행됨
+    locations: classpath:db/migration
 
 management:
   endpoints:

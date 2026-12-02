@@ -19,7 +19,7 @@
 | `frontend/` | Vite + React + TypeScript (Node 버전은 루트 `.nvmrc`) |
 | `infra/` | Docker Compose, Nginx 설정, `.env.example` |
 | `docs/` | PRD, 기술 스택, 설계 문서 |
-| `.run/` | IntelliJ 공유 실행 설정 (`backend (local · H2)`, `backend (local-mysql)`) |
+| `.run/` | IntelliJ 공유 실행 설정 (`backend (local)`) |
 
 ## AI 사용 원칙 (팀 합의)
 
@@ -38,6 +38,8 @@
 - 커밋 전 `git status -uall`로 올라갈 파일을 확인하고, 비밀 값·빌드 결과·개인 설정 파일이 없는지 봅니다
 - 커밋 메시지와 PR 본문에 AI 표시(`Co-Authored-By`, `Generated with ...`, 세션 주소)를 넣지 않습니다
 - PR 본문은 `.github/pull_request_template.md` 양식을 따르고 `Closes #이슈번호`를 적습니다
+- PR 제목은 브랜치 이름 형식으로 씁니다 (예: `f/9-프로젝트 뼈대 구성`)
+- Squash 머지할 때는 GitHub가 채운 커밋 메시지를 커밋 규칙(`#이슈번호 타입: 한 줄 설명`)으로 고친 뒤 머지합니다
 - 다른 팀원이 담당하는 파일, 공통 파일(`application*.yml`, `build.gradle`, `package.json`, 공통 엔티티·레이아웃)은 고치기 전에 사용자에게 먼저 확인합니다
 
 ## 비밀 값 (공개 저장소)
@@ -51,15 +53,15 @@
 
 | 작업 | 명령 (Windows) |
 | --- | --- |
-| 백엔드 실행 (H2) | IntelliJ 실행 설정 `backend (local · H2)` |
-| 백엔드 실행 (MySQL 8.4) | `docker compose -f infra/docker-compose.yml up -d` 후 실행 설정 `backend (local-mysql)` |
-| 백엔드 테스트 | `cd backend` → `.\gradlew.bat test` (Testcontainers 테스트는 Docker 필요) |
+| 로컬 MySQL 8.4 시작 | `docker compose -f infra/docker-compose.yml up -d` (Docker Desktop 필수) |
+| 백엔드 실행 | 로컬 MySQL을 먼저 띄운 뒤 IntelliJ 실행 설정 `backend (local)` |
+| 백엔드 테스트 | `cd backend` → `.\gradlew.bat test` (Testcontainers MySQL 8.4, Docker 필요) |
 | 프론트 실행 | `cd frontend` → `npm install` → `npm run dev` |
 | 프론트 빌드 | `cd frontend` → `npm run build` |
 
 ## 코드 작성 시 주의
 
 - Spring Boot 4(Spring Framework 7, Jackson 3) 기준입니다. Boot 3 예제를 그대로 쓰지 말고 패키지 이름(`tools.jackson`)과 설정 차이를 확인합니다
-- H2에는 FULLTEXT가 없고 비관적 락 동작이 다릅니다. 검색·토큰·결제 코드는 MySQL(`local-mysql` 또는 Testcontainers)에서 확인합니다
-- Flyway 공통 SQL은 H2·MySQL 모두에서 동작하는 문법만, MySQL 전용 문법은 `db/migration/mysql`에만 둡니다
-- 외부 연동(`LlmClient`, `EmbeddingClient`, `PaymentGateway`, `MailSender`, `FileStorage`)은 인터페이스 뒤에 두고 테스트에서는 Fake 구현을 씁니다
+- 로컬·테스트·배포 모두 MySQL 8.4입니다 (H2 없음). DB가 필요한 테스트는 공통 설정 `TestcontainersConfiguration`을 `@Import`해서 씁니다
+- Flyway SQL은 `backend/src/main/resources/db/migration` 한 곳에 MySQL 문법으로 둡니다
+- 외부 연동(`LlmClient`, `EmbeddingClient`, `PaymentGateway`, `FileStorage`)은 인터페이스 뒤에 두고 테스트에서는 Fake 구현을 씁니다

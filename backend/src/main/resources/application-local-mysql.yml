@@ -1,9 +1,0 @@
-# 로컬 MySQL 8.4 (infra/docker-compose.yml). 검색·토큰·결제 작업용
-# 아래 사용자·비밀번호는 공개해도 되는 개발 전용 값입니다
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3307/teamdb?allowPublicKeyRetrieval=true&useSSL=false
-    username: team
-    password: team1234
-  flyway:
-    locations: classpath:db/migration/common,classpath:db/migration/mysql

@@ -9,6 +9,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.web.SecurityFilterChain;
 
 // 스프링 설정 클래스. 최소 보안 규칙만 두고, 로그인은 회원 기능 PR에서 구현
+// TODO: 로그인 담당자가 JWT 방식에 맞춰 변경 (토큰 저장 위치에 따라 CSRF 설정 포함)
 @Configuration
 public class SecurityConfig {
 
