@@ -118,41 +118,29 @@ Java 21, Gradle Wrapper, Node 및 npm 버전, 의존성 lockfile, Docker 이미�
 
 티켓은 보드 초안으로 먼저 작성한다. 작업 직전 사람이 Convert to issue를 수행한다. AI는 임의로 이슈를 생성/변환하지 않는다. 이슈 1개 = 브랜치 1개 = PR 1개. 이슈에는 기능 ID, 문서 링크, 완료 기준, 체크리스트, 담당자, 라벨을 포함한다. P0/P1/P2와 MVP/기본 버전 마일스톤을 구분한다.
 
-브랜치 `feature/<이슈번호>-<설명>` 사용. main 직접 push 및 force push 금지. 예: `feature/12-payment-verification`. 작업 전 최신 main 반영, 공유 파일 변경은 사전 조율. 팀원 4명의 독립 작업은 허용한다. 개인이 AI 에이전트로 병렬 작업하는 경우 최대 3개로 제한하며 서로 다른 작업 파일, 별도 작업 폴더와 포트를 사용한다. 공유 파일 변경은 사전 조율한다.
+브랜치 규칙은 루트 `CLAUDE.md` Git 규칙을 따른다.
 
-커밋 형식(기존 규칙):
+| 종류 | 이름 | 만드는 곳 → PR 대상 |
+|---|---|---|
+| 기능 | `f/이슈번호-기능명` (예: `f/12-payment-verification`) | dev → dev |
+| dev에 머지된 기능의 버그 | `fix/이슈번호-내용` | dev → dev |
+| 배포 서버 긴급 버그 | `hotfix/이슈번호-내용` | main → main |
+
+main·dev 직접 push 및 force push 금지. 작업 전 최신 dev 반영(`git pull origin dev`), 공유 파일 변경은 사전 조율. 팀원 4명의 독립 작업은 허용한다. 개인이 AI 에이전트로 병렬 작업하는 경우 최대 3개로 제한하며 서로 다른 작업 파일, 별도 작업 폴더와 포트를 사용한다.
+
+커밋 형식 (`CLAUDE.md`):
 
 ```text
-FEAT(payment): 결제 검증 및 중복 처리 방지 - 2026-12-01
-
-Why: 중복 웹훅으로 생성 작업이 반복되지 않도록 한다.
-How: 결제 상태 조건부 변경과 유일성 제약을 적용한다.
-Refs: #12
+#12 feat: 결제 검증 및 중복 처리 방지
 ```
 
-TYPE 후보: FEAT, FIX, REFACTOR, TEST, DOCS, CHORE, CI, STYLE. scope는 업무 모듈명 또는 frontend/backend/docs 등으로 통일 제안. AI 생성 표식은 기존 규칙대로 커밋·PR에 삽입하지 않는다. 팀의 AI 사용 공개 범위는 별도 합의한다.
+타입: `feat` `fix` `refactor` `docs` `test` `chore`. `git add .` / `git add -A` / `git commit -a` 금지 — 작업한 파일만 경로로 add하고, 커밋 전 `git status -uall`로 비밀 값·빌드 결과·개인 설정 파일이 없는지 확인한다. AI 생성 표식(`Co-Authored-By`, `Generated with …`, 세션 주소)은 커밋·PR에 넣지 않는다. 팀의 AI 사용 공개 범위는 별도 합의한다.
 
 ## 9. PR 및 코드 리뷰
 
-PR 본문 템플릿:
+PR 제목은 브랜치 이름 형식(예: `f/12-결제 검증 및 중복 처리 방지`), 본문은 `.github/pull_request_template.md` 양식을 따르고 `Closes #이슈번호`를 적는다 (머지 시 이슈 자동 종료). 확인 방법에는 실행 명령과 실제 결과, 미실행 항목과 이유, 화면 변경 시 전후 캡처를 적는다.
 
-```markdown
-## 요약
-## 달라지는 점
-## 왜
-## 구현
-## 리뷰 포인트
-## 확인 방법
-- 실행 명령 및 실제 결과:
-- QA ID:
-- 미실행 항목 및 이유:
-- 화면 전후 캡처(해당 시):
-## 관련
-- Refs: #이슈번호
-- 기능 ID / 문서 링크:
-```
-
-리뷰 강도: [필수] 머지 전 수정, [제안] 참고, [질문] 의도 확인. 작성자 외 팀원 최소 1명 승인을 필수로 한다. 결제·환불·권한·DB 변경은 관련 담당자 리뷰 권장. GitHub Ruleset으로 PR 필수, CI 통과, force push 금지. 사람이 한 번에 하나씩 Squash and merge. AI 머지 금지. 남은 작업은 최신 main 반영 후 재검증. 실제 Ruleset 설정 여부는 저장소 세팅에서 확인한다.
+리뷰 강도: [필수] 머지 전 수정, [제안] 참고, [질문] 의도 확인. 승인 규칙은 `approval-rule` 검사를 따른다: 팀원 PR은 팀장 승인 후 팀장이 머지, 팀장 PR은 팀원 1명 이상 승인. **마지막 커밋에 대한 승인만 인정**하므로 승인 뒤 커밋을 올리거나 "Update branch"를 누르면 다시 승인받는다. 결제·환불·권한·DB 변경은 관련 담당자 리뷰 권장. GitHub Ruleset으로 PR 필수, CI 통과, force push 금지. 사람이 한 번에 하나씩 Squash and merge하며, GitHub가 채운 커밋 메시지는 `#이슈번호 타입: 한 줄 설명`으로 고친 뒤 머지한다. AI 머지 금지. 남은 작업은 최신 dev 반영 후 재검증.
 
 ## 10. 테스트 및 CI
 
