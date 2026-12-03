@@ -88,7 +88,7 @@
 | 실시간 채팅 | spring-boot-starter-websocket (STOMP) | 제작 문의 채팅 |
 | 운영 | spring-boot-starter-actuator | 헬스체크 |
 | PDF 파싱 | Apache PDFBox | 텍스트 추출은 직접 구현할 수 없어 라이브러리 사용 |
-| 파일 저장 | AWS SDK for Java v2 (S3) | `FileStorage` 인터페이스 뒤에 둠 |
+| 파일 저장 | AWS SDK for Java v2 (S3) 2.59.16 (BOM) | `FileStorage` 인터페이스 뒤에 둠 |
 | 시간 | `java.time.Clock` 빈 | 만료·주기 작업을 테스트에서 고정 시각으로 검증 |
 | 선택 | springdoc-openapi, Lombok | Swagger UI는 `api_명세서.md` 확인용. Boot 4 호환 버전 사용 |
 
@@ -287,11 +287,11 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 | 항목 | 기술 | 비고 |
 |---|---|---|
 | 빌드 | Vite + React + TypeScript | 에이전트로 구현 |
-| 라우팅 | React Router | 클라이언트·운영자 화면 |
+| 라우팅 | React Router 8.5.3 | 클라이언트·운영자 화면 |
 | 서버 통신 | `fetch` 또는 axios | JWT 첨부(방식은 로그인 PR에서 결정). 쿠키 방식이면 CSRF 헤더 자동 첨부 |
 | 서버 상태 (선택) | TanStack Query | 목록 조회·캐시·폴링 |
-| 차트 | Recharts | 대시보드 일별 사용량 30일, 기간별 합계 |
-| 채팅 | `@stomp/stompjs` | 제작 문의 채팅 |
+| 차트 | Recharts 3.11.3 | 대시보드 일별 사용량 30일, 기간별 합계 |
+| 채팅 | `@stomp/stompjs` 7.5.0 | 제작 문의 채팅 |
 | 위젯 설치 스크립트 | 순수 JavaScript 파일 1개 | iframe만 삽입. 고객 사이트와 충돌을 피하려고 React를 쓰지 않음 |
 | 위젯 화면 (iframe 안) | React 별도 진입점 또는 단순 HTML | 위젯 토큰을 메모리에 보관 |
 | 코드 형식 | ESLint + Prettier | |
