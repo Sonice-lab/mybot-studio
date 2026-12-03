@@ -128,4 +128,3 @@ jobs:
               core.info('모음 글에 댓글을 달았습니다.');
             }
             core.summary.addRaw(`업무일지 #${d.number} → ${summary.url}`).write();
-# re-register

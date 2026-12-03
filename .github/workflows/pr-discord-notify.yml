@@ -71,4 +71,3 @@ jobs:
           curl -sS -f -X POST -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK" \
             && echo "디스코드 알림 전송 완료" \
             || echo "::warning::디스코드 알림 전송에 실패했습니다 (웹후크 주소 확인)."
-# re-register
