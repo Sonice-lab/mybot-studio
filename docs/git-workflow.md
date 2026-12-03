@@ -42,6 +42,7 @@ PR은 본문에 `Closes #이슈번호`를 쓰면 이슈에 자동 연결되므�
 | 기능 | `f/이슈번호-기능명` | dev → dev |
 | 머지된 기능의 버그 | `fix/이슈번호-내용` | dev → dev |
 | 배포 서버 긴급 버그 | `hotfix/이슈번호-내용` | main → main |
+| 배포 (팀장만) | PR 제목 `release/v0.1-배포` | dev → main |
 
 - 기능명은 짧게, 영문 소문자·하이픈 권장 (예: `f/21-token-reservation`). 한글도 되지만 Windows 터미널에서 깨질 수 있음
 - 시작 전 `git switch dev` → `git pull origin dev` → `git switch -c f/21-token-reservation`
@@ -73,6 +74,7 @@ PR은 본문에 `Closes #이슈번호`를 쓰면 이슈에 자동 연결되므�
   - 팀원 PR → **팀장 승인** 필요, 팀장이 머지
   - 팀장 PR → **팀원 1명 이상 승인** 필요
   - **마지막 커밋에 대한 승인만 인정** — 승인 뒤 커밋을 올리거나 "Update branch"를 누르면 다시 승인받아야 함
+- **리뷰 수정:** 새 PR 없이 같은 브랜치에 push하면 이 PR에 자동 반영 (승인은 다시 받아야 함)
 - **머지 전:** "Update branch"로 최신 dev 반영 → 충돌 해결 → 재승인
 - **Squash 머지 시:** GitHub가 채운 메시지를 `#이슈번호 타입: 한 줄 설명` 하나로 고친 뒤 머지
 - **CI:** PR마다 `backend`(빌드·테스트)와 `frontend`(lint·빌드) 검사가 자동으로 돌고, 실패하면 머지할 수 없음. 올리기 전에 로컬에서 `.\gradlew.bat test`, `npm run lint`, `npm run build`로 먼저 확인
