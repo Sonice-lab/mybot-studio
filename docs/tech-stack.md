@@ -87,7 +87,7 @@
 | HTTP 클라이언트 | `RestClient` (Spring 기본) | AI API, 포트원 API 호출. 연결·응답 타임아웃 지정 |
 | 실시간 채팅 | spring-boot-starter-websocket (STOMP) | 제작 문의 채팅 |
 | 운영 | spring-boot-starter-actuator | 헬스체크 |
-| PDF 파싱 | Apache PDFBox | 텍스트 추출은 직접 구현할 수 없어 라이브러리 사용 |
+| PDF 파싱 | Apache PDFBox 3.0.8 | 텍스트 추출은 직접 구현할 수 없어 라이브러리 사용 |
 | 파일 저장 | AWS SDK for Java v2 (S3) 2.59.16 (BOM) | `FileStorage` 인터페이스 뒤에 둠 |
 | 시간 | `java.time.Clock` 빈 | 만료·주기 작업을 테스트에서 고정 시각으로 검증 |
 | 선택 | springdoc-openapi, Lombok | Swagger UI는 `api_명세서.md` 확인용. Boot 4 호환 버전 사용 |
