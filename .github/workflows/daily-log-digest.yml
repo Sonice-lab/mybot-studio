@@ -94,11 +94,12 @@ jobs:
               core.info(`모음 글 생성: ${summary.url}`);
             }
 
-            // 4. 댓글 내용 (양식 제목 ### → #### 로 한 단계 낮춤)
+            // 4. 댓글 내용 (#번호 → 이슈 주소로 바꿔 제목·상태 아이콘으로 표시)
             const marker = `<!-- daily-log-src:${d.node_id} -->`;
-            const content = (d.body || '').replace(/^### /gm, '#### ');
+            const issueBase = `https://github.com/${owner}/${name}/issues/`;
+            const content = (d.body || '').replace(/(^|[\s(])#(\d+)\b/gm, (_, p, n) => `${p}${issueBase}${n}`);
             const body = [
-              `### 👤 ${d.user.login} · [원문 #${d.number}](${d.html_url})`,
+              `**👤 ${d.user.login}** · [원문 #${d.number}](${d.html_url})`,
               '',
               content,
               '',
