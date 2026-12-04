@@ -1,0 +1,49 @@
+package com.ragdesk.platform.chatbot.service;
+
+import com.ragdesk.platform.chatbot.entity.Bot;
+import com.ragdesk.platform.chatbot.repository.BotRepository;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ChatbotServiceImpl implements ChatbotService {
+
+    private final BotRepository botRepository;
+
+    @Override
+    public Long createCandidateBot(Long workspaceId) {
+        String publicId = UUID.randomUUID().toString();
+        Bot bot = Bot.createCandidate(workspaceId, publicId);
+        return botRepository.save(bot).getId();
+    }
+
+    @Override
+    public void activateVersion(Long botId, Long versionId, Long settingId) {
+        Bot bot = botRepository.findById(botId).orElseThrow(() ->
+            new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        bot.activate(versionId, settingId);
+    }
+
+    @Override
+    public void setRefundBlock(Long botId, boolean on) {
+        Bot bot = botRepository.findById(botId).orElseThrow(() ->
+            new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        bot.changeRefundBlock(on);
+    }
+
+    @Override
+    public void revoke(Long botId) {
+        Bot bot = botRepository.findById(botId).orElseThrow(() ->
+            new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        bot.revoke();
+    }
+
+}
