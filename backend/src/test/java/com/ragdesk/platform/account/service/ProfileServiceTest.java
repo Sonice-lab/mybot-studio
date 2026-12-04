@@ -96,4 +96,25 @@ class ProfileServiceTest {
         return jdbc.queryForObject("SELECT COUNT(*) FROM workspaces WHERE member_id = ?", Integer.class, memberId);
     }
 
+    @Test
+    void getMeWorksBeforeProfileIsComplete() {
+        Member member = newClient("pf-me-1");
+
+        MemberView view = profileService.getMe(new LoginUser(member.getId(), Role.CLIENT));
+
+        assertThat(view.status()).isEqualTo(MemberStatus.PROFILE_REQUIRED); // 403이 아니라 200
+        assertThat(view.workspaceId()).isNull();
+    }
+
+    @Test
+    void getMeForbiddenForDisabledMember() {
+        jdbc.update("INSERT INTO members (created_at, updated_at, issuer, subject, email, role, status) "
+                + "VALUES (?, ?, ?, ?, ?, 'CLIENT', 'DISABLED')",
+            Timestamp.from(T0), Timestamp.from(T0), "https://accounts.google.com", "pf-me-2", "d@example.com");
+        Long id = jdbc.queryForObject("SELECT id FROM members WHERE subject = 'pf-me-2'", Long.class);
+
+        assertThatThrownBy(() -> profileService.getMe(new LoginUser(id, Role.CLIENT)))
+            .isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.errorCode()).isEqualTo(CommonErrorCode.FORBIDDEN));
+    }
 }

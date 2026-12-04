@@ -58,4 +58,20 @@ public class ProfileService {
         return MemberView.of(member, workspaceId);
     }
 
+    // GET /me: 필수정보 미입력(PROFILE_REQUIRED)도 200 — 프론트가 status를 보고 P04로 보내야 하므로
+    // 그래서 AccountService.requireActiveMember(PROFILE_REQUIRED면 403)를 쓰지 않고 따로 판단
+    @Transactional(readOnly = true)
+    public MemberView getMe(LoginUser loginUser) {
+        Member member = memberRepository.findById(loginUser.id())
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHENTICATED));
+        if (member.getRole() != loginUser.role()) {
+            throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
+        }
+        MemberStatus status = member.getStatus();
+        if (status != MemberStatus.PROFILE_REQUIRED && !status.canUseService()) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+        Long workspaceId = workspaceRepository.findByMemberId(member.getId()).map(Workspace::getId).orElse(null);
+        return MemberView.of(member, workspaceId);
+    }
 }
