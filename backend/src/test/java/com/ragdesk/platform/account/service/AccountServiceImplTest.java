@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.account.AccountErrorCode;
@@ -148,4 +149,17 @@ class AccountServiceImplTest {
             .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(expected));
     }
 
+    @Test
+    void findActiveAdminIdsReturnsOnlyActiveAdminsInIdOrder() {
+        Long admin1 = insertMember("adm-1", Role.ADMIN, "ACTIVE");
+        Long admin2 = insertMember("adm-2", Role.ADMIN, "ACTIVE");
+        Long disabledAdmin = insertMember("adm-3", Role.ADMIN, "DISABLED");
+        Member client = activeClientWithWorkspace("adm-4");
+
+        List<Long> ids = accountService.findActiveAdminIds();
+
+        assertThat(ids).contains(admin1, admin2)
+            .doesNotContain(disabledAdmin, client.getId())
+            .isSorted();
+    }
 }

@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 // AccountService 계약 구현 (#26). 판단 기준은 항상 DB의 현재 회원 상태 (토큰 내용만 믿지 않음)
 @Service
 @Transactional(readOnly = true)
@@ -76,4 +78,8 @@ class AccountServiceImpl implements AccountService {
         return member;
     }
 
+    @Override
+    public List<Long> findActiveAdminIds() {
+        return memberRepository.findIdsByRoleAndStatus(Role.ADMIN, MemberStatus.ACTIVE);
+    }
 }
