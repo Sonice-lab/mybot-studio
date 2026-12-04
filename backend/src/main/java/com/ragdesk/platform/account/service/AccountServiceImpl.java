@@ -1,0 +1,79 @@
+package com.ragdesk.platform.account.service;
+
+import com.ragdesk.platform.account.AccountErrorCode;
+import com.ragdesk.platform.account.entity.Member;
+import com.ragdesk.platform.account.entity.MemberStatus;
+import com.ragdesk.platform.account.entity.Workspace;
+import com.ragdesk.platform.account.repository.MemberRepository;
+import com.ragdesk.platform.account.repository.WorkspaceRepository;
+import com.ragdesk.platform.global.auth.LoginUser;
+import com.ragdesk.platform.global.auth.Role;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+// AccountService 계약 구현 (#26). 판단 기준은 항상 DB의 현재 회원 상태 (토큰 내용만 믿지 않음)
+@Service
+@Transactional(readOnly = true)
+class AccountServiceImpl implements AccountService {
+
+    private final MemberRepository memberRepository;
+    private final WorkspaceRepository workspaceRepository;
+
+    AccountServiceImpl(MemberRepository memberRepository, WorkspaceRepository workspaceRepository) {
+        this.memberRepository = memberRepository;
+        this.workspaceRepository = workspaceRepository;
+    }
+
+    @Override
+    public void requireActiveMember(LoginUser loginUser) {
+        loadUsableMember(loginUser);
+    }
+
+    @Override
+    public Long requireWorkspace(LoginUser loginUser) {
+        if (loginUser.role() != Role.CLIENT) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+        Member member = loadUsableMember(loginUser);
+        // ACTIVE인데 워크스페이스가 없는 경우는 정상 흐름에 없음. 계약대로 PROFILE_REQUIRED로 안내
+        return workspaceRepository.findByMemberId(member.getId())
+            .map(Workspace::getId)
+            .orElseThrow(() -> new BusinessException(AccountErrorCode.PROFILE_REQUIRED));
+    }
+
+    @Override
+    public void requireActiveAdmin(LoginUser loginUser) {
+        if (loginUser.role() != Role.ADMIN) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+        loadUsableMember(loginUser);
+    }
+
+    // MANDATORY: 부르는 쪽 트랜잭션에 참여만 함. 트랜잭션 없이 부르면 즉시 예외 (잠금이 바로 풀리는 실수 방지)
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockWorkspace(Long workspaceId) {
+        workspaceRepository.findByIdForUpdate(workspaceId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    // 계약의 공통 검사: 존재 → 역할 일치 → 필수정보 → 이용 가능 상태 순서
+    private Member loadUsableMember(LoginUser loginUser) {
+        Member member = memberRepository.findById(loginUser.id())
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHENTICATED));
+        if (member.getRole() != loginUser.role()) {
+            throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
+        }
+        if (member.getStatus() == MemberStatus.PROFILE_REQUIRED) {
+            throw new BusinessException(AccountErrorCode.PROFILE_REQUIRED);
+        }
+        if (!member.getStatus().canUseService()) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+        return member;
+    }
+
+}
