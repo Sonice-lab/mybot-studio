@@ -6,3 +6,6 @@ spring:
     url: jdbc:mysql://127.0.0.1:3307/teamdb?allowPublicKeyRetrieval=true&useSSL=false
     username: team
     password: team1234
+  flyway:
+    # 로컬만 개발용 시드 회원 추가 (#26). 운영은 application-prod.yml에서 db/migration만 지정
+    locations: classpath:db/migration,classpath:db/seed/local
