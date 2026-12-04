@@ -2,6 +2,8 @@ package com.ragdesk.platform.account.service;
 
 import com.ragdesk.platform.global.auth.LoginUser;
 
+import java.util.List;
+
 // account 모듈이 다른 모듈에 제공하는 계약 (docs/detailed-design.md 2장)
 // 다른 모듈은 members·workspaces 테이블이나 account 엔티티를 직접 쓰지 않고 이 계약만 부릅니다
 // 실패하면 BusinessException을 던지므로, 부르는 쪽은 반환값을 검사할 필요가 없습니다
@@ -31,4 +33,7 @@ public interface AccountService {
     // - 워크스페이스 없음           → CommonErrorCode.RESOURCE_NOT_FOUND (404)
     void lockWorkspace(Long workspaceId);
 
+    // 활성 운영자(role=ADMIN, status=ACTIVE) ID 목록, ID 오름차순. 없으면 빈 목록 (null 아님)
+    // 운영자 전원 알림용 (#24 recordOnceForActiveAdmins, #92). 읽기만 하며 잠그지 않음
+    List<Long> findActiveAdminIds();
 }
