@@ -1,5 +1,75 @@
 package com.ragdesk.platform.chatbot.entity;
 
-// bot_settings 테이블 — 담당 #48. 채울 때 @Entity 추가 (빈 클래스에 붙이면 ddl-auto: validate에서 기동 실패)
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+
+@Table(name = "bot_settings")
+@Getter
+@Entity
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BotSetting {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Long botId;
+
+    @Column(nullable = false, length = 100)
+    private String botName;
+
+    @Column(nullable = false, length = 200)
+    private String siteName;
+
+    //공식 문의처 텍스트
+    @Column(length = 500)
+    private String contactText;
+
+    //공식 문의처 HTTP/HTTPS 절대 URL
+    @Column(length = 2048)
+    private String contactUrl;
+
+    @Column(nullable = false, columnDefinition = "text")
+    private String welcome;
+
+    @Column(nullable = false, length = 16)
+    private String color;
+
+    //개정
+    @Column(nullable = false)
+    private int revision;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "json")
+    private String retrievalConfig;
+
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    public BotSetting(Long botId, String botName, String siteName, String contactText, String contactUrl, String welcome, String color, int revision, String retrievalConfig) {
+        if (!StringUtils.hasText(contactText) && !StringUtils.hasText(contactUrl)) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+
+        this.botId = botId;
+        this.botName = botName;
+        this.siteName = siteName;
+        this.contactText = contactText;
+        this.contactUrl = contactUrl;
+        this.welcome = welcome;
+        this.color = color;
+        this.revision = revision;
+        this.retrievalConfig = retrievalConfig;
+    }
 }
