@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.UUID;
 
 @Service
@@ -16,17 +17,18 @@ import java.util.UUID;
 public class ChatbotServiceImpl implements ChatbotService {
 
     private final BotRepository botRepository;
+    private final Clock clock;
 
     @Override
     public Long createCandidateBot(Long workspaceId) {
         String publicId = UUID.randomUUID().toString();
-        Bot bot = Bot.createCandidate(workspaceId, publicId);
+        Bot bot = Bot.createCandidate(workspaceId, publicId, clock.instant());
         return botRepository.save(bot).getId();
     }
 
     @Override
     public void activateVersion(Long botId, Long versionId, Long settingId) {
-        Bot bot = botRepository.findById(botId).orElseThrow(() ->
+        Bot bot = botRepository.findByIdForUpdate(botId).orElseThrow(() ->
             new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
 
         bot.activate(versionId, settingId);
@@ -34,14 +36,14 @@ public class ChatbotServiceImpl implements ChatbotService {
 
     @Override
     public void setRefundBlock(Long botId, boolean on) {
-        Bot bot = botRepository.findById(botId).orElseThrow(() ->
+        Bot bot = botRepository.findByIdForUpdate(botId).orElseThrow(() ->
             new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
         bot.changeRefundBlock(on);
     }
 
     @Override
     public void revoke(Long botId) {
-        Bot bot = botRepository.findById(botId).orElseThrow(() ->
+        Bot bot = botRepository.findByIdForUpdate(botId).orElseThrow(() ->
             new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
         bot.revoke();
     }

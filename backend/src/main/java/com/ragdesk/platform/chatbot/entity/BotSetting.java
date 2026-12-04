@@ -6,12 +6,11 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.util.StringUtils;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Table(name = "bot_settings")
 @Getter
@@ -53,11 +52,11 @@ public class BotSetting {
     @Column(nullable = false, columnDefinition = "json")
     private String retrievalConfig;
 
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
-    public BotSetting(Long botId, String botName, String siteName, String contactText, String contactUrl, String welcome, String color, int revision, String retrievalConfig) {
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    public BotSetting(Long botId, String botName, String siteName, String contactText, String contactUrl, String welcome, String color, int revision, String retrievalConfig, Instant now) {
         if (!StringUtils.hasText(contactText) && !StringUtils.hasText(contactUrl)) {
             throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
         }
@@ -71,5 +70,6 @@ public class BotSetting {
         this.color = color;
         this.revision = revision;
         this.retrievalConfig = retrievalConfig;
+        this.createdAt = now;
     }
 }

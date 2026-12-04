@@ -5,8 +5,10 @@ import com.ragdesk.platform.chatbot.dto.*;
 import com.ragdesk.platform.chatbot.service.BotManagementService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.response.ApiResponse;
+import com.ragdesk.platform.global.response.CursorPage;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -22,9 +24,9 @@ public class BotController {
     private final BotManagementService botManagementService;
 
     @GetMapping("/bots")
-    public ApiResponse<List<BotView>> list(@AuthenticationPrincipal LoginUser loginUser){
+    public ApiResponse<CursorPage<BotView>> list(@AuthenticationPrincipal LoginUser loginUser){
         Long workspaceId = accountService.requireWorkspace(loginUser);
-        return ApiResponse.of(botManagementService.list(workspaceId));
+        return ApiResponse.of(CursorPage.of(botManagementService.list(workspaceId)));
     }
 
     @GetMapping("/bots/{botId}")
@@ -40,12 +42,14 @@ public class BotController {
     }
 
     @GetMapping("/bots/{botId}/origins")
-    public ApiResponse<List<OriginView>> getOrigins(@AuthenticationPrincipal LoginUser loginUser, @PathVariable(name = "botId") Long botId){
+    public ApiResponse<CursorPage<OriginView>> getOrigins(@AuthenticationPrincipal LoginUser loginUser, @PathVariable(name = "botId") Long botId){
         Long workspaceId = accountService.requireWorkspace(loginUser);
-        return ApiResponse.of(botManagementService.getOrigins(botId, workspaceId));
+        return ApiResponse.of(CursorPage.of(botManagementService.getOrigins(botId, workspaceId)));
+
     }
 
     @PostMapping("/bots/{botId}/origins")
+    @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<OriginView> saveOrigin(@AuthenticationPrincipal LoginUser loginUser,
                                               @PathVariable(name = "botId") Long botId ,
                                               @Valid @RequestBody OriginRequest request) {

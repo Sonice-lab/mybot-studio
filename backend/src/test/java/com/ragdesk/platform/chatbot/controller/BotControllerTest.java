@@ -77,9 +77,10 @@ class BotControllerTest {
 
         mockMvc.perform(asClient(get("/api/v1/bots")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].id").value("5"))
-                .andExpect(jsonPath("$.data[0].lifecycle").value("ISSUED"))
-                .andExpect(jsonPath("$.data[0].manualActive").value(true));
+                .andExpect(jsonPath("$.data.items[0].id").value("5"))
+                .andExpect(jsonPath("$.data.items[0].lifecycle").value("ISSUED"))
+                .andExpect(jsonPath("$.data.items[0].manualActive").value(true))
+                .andExpect(jsonPath("$.data.nextCursor").isEmpty());
     }
 
     @Test
@@ -107,7 +108,7 @@ class BotControllerTest {
         mockMvc.perform(asClient(post("/api/v1/bots/5/origins")).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"origin\":\"https://shop.com\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
         verify(botManagementService).addOrigin(eq(5L), eq(WORKSPACE_ID),
                 org.mockito.ArgumentMatchers.argThat(r -> "https://shop.com".equals(r.origin())));
     }

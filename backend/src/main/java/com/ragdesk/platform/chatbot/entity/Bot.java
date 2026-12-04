@@ -7,11 +7,10 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Table(name = "bots")
 @Entity
@@ -43,15 +42,16 @@ public class Bot {
     @Column(nullable = false)
     private boolean refundBlock;
 
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
-    public static Bot createCandidate(Long workspaceId, String publicId) {
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    public static Bot createCandidate(Long workspaceId, String publicId, Instant now) {
         Bot bot = new Bot();
         bot.workspaceId = workspaceId;
         bot.publicId = publicId;
         bot.lifecycle = BotLifecycle.PROVISIONING;
+        bot.createdAt = now;
         return bot;
     }
 

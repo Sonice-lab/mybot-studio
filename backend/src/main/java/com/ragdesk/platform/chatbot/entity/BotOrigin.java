@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Table(name = "bot_origins")
@@ -24,12 +25,13 @@ public class BotOrigin {
     @Column(nullable = false, length = 512)
     private String origin;
 
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
-    public BotOrigin(Long botId, String origin) {
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    public BotOrigin(Long botId, String origin, Instant now) {
         this.botId = botId;
         this.origin = origin;
+        this.createdAt = now;
     }
 }

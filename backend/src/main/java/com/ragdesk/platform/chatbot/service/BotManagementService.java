@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.List;
 
 @Service
@@ -25,6 +26,7 @@ public class BotManagementService {
     private final BotSettingRepository botSettingRepository;
     private final BotOriginRepository botOriginRepository;
     private final OriginNormalizer originNormalizer;
+    private final Clock clock;
 
     public List<BotView> list(Long workspaceId) {
         return botRepository.findMyBotsByLifecycle(workspaceId, BotLifecycle.ISSUED).stream().map(bot -> BotView.from(bot, findSetting(bot))).toList();
@@ -70,7 +72,7 @@ public class BotManagementService {
         if (botOriginRepository.existsByBotIdAndOrigin(bot.getId(), origin)) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
-        BotOrigin botOrigin = botOriginRepository.save(new BotOrigin(bot.getId(), origin));
+        BotOrigin botOrigin = botOriginRepository.save(new BotOrigin(bot.getId(), origin, clock.instant()));
         return new OriginView(String.valueOf(botOrigin.getId()), botOrigin.getOrigin());
     }
 
@@ -88,9 +90,11 @@ public class BotManagementService {
 
     @Transactional
     public BotView changeActivation(Long botId, Long workspaceId, ActivationRequest request) {
-        Bot bot = botRepository.findByIdAndWorkspaceId(botId, workspaceId)
+        botRepository.findByIdAndWorkspaceId(botId, workspaceId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
-
+        // 2. 잠그고 최신 상태로 다시 읽기
+        Bot bot = botRepository.findByIdForUpdate(botId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
 
         bot.changeManualEnabled(request.active());
         return BotView.from(bot, findSetting(bot));
