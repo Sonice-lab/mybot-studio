@@ -52,7 +52,6 @@ public class BotSetting {
     @Column(nullable = false, columnDefinition = "json")
     private String retrievalConfig;
 
-
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 

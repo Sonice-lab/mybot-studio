@@ -13,8 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1")
@@ -45,7 +43,6 @@ public class BotController {
     public ApiResponse<CursorPage<OriginView>> getOrigins(@AuthenticationPrincipal LoginUser loginUser, @PathVariable(name = "botId") Long botId){
         Long workspaceId = accountService.requireWorkspace(loginUser);
         return ApiResponse.of(CursorPage.of(botManagementService.getOrigins(botId, workspaceId)));
-
     }
 
     @PostMapping("/bots/{botId}/origins")

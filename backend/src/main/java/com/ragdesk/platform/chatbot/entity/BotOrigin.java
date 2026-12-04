@@ -4,10 +4,8 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 
 @Table(name = "bot_origins")
 @Entity
@@ -24,7 +22,6 @@ public class BotOrigin {
 
     @Column(nullable = false, length = 512)
     private String origin;
-
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
