@@ -55,4 +55,7 @@ public class SupportRoomResponse {
         private List<MessageDto> messages;
         private boolean hasMore;
     }
+
+    public record RoomListDto(
+        List<RoomView> items, String nextCursor, boolean hasMore) {}
 }
