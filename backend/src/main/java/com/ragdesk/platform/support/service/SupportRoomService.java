@@ -1,0 +1,97 @@
+package com.ragdesk.platform.support.service;
+
+import com.ragdesk.platform.account.service.AccountService;
+import com.ragdesk.platform.global.auth.LoginUser;
+import com.ragdesk.platform.global.auth.Role;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.support.dto.SupportRoomResponse;
+import com.ragdesk.platform.support.entity.SupportMessage;
+import com.ragdesk.platform.support.entity.SupportRoom;
+import com.ragdesk.platform.support.repository.SupportRoomMessageRepository;
+import com.ragdesk.platform.support.repository.SupportRoomRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class SupportRoomService {
+
+    private static final int MAX_MESSAGE_LIMIT = 100;
+
+    private final SupportRoomRepository supportRoomRepository;
+    private final SupportRoomMessageRepository supportRoomMessageRepository;
+    private final AccountService accountService;
+
+    // A. 제작 상담 채팅방 개설
+    @Transactional
+    public SupportRoom createProductionRoom(Long workspaceId, Long botId) {
+        SupportRoom room = SupportRoom.createProductionRoom(
+            workspaceId, botId, Instant.now()
+        );
+        return supportRoomRepository.save(room);
+    }
+
+    // B. 채팅방 상세 조회
+    public SupportRoomResponse.RoomView getRoomDetail(Long roomId, LoginUser loginUser) {
+        SupportRoom room = findAccessibleRoom(roomId, loginUser);
+
+        return SupportRoomResponse.RoomView.builder()
+            .room(room)
+            .build();
+    }
+
+    // C. 최근 메시지 조회
+    public SupportRoomResponse.MessageListDto getRoomMessage(
+        Long roomId, LoginUser loginUser, long afterSeq, int limit
+    ) {
+        if (afterSeq < 0 || limit < 1 || limit > MAX_MESSAGE_LIMIT) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+
+        findAccessibleRoom(roomId, loginUser);
+
+        List<SupportMessage> rows = supportRoomMessageRepository.findMessagesAfter(
+            roomId, afterSeq, PageRequest.of(0, limit + 1)
+        );
+
+        boolean hasMore = rows.size() > limit;
+        List<SupportRoomResponse.MessageDto> messages = rows.stream()
+            .limit(limit)
+            .map(SupportRoomResponse.MessageDto::new)
+            .toList();
+
+        return new SupportRoomResponse.MessageListDto(messages, hasMore);
+    }
+
+    // D. 접근 가능한 채팅방 조회를 위한 사용자 역할 확인
+    private SupportRoom findAccessibleRoom(Long roomId, LoginUser loginUser) {
+        if (loginUser.role() == Role.ADMIN) {
+            accountService.requireActiveAdmin(loginUser);
+            return findAccessibleRoom(roomId, null, true);
+        }
+
+        Long workspaceId = accountService.requireWorkspace(loginUser);
+        return findAccessibleRoom(roomId, workspaceId, false);
+    }
+
+    // D-1. 접근 가능한 채팅방 조회
+    private SupportRoom findAccessibleRoom(Long roomId, Long workspaceId, boolean canReadAsAdmin) {
+        SupportRoom room = supportRoomRepository.findById(roomId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        boolean ownsRoom = workspaceId != null && workspaceId.equals(room.getWorkspaceId());
+
+        if (!ownsRoom && !canReadAsAdmin) {
+            throw new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND);
+        }
+
+        return room;
+    }
+}
