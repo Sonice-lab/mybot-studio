@@ -1,4 +1,4 @@
-name: 작업
+name: 작업 카드
 description: 기능 개발·설계·문서 등 작업 카드 1장
 title: "[파트] 동사 + 대상"
 labels: []
@@ -44,12 +44,5 @@ body:
       value: |
         - [ ]
         - [ ]
-    validations:
-      required: true
-  - type: input
-    id: due
-    attributes:
-      label: 마감일
-      placeholder: "12/10"
     validations:
       required: true
