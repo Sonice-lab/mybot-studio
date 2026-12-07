@@ -1,0 +1,24 @@
+package com.ragdesk.platform.chatbot.service;
+
+public interface ChatbotService {
+
+    // 최초 제작 신청 때 후보 챗봇 생성 (#33).
+    // 상태 PROVISIONING, 고객 목록에안 보임
+    // 반환: 새 챗봇 ID
+    Long createCandidateBot(Long workspaceId);
+
+    // 최초 승인 (#46). ISSUED로 바꾸고 활성 지식·설정 연결, 수동 활성 켬
+    // - 챗봇 없음          → CommonErrorCode.RESOURCE_NOT_FOUND (404)
+    // - PROVISIONING 아님  → CommonErrorCode.INVALID_STATE (409)
+    void activateVersion(Long botId, Long versionId, Long settingId);
+
+    // 최초 환불 접수 시 true, 반려·철회 시 false (#31)
+    // - 챗봇 없음 → RESOURCE_NOT_FOUND (404)
+    // - REVOKED   → INVALID_STATE (409)
+    void setRefundBlock(Long botId, boolean on);
+
+    // 최초 환불 완료 (#31). REVOKED로 바꿈
+    // - 챗봇 없음   → RESOURCE_NOT_FOUND (404)
+    // - ISSUED 아님 → INVALID_STATE (409)
+    void revoke(Long botId);
+}
