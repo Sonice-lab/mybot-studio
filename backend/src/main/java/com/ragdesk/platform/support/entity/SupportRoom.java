@@ -84,4 +84,17 @@ public class SupportRoom {
             .now(now)
             .build();
     }
+
+    public void assignAdmin(Long adminId, Instant now) {
+        this.assignAdminId = adminId;
+        this.assignAt = now;
+    }
+
+    public long recordAdminMessage(Instant now) {
+        long seq = this.nextSeq;
+        this.nextSeq++;
+        this.lastActivityAt = now;
+        this.lastAdminActionAt = now;
+        return seq;
+    }
 }

@@ -3,13 +3,16 @@ package com.ragdesk.platform.support.repository;
 import com.ragdesk.platform.support.entity.SupportRoom;
 import com.ragdesk.platform.support.entity.SupportRoomStatus;
 import com.ragdesk.platform.support.entity.SupportRoomType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface SupportRoomRepository extends JpaRepository<SupportRoom, Long> {
 
@@ -34,5 +37,16 @@ public interface SupportRoomRepository extends JpaRepository<SupportRoom, Long> 
         @Param("cursorId") Long cursorId,
         Pageable pageable
     );
+
+    @Query("""
+    select room.assignAdminId
+    from SupportRoom room
+    where room.id = :roomId
+    """)
+    Optional<Long> findAssignedAdminId(@Param("roomId") Long roomId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select room from SupportRoom room where room.id = :roomId")
+    Optional<SupportRoom> findByIdForUpdate(@Param("roomId") Long roomId);
 
 }
