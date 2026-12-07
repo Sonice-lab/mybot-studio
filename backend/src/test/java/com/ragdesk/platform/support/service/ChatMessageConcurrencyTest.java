@@ -1,5 +1,7 @@
 package com.ragdesk.platform.support.service;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
@@ -7,6 +9,7 @@ import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.support.error.SupportErrorCode;
 import com.ragdesk.platform.support.service.ChatMessageService.BeforeRoomLock;
 import com.ragdesk.platform.support.service.ChatMessageService.SendResult;
 import java.util.List;
@@ -135,6 +138,115 @@ class ChatMessageConcurrencyTest {
         }
     }
 
+    @Test
+    void customerCanSendWithoutAssigningAdmin() {
+        SendResult result = sendAsCustomer(fixture.customerId(), "customer-first");
+
+        assertThat(result.seq()).isEqualTo(1L);
+
+        var room = jdbcTemplate.queryForMap("""
+        SELECT assigned_admin_id, last_admin_action_at
+        FROM support_rooms
+        WHERE id = ?
+        """, fixture.roomId());
+
+        assertThat(room.get("assigned_admin_id")).isNull();
+        assertThat(room.get("last_admin_action_at")).isNull();
+        assertThat(jdbcTemplate.queryForObject("""
+        SELECT COUNT(*) FROM support_assignments WHERE room_id = ?
+        """, Long.class, fixture.roomId())).isZero();
+        assertMessageState(1L, 2L);
+    }
+
+    @Test
+    void customerCannotSendToAnotherWorkspacesRoom() {
+        long otherCustomerId = transactionTemplate.execute(status -> {
+            long memberId = insertMember("CLIENT");
+            jdbcTemplate.update(
+                "INSERT INTO workspaces (member_id) VALUES (?)", memberId
+            );
+            return memberId;
+        });
+
+        try {
+            assertThatThrownBy(() -> sendAsCustomer(otherCustomerId, "other-customer"))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                    assertThat(exception.errorCode())
+                        .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND)
+                );
+
+            assertMessageState(0L, 1L);
+        } finally {
+            transactionTemplate.executeWithoutResult(status -> {
+                jdbcTemplate.update(
+                    "DELETE FROM workspaces WHERE member_id = ?", otherCustomerId
+                );
+                jdbcTemplate.update(
+                    "DELETE FROM members WHERE id = ?", otherCustomerId
+                );
+            });
+        }
+    }
+
+    @Test
+    void returnsExistingResultWhenCustomerRetriesTheSameMessage() {
+        SendResult initial = sendAsCustomer(fixture.customerId(), "customer-retry");
+        Object initialActivity = jdbcTemplate.queryForMap("""
+        SELECT last_activity_at FROM support_rooms WHERE id = ?
+        """, fixture.roomId()).get("last_activity_at");
+
+        SendResult retry = sendAsCustomer(fixture.customerId(), "customer-retry");
+
+        assertThat(retry).isEqualTo(initial);
+        assertThat(jdbcTemplate.queryForMap("""
+        SELECT last_activity_at FROM support_rooms WHERE id = ?
+        """, fixture.roomId()).get("last_activity_at")).isEqualTo(initialActivity);
+        assertMessageState(1L, 2L);
+    }
+
+    @Test
+    void storesOnlyOneMessageWhenCustomerRetriesConcurrently() throws Exception {
+        beforeRoomLockBarrier.arm(fixture.roomId());
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(
+                () -> sendAsCustomer(fixture.customerId(), "customer-concurrent-retry")
+            );
+            var second = executor.submit(
+                () -> sendAsCustomer(fixture.customerId(), "customer-concurrent-retry")
+            );
+
+            SendResult firstResult = first.get(15, TimeUnit.SECONDS);
+            SendResult secondResult = second.get(15, TimeUnit.SECONDS);
+
+            assertThat(secondResult).isEqualTo(firstResult);
+            assertThat(firstResult.seq()).isEqualTo(1L);
+            assertMessageState(1L, 2L);
+        }
+    }
+
+    private SendResult sendAsCustomer(long memberId, String clientMessageId) {
+        return chatMessageService.send(
+            fixture.roomId(),
+            new LoginUser(memberId, Role.CLIENT),
+            clientMessageId,
+            "고객 상담 메시지"
+        );
+    }
+
+    private void assertMessageState(long expectedCount, long expectedNextSeq) {
+        Long messageCount = jdbcTemplate.queryForObject("""
+        SELECT COUNT(*) FROM support_messages WHERE room_id = ?
+        """, Long.class, fixture.roomId());
+
+        Long nextSeq = jdbcTemplate.queryForObject("""
+        SELECT next_seq FROM support_rooms WHERE id = ?
+        """, Long.class, fixture.roomId());
+
+        assertThat(messageCount).as("저장된 메시지 수").isEqualTo(expectedCount);
+        assertThat(nextSeq).as("다음 메시지 순번").isEqualTo(expectedNextSeq);
+    }
+
     private Attempt send(long adminId, String clientMessageId) {
         try {
             SendResult result = chatMessageService.send(
@@ -191,7 +303,8 @@ class ChatMessageConcurrencyTest {
                     .isInstanceOf(BusinessException.class);
                 if (failure instanceof BusinessException businessException) {
                     softly.assertThat(businessException.errorCode())
-                        .as("담당자 충돌 코드").isEqualTo(CommonErrorCode.INVALID_STATE);
+                        .as("담당자 충돌 코드")
+                        .isEqualTo(SupportErrorCode.ROOM_ASSIGNED_TO_OTHER);
                 }
             }
         });

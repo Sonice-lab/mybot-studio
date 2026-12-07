@@ -1,12 +1,15 @@
 package com.ragdesk.platform.support.repository;
 
 import com.ragdesk.platform.support.entity.SupportMessage;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import org.springframework.data.domain.Pageable;
 import java.util.List;
+import java.util.Optional;
 
 public interface SupportRoomMessageRepository extends JpaRepository<SupportMessage, Long> {
 
@@ -17,4 +20,18 @@ public interface SupportRoomMessageRepository extends JpaRepository<SupportMessa
         """)
     List<SupportMessage> findMessagesAfter(
         @Param("roomId") Long roomId, @Param("afterSeq") Long afterSeq, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("""
+    select message
+    from SupportMessage message
+    where message.room.id = :roomId
+      and message.sender.id = :senderId
+      and message.clientMessageId = :clientMessageId
+    """)
+    Optional<SupportMessage> findExistingMessage(
+        @Param("roomId") Long roomId,
+        @Param("senderId") Long senderId,
+        @Param("clientMessageId") String clientMessageId
+    );
 }

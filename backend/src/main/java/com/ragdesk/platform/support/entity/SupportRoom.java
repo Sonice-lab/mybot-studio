@@ -90,11 +90,15 @@ public class SupportRoom {
         this.assignAt = now;
     }
 
-    public long recordAdminMessage(Instant now) {
+    public long recordMessage(Instant now, boolean sentByAdmin) {
         long seq = this.nextSeq;
         this.nextSeq++;
         this.lastActivityAt = now;
-        this.lastAdminActionAt = now;
+
+        if (sentByAdmin) {
+            this.lastAdminActionAt = now;
+        }
+
         return seq;
     }
 }
