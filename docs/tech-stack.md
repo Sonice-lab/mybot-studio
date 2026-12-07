@@ -60,7 +60,7 @@
                  │                        │
         RDS MySQL 8.4 (비공개)      S3 버킷 (비공개, IAM 역할로 접근)
                  │
-        외부 API: AI 모델(임베딩·답변), 포트원 V2(결제), 구글 OAuth(로그인)
+        외부 API: Claude(답변)·Voyage AI(임베딩), 포트원 V2(결제), 구글 OAuth(로그인)
 ```
 
 | 구성 요소 | 설정 |
@@ -101,7 +101,7 @@
 | dense 검색 | 직접 구현 | 챗봇 버전 하나의 임베딩을 메모리에 올려 Java로 코사인 유사도 계산. 캐시 키는 `knowledgeVersionId` → 활성 버전이 바뀌면 자동으로 새 캐시를 씀 | AC-13, 15, 26 |
 | sparse 검색 | MySQL FULLTEXT (ngram) | `MATCH ... AGAINST` 네이티브 쿼리. `SparseSearcher` 인터페이스 뒤에 둠 | AC-15 |
 | 하이브리드 검색 | 직접 구현 | 가중 RRF, 임계값 비교, 인용 ID 검증 | AC-14, 17 |
-| AI 모델 호출 | 직접 구현 | `LlmClient`·`EmbeddingClient` 인터페이스 + Real/Fake | AC-8, 16 |
+| AI 모델 호출 | 직접 구현 | `LlmClient`·`EmbeddingClient` 인터페이스 + Real/Fake. 임베딩은 문서용 `embedDocuments`·질문용 `embedQuery`로 나눔 (Voyage `input_type`) | AC-8, 16 |
 | 생성 작업 | `@Async` + `ThreadPoolTaskExecutor` | 서버 재시작 시 멈춘 작업을 "생성 실패"로 변경 (`ApplicationReadyEvent`) | AC-11 |
 | 토큰 예약·차감·환불 | JPA 비관적 락 | 지갑 → 충전 건 순서로 락, 외부 호출은 트랜잭션 밖 | AC-21, 23 |
 | 주기 작업 | `@Scheduled` | 예약 회수(1분), 견적 만료(7일) | AC-3, 36 |
@@ -303,7 +303,8 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 
 | 항목 | 후보 | 확인할 것 |
 |---|---|---|
-| AI 모델 (임베딩·답변을 한 곳에서) | 예: Google Gemini API | 첫 주에 한국어 품질, 무료 한도, 무료 등급의 데이터 활용 약관 비교 |
+| AI 모델 — 답변 | **확정(#12):** Anthropic `claude-haiku-5-5` | 키 `AI_API_KEY`. API 데이터는 학습 미사용·30일 내 삭제 |
+| AI 모델 — 임베딩 | **확정(#12):** Voyage AI `voyage-4` (Claude는 임베딩 API가 없어 Anthropic 권장 업체 사용) | 임베딩용 키 이름은 실제 구현 PR에서 `infra/.env.example`에 추가. 무료 체험은 분당 3회라 시연·배포 전 결제수단 등록(최소 $5 선결제) 필요. 기본값이 학습 사용이라 실제 고객 자료 전 opt-out (데이터 정책은 [PRD 9장](./prd.md#9-미확정-사항-및-기술-검증-항목)) |
 | PG | 포트원 V2 테스트 모드 | 웹훅 수신에 HTTPS 공개 주소 필요 → **첫 주에 도메인·HTTPS 배포를 먼저 열어 둠**. 로컬에서는 Fake 웹훅 호출(테스트 코드·HTTP 파일)로 대신함 |
 | 로그인 | 구글 OAuth (Google Cloud 콘솔의 OAuth 클라이언트) | 개발용·운영용 클라이언트와 리디렉션 주소를 나눠 등록 |
 | 도메인·인증서 | 도메인 1개 + Let's Encrypt(certbot) | PG 웹훅, STOMP(wss), 외부 사이트 위젯에 HTTPS 필요 |
