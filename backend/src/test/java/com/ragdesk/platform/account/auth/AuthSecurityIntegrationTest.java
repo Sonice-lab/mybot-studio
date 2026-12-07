@@ -119,4 +119,22 @@ class AuthSecurityIntegrationTest {
             .accessToken();
     }
 
+    @Test
+    void firstGetIssuesCsrfCookieThatRefreshAccepts() throws Exception {
+        // 프론트 첫 화면 재현: 쿠키 없이 GET /me → 401, 이 응답에 XSRF-TOKEN 쿠키가 실려 와야 함
+        MvcResult first = mockMvc.perform(get("/api/v1/me"))
+            .andExpect(status().isUnauthorized())
+            .andReturn();
+        Cookie xsrf = first.getResponse().getCookie("XSRF-TOKEN");
+        assertThat(xsrf).as("첫 GET 응답의 XSRF-TOKEN 쿠키").isNotNull();
+        assertThat(xsrf.isHttpOnly()).isFalse(); // 프론트 JS가 읽어야 함
+
+        // 그 값을 헤더로 보내면 refresh 통과 (테스트용 csrf() 도우미 없이)
+        long memberId = newMember("sec-test-bootstrap");
+        Cookie refresh = new Cookie("rd_refresh", loginSessionService.start(memberId).refreshToken());
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .cookie(refresh, xsrf)
+                .header("X-XSRF-TOKEN", xsrf.getValue()))
+            .andExpect(status().isOk());
+    }
 }
