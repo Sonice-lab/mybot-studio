@@ -1,5 +1,7 @@
 package com.ragdesk.platform.knowledge.entity;
 
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -59,5 +61,24 @@ public class TestQuestion {
     public static TestQuestion customer(Long submissionId, Long authorId, String text, Instant now) {
         return new TestQuestion(submissionId, authorId, text, TestQuestionKind.CUSTOMER, true,
             null, now);
+    }
+
+    // 운영자가 지정하는 범위 밖 질문 — 기대 페이지 없음
+    public static TestQuestion outside(Long submissionId, Long authorId, String text, Instant now) {
+        return new TestQuestion(submissionId, authorId, text, TestQuestionKind.OUTSIDE, true,
+            null, now);
+    }
+
+    // 운영자가 기대 페이지를 지정 (1부터, 1개 이상)
+    public void changeExpectedPages(List<Integer> pages) {
+        if (pages == null || pages.isEmpty()) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+        for (Integer p : pages) {
+            if (p == null || p < 1) {
+                throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+            }
+        }
+        this.expectedPages = pages;
     }
 }

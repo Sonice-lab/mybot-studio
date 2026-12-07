@@ -1,5 +1,7 @@
 package com.ragdesk.platform.knowledge.service;
 
+import com.ragdesk.platform.knowledge.entity.TestQuestion;
+
 import java.util.List;
 
 // 고객 테스트 질문 저장 (#57). 자료 제출 트랜잭션 안에서 호출 (#34)
@@ -7,5 +9,12 @@ import java.util.List;
 // - 질문 5개 미만이거나 빈 질문이 있으면 VALIDATION_FAILED
 // - 모두 CUSTOMER, 기대 페이지 없음으로 저장
 public interface TestQuestionService {
+
     void saveCustomerQuestions(Long submissionId, Long authorId, List<String> questions);
+
+    // 자동 테스트용 질문 조회 (#45). 켜진(enabled) 질문만 반환
+    // - 켜진 고객 질문 5개 미만 → INVALID_STATE (409)
+    // - 기대 페이지가 없는 켜진 고객 질문이 있음 → INVALID_STATE (409)
+    // - 켜진 범위 밖 질문이 정확히 2개가 아님 → INVALID_STATE (409)
+    List<TestQuestion> findForTest(Long submissionId);
 }

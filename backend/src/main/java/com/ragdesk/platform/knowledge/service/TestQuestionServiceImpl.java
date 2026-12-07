@@ -3,6 +3,7 @@ package com.ragdesk.platform.knowledge.service;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.knowledge.entity.TestQuestion;
+import com.ragdesk.platform.knowledge.entity.TestQuestionKind;
 import com.ragdesk.platform.knowledge.repository.TestQuestionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -41,5 +42,23 @@ public class TestQuestionServiceImpl implements TestQuestionService {
             testQuestions.add(TestQuestion.customer(submissionId, authorId, q, now));
         }
         testQuestionRepository.saveAll(testQuestions);
+    }
+
+    @Override
+    public List<TestQuestion> findForTest(Long submissionId) {
+        List<TestQuestion> testQuestions = testQuestionRepository.findBySubmissionIdAndEnabledTrue(submissionId);
+        long customer = testQuestions.stream().filter(testQuestion -> testQuestion.getKind() == TestQuestionKind.CUSTOMER).count();
+        long outside = testQuestions.stream().filter(testQuestion -> testQuestion.getKind() == TestQuestionKind.OUTSIDE).count();
+        for (TestQuestion t : testQuestions) {
+            if (t.getKind() == TestQuestionKind.CUSTOMER) {
+                if (t.getExpectedPages() == null || t.getExpectedPages().isEmpty()) {
+                    throw new BusinessException(CommonErrorCode.INVALID_STATE);
+                }
+            }
+        }
+        if (customer < 5 || outside != 2) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        return testQuestions;
     }
 }
