@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.ResponseCookie;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import com.ragdesk.platform.account.auth.AccessTokenIssuer.IssuedAccessToken;
@@ -51,4 +52,13 @@ class AuthControllerTest {
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
+    @Test
+    void logoutExpiresRefreshCookieWithNoContent() throws Exception {
+        when(refreshCookies.expire())
+            .thenReturn(ResponseCookie.from("rd_refresh", "").path("/api/v1/auth").maxAge(0).build());
+
+        mockMvc.perform(post("/api/v1/auth/logout"))
+            .andExpect(status().isNoContent())
+            .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")));
+    }
 }

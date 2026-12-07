@@ -55,8 +55,8 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 // 상태 확인 주소는 로그인 없이 허용
                 .requestMatchers("/api/health", "/actuator/health").permitAll()
-                // 액세스 토큰 발급: refresh 쿠키로 인증하므로 Bearer 없이 허용 (CSRF는 적용) [#10]
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
+                // 액세스 토큰 발급·로그아웃: refresh 쿠키로 동작하므로 Bearer 없이 허용 (CSRF는 적용) [#10]
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                 // 그 밖의 요청은 모두 로그인 필요
                 .anyRequest().authenticated())
             // CSRF 토큰을 React가 읽을 수 있는 쿠키(XSRF-TOKEN, HttpOnly 꺼짐)로 내려 주고,

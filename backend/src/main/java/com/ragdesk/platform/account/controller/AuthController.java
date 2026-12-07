@@ -10,6 +10,7 @@ import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.global.response.ApiResponse;
 
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,6 +37,16 @@ public class AuthController {
         return ResponseEntity.ok()
             .cacheControl(CacheControl.noStore())
             .body(ApiResponse.of(body));
+    }
+
+    // API-02-06 (1차): refresh 쿠키만 만료 → 새로고침해도 다시 로그인되지 않음
+    // 세션(DB) 폐기는 P1 #66 — 1차에서는 쿠키를 지운 브라우저만 로그아웃
+    // 액세스 토큰이 만료돼도 로그아웃할 수 있도록 로그인 없이 허용 (SecurityConfig), CSRF는 적용
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout() {
+        return ResponseEntity.noContent()
+            .header(HttpHeaders.SET_COOKIE, refreshCookies.expire().toString())
+            .build();
     }
 
 }
