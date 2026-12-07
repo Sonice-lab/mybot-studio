@@ -1,0 +1,149 @@
+# Nginx 설정 템플릿 — 컨테이너 시작 시 ${APP_DOMAIN}만 실제 도메인으로 바뀜 (web.Dockerfile 참고)
+#   플랫폼 : ${APP_DOMAIN}           → React 화면 + /api·/ws·OAuth는 Spring으로
+#   고객사 : shop-a/b/c.${APP_DOMAIN} → 위젯 테스트용 예시 페이지
+#   인증서 : /etc/letsencrypt/live/${APP_DOMAIN}/ (주소 4개가 들어간 인증서 1장, 서버의 certbot이 관리)
+
+# ---- 공통 ----
+server_tokens off;
+# 업로드 상한 25MB (Spring max-request-size 25MB와 같음, tech-stack 5.8)
+client_max_body_size 25m;
+
+ssl_certificate     /etc/letsencrypt/live/${APP_DOMAIN}/fullchain.pem;
+ssl_certificate_key /etc/letsencrypt/live/${APP_DOMAIN}/privkey.pem;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_session_cache shared:SSL:10m;
+ssl_session_timeout 1d;
+
+# WebSocket(/ws) 연결 업그레이드용
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# ---- HTTP(80): 인증서 갱신 확인 파일만 응답하고 나머지는 HTTPS로 이동 ----
+server {
+    listen 80;
+    server_name ${APP_DOMAIN} shop-a.${APP_DOMAIN} shop-b.${APP_DOMAIN} shop-c.${APP_DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# ---- 플랫폼 (HTTPS) ----
+server {
+    listen 443 ssl default_server;
+    http2 on;
+    server_name ${APP_DOMAIN};
+
+    # HSTS: 처음에는 하루(86400초)로 시작 → 배포가 안정되면 늘림 (security-policy 4장 "HTTPS 확인 후 적용")
+    # 화면 보호 헤더(CSP·frame-ancestors)는 위젯 때문에 앱에서 챗봇별로 만들므로 여기서 넣지 않음
+    add_header Strict-Transport-Security "max-age=86400" always;
+
+    root /usr/share/nginx/html;
+
+    # Spring으로 넘길 때 공통 헤더 (아래 location 중 proxy_set_header를 따로 쓰지 않는 곳에 적용)
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    # 클라이언트가 보낸 X-Forwarded-For는 버리고 실제 접속 IP로 덮어씀 (IP별 요청 제한을 속이지 못하게)
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    # Spring이 https 주소로 인식하게 함 (application-prod.yml의 forward-headers-strategy와 짝)
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Port $server_port;
+
+    # REST API
+    location /api/ {
+        proxy_pass http://app:8080;
+        proxy_read_timeout 90s;   # AI 답변 전체 제한 60초보다 길게 (PRD 비기능)
+    }
+
+    # Google 로그인 시작 (/oauth2/authorization/google)
+    location /oauth2/ {
+        proxy_pass http://app:8080;
+    }
+
+    # Google이 돌려보내는 주소 (/login/oauth2/code/google)
+    # ⚠️ /login 은 React 로그인 화면(P02)이라, 이 경로를 따로 빼지 않으면 Google 로그인이 깨짐
+    location /login/oauth2/ {
+        proxy_pass http://app:8080;
+    }
+
+    # 상담 채팅 WebSocket(STOMP)
+    location /ws {
+        proxy_pass http://app:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        # 대화가 없어도 연결이 끊기지 않게 길게
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
+
+    # Actuator는 health만 공개 (나머지는 막음)
+    location = /actuator/health {
+        proxy_pass http://app:8080;
+    }
+    location /actuator/ {
+        return 404;
+    }
+
+    # React 빌드 파일 (파일 이름에 해시가 붙어 있어 오래 캐시해도 됨)
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    # index.html은 항상 새로 받게 함 (배포 직후 옛 화면이 남지 않게)
+    location = /index.html {
+        expires -1;
+    }
+
+    # 그 밖의 주소(/login, /app/..., /admin/...)는 React가 처리
+    location / {
+        try_files $uri /index.html;
+    }
+}
+
+# ---- 고객사 예시 페이지 (HTTPS) ----
+# 위젯 설치 코드는 위젯 담당 이슈에서 각 index.html에 추가
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name shop-a.${APP_DOMAIN};
+    root /usr/share/nginx/shops/shop-a;
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name shop-b.${APP_DOMAIN};
+    root /usr/share/nginx/shops/shop-b;
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name shop-c.${APP_DOMAIN};
+    root /usr/share/nginx/shops/shop-c;
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

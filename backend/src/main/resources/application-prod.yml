@@ -7,3 +7,7 @@ spring:
     password: ${DB_PASSWORD}
   flyway:
     locations: classpath:db/migration
+server:
+  # Nginx가 HTTPS를 풀어서 넘기므로, X-Forwarded-* 헤더를 보고 원래 주소(https)를 알아냄
+  # 없으면 Google 로그인 리디렉션 주소가 http://로 만들어져 거절됨 (redirect_uri_mismatch)
+  forward-headers-strategy: framework
