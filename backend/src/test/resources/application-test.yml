@@ -1,4 +1,0 @@
-# 테스트 전용 설정. 아래 값은 테스트용 더미이며 다른 환경에서 쓰지 않습니다
-app:
-  auth:
-    jwt-secret: test-only-dummy-jwt-secret-0123456789abcdef

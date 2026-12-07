@@ -18,6 +18,17 @@ spring:
       max-request-size: 25MB
   flyway:
     locations: classpath:db/migration
+  # 구글 로그인 (provider는 스프링 기본 등록값 사용, redirect-uri는 기본 {baseUrl}/login/oauth2/code/google)
+  # scope: openid → ID 토큰(OidcUser), email → email·email_verified (이름은 프로필 입력에서 받음)
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:}         # 환경 변수에서만 받음
+            client-secret: ${GOOGLE_CLIENT_SECRET:} # 환경 변수에서만 받음, 채널 평문 공유 금지
+            scope: openid,email
+
 
 management:
   endpoints:
