@@ -8,6 +8,7 @@ final class LoginRedirects {
     static final String EMAIL_NOT_VERIFIED = "/login?error=email";
     static final String BLOCKED = "/login?error=blocked";
     static final String FAILED = "/login?error=failed";
+    static final String LOGIN_PAGE = "/login";
 
     private LoginRedirects() {
     }
