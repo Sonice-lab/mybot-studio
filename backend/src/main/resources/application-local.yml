@@ -9,3 +9,11 @@ spring:
   flyway:
     # 로컬만 개발용 시드 회원 추가 (#26). 운영은 application-prod.yml에서 db/migration만 지정
     locations: classpath:db/migration,classpath:db/seed/local
+  # 로컬 .env 읽기 (backend/.env 또는 저장소 루트 .env, 커밋 금지)
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
+
+# JWT_SECRET 이 없으면 아래 로컬 전용 값으로 실행 (공개해도 되는 개발 전용 값)
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET:local-dev-only-jwt-secret-do-not-use-in-prod}

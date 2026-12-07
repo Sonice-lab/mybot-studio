@@ -24,3 +24,12 @@ management:
     web:
       exposure:
         include: health # actuator는 health만 노출
+
+# 로그인·JWT (docs/security-policy.md 부록 JWT 인증 적용 기준)
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET:}      # 환경 변수에서만 받음. 없으면 빈 값 → 시작 실패
+    jwt-issuer: ragdesk             # 토큰을 누가 발급했는지 (검증 때 비교)
+    access-token-ttl: 30m           # Access Token 최대 30분
+    refresh-absolute-ttl: 7d        # 최초 로그인부터 7일, 갱신해도 연장 안 함
+    cookie-secure: true             # Refresh 쿠키를 HTTPS에서만 전송
