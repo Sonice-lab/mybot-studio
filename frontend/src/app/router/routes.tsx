@@ -56,6 +56,8 @@ const router = createBrowserRouter([
         children: [{ path: paths.P04, element: <P04ProfilePage /> }],
       }, // #26
       { path: paths.FORBIDDEN, element: <ForbiddenPage /> },
+      // 없는 주소 — 다른 주소가 하나도 맞지 않을 때만 사용. 공개 헤더(로그아웃)를 같이 씀
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 
@@ -105,9 +107,6 @@ const router = createBrowserRouter([
       },
     ],
   },
-
-  // ---- 없는 주소 ----
-  { path: '*', element: <NotFoundPage /> },
 ]);
 
 export function AppRouter() {

@@ -5,9 +5,17 @@ interface AppHeaderProps {
   homeTo: string;
   userName?: string | null;
   onLogout?: () => void;
+  // 공개 화면(P04 등)에서는 알림을 띄우지 않음
+  // (필수정보 미입력 상태에서 알림 API를 부르면 403 PROFILE_REQUIRED가 반복될 수 있음)
+  showNotification?: boolean;
 }
 
-export function AppHeader({ homeTo, userName, onLogout }: AppHeaderProps) {
+export function AppHeader({
+  homeTo,
+  userName,
+  onLogout,
+  showNotification = true,
+}: AppHeaderProps) {
   return (
     <header className="app-header">
       <Link to={homeTo} className="app-header__brand">
@@ -16,7 +24,7 @@ export function AppHeader({ homeTo, userName, onLogout }: AppHeaderProps) {
       {onLogout && (
         <div className="app-header__actions">
           {/* N01 사이트 알림 자리 — #91에서 알림 아이콘·미확인 수를 넣음 */}
-          <div className="app-header__notification" />
+          {showNotification && <div className="app-header__notification" />}
           {userName && <span className="app-header__user">{userName}</span>}
           <button type="button" className="button" onClick={onLogout}>
             로그아웃
