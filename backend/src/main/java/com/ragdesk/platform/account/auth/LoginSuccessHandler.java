@@ -46,7 +46,7 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
             LoginSession session = loginSessionService.start(memberId);
             response.addHeader(HttpHeaders.SET_COOKIE,
                 refreshCookies.create(session.refreshToken(), session.absoluteExpiry()).toString());
-            redirectStrategy.sendRedirect(request, response, LoginRedirects.HOME);
+            redirectStrategy.sendRedirect(request, response, LoginRedirects.AFTER_LOGIN);
         } catch (LoginRejectedException e) {
             // 거절된 시도 = 로그아웃 상태 (이전 계정으로 조용히 다시 들어가지 않게)
             response.addHeader(HttpHeaders.SET_COOKIE, refreshCookies.expire().toString());

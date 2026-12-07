@@ -37,7 +37,7 @@ class LoginHandlersTest {
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
     @Test
-    void successStartsSessionSetsCookieAndGoesHome() throws Exception {
+    void successStartsSessionSetsCookieAndGoesToLoginPage() throws Exception {
         GoogleIdentity expected = new GoogleIdentity(ISSUER, "sub-1", "user@example.com", true);
         when(identityService.resolveMemberId(expected)).thenReturn(7L);
         when(loginSessionService.start(7L)).thenReturn(new LoginSession("refresh-token", EXPIRY));
@@ -47,7 +47,7 @@ class LoginHandlersTest {
         successHandler.onAuthenticationSuccess(request, response, googleLogin(true));
 
         assertThat(response.getHeader(HttpHeaders.SET_COOKIE)).startsWith("rd_refresh=refresh-token");
-        assertThat(response.getRedirectedUrl()).isEqualTo("/");
+        assertThat(response.getRedirectedUrl()).isEqualTo("/login");
     }
 
     @Test
