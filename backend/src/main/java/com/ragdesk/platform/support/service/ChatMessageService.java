@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -90,7 +91,8 @@ public class ChatMessageService {
                 .now(now)
                 .build());
 
-            newAssignment = new AssignedAdmin(senderId.toString(), sender.getName());
+            String adminName = accountService.findAdminNames(List.of(senderId)).get(senderId);
+            newAssignment = new AssignedAdmin(senderId.toString(), adminName);
         }
 
         long seq = room.recordMessage(now, admin);
