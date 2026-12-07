@@ -15,8 +15,13 @@ public class FakeEmbeddingClient implements EmbeddingClient {
     public static final int DIMENSION = 16;
 
     @Override
-    public List<float[]> embed(List<String> texts) {
+    public List<float[]> embedDocuments(List<String> texts) {
         return texts.stream().map(FakeEmbeddingClient::vectorOf).toList();
+    }
+
+    @Override
+    public float[] embedQuery(String text) {
+        return vectorOf(text);
     }
 
     @Override
