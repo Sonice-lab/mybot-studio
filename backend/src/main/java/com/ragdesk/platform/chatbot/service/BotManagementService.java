@@ -90,10 +90,9 @@ public class BotManagementService {
 
     @Transactional
     public BotView changeActivation(Long botId, Long workspaceId, ActivationRequest request) {
-        botRepository.findByIdAndWorkspaceId(botId, workspaceId)
-            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
-        // 2. 잠그고 최신 상태로 다시 읽기
+        // 잠금 조회를 이 메서드의 첫 조회로 → 최신 값을 읽음
         Bot bot = botRepository.findByIdForUpdate(botId)
+            .filter(b -> b.getWorkspaceId().equals(workspaceId))   // 남의 챗봇이면 404
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
 
         bot.changeManualEnabled(request.active());
