@@ -21,6 +21,19 @@ public interface SupportRoomMessageRepository extends JpaRepository<SupportMessa
     List<SupportMessage> findMessagesAfter(
         @Param("roomId") Long roomId, @Param("afterSeq") Long afterSeq, Pageable pageable);
 
+    @Query("""
+    select message
+    from SupportMessage message
+    join fetch message.sender
+    where message.room.id in :roomIds
+      and message.seq = (
+          select max(candidate.seq)
+          from SupportMessage candidate
+          where candidate.room.id = message.room.id
+      )
+    """)
+    List<SupportMessage> findLastMessages(@Param("roomIds") List<Long> roomIds);
+
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("""
     select message

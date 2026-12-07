@@ -18,10 +18,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -33,12 +37,13 @@ public class SupportRoomService {
     private final SupportRoomRepository supportRoomRepository;
     private final SupportRoomMessageRepository supportRoomMessageRepository;
     private final AccountService accountService;
+    private final Clock clock;
 
     // A. 제작 상담 채팅방 개설
     @Transactional
     public SupportRoom createProductionRoom(Long workspaceId, Long botId) {
         SupportRoom room = SupportRoom.createProductionRoom(
-            workspaceId, botId, Instant.now()
+            workspaceId, botId, clock.instant()
         );
         return supportRoomRepository.save(room);
     }
@@ -47,9 +52,7 @@ public class SupportRoomService {
     public SupportRoomResponse.RoomView getRoomDetail(Long roomId, LoginUser loginUser) {
         SupportRoom room = findAccessibleRoom(roomId, loginUser);
 
-        return SupportRoomResponse.RoomView.builder()
-            .room(room)
-            .build();
+        return toRoomViews(List.of(room), loginUser).getFirst();
     }
 
     // C. 최근 메시지 조회
@@ -141,12 +144,77 @@ public class SupportRoomService {
 
         boolean hasMore = rows.size() > limit;
         List<SupportRoom> page = rows.subList(0, Math.min(rows.size(), limit));
-        List<SupportRoomResponse.RoomView> items = page.stream()
-            .map(SupportRoomResponse.RoomView::new)
-            .toList();
+        List<SupportRoomResponse.RoomView> items = toRoomViews(page, loginUser);
 
         String nextCursor = hasMore ? encodeRoomCursor(page.getLast(), filters) : null;
         return new SupportRoomResponse.RoomListDto(items, nextCursor, hasMore);
+    }
+
+    private List<SupportRoomResponse.RoomView> toRoomViews(
+        List<SupportRoom> rooms, LoginUser loginUser
+    ) {
+        if (rooms.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> roomIds = rooms.stream()
+            .map(SupportRoom::getId)
+            .toList();
+
+        Map<Long, SupportMessage> lastMessages = supportRoomMessageRepository
+            .findLastMessages(roomIds)
+            .stream()
+            .collect(Collectors.toMap(
+                message -> message.getRoom().getId(),
+                Function.identity()
+            ));
+
+        List<Long> adminIds = rooms.stream()
+            .map(SupportRoom::getAssignAdminId)
+            .filter(id -> id != null)
+            .distinct()
+            .toList();
+
+        Map<Long, String> adminNames = adminIds.isEmpty()
+            ? Map.of()
+            : accountService.findAdminNames(adminIds);
+
+        return rooms.stream()
+            .map(room -> toRoomView(room, loginUser, lastMessages.get(room.getId()), adminNames))
+            .toList();
+    }
+
+    private SupportRoomResponse.RoomView toRoomView(
+        SupportRoom room,
+        LoginUser loginUser,
+        SupportMessage lastMessage,
+        Map<Long, String> adminNames
+    ) {
+        Long assignedAdminId = room.getAssignAdminId();
+        SupportRoomResponse.AssignedAdmin assignedAdmin = assignedAdminId == null
+            ? null
+            : new SupportRoomResponse.AssignedAdmin(
+            assignedAdminId.toString(), adminNames.get(assignedAdminId)
+        );
+
+        boolean closedGeneralRoom = room.getType() == SupportRoomType.GENERAL
+            && room.getStatus() == SupportRoomStatus.CLOSED;
+        boolean canSend = !closedGeneralRoom
+            && (loginUser.role() == Role.CLIENT
+            || assignedAdminId == null
+            || assignedAdminId.equals(loginUser.id()));
+
+        return new SupportRoomResponse.RoomView(
+            room.getId().toString(),
+            room.getType(),
+            room.getStatus(),
+            room.getLastActivityAt(),
+            room.getLastAdminActionAt(),
+            assignedAdmin,
+            canSend,
+            lastMessage == null ? null : new SupportRoomResponse.MessageDto(lastMessage),
+            lastMessage == null ? "0" : lastMessage.getSeq().toString()
+        );
     }
 
     private record RoomCursor(Instant lastActivityAt, long id) {}

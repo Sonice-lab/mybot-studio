@@ -13,23 +13,19 @@ import java.util.List;
 
 public class SupportRoomResponse {
 
-    @Data
-    public static class RoomView {
-        private String id;
-        private SupportRoomType type;
-        private SupportRoomStatus status;
-        private Instant lastActivityAt;
-        private Instant lastAdminActionAt;
+    public record RoomView(
+        String id,
+        SupportRoomType type,
+        SupportRoomStatus status,
+        Instant lastActivityAt,
+        Instant lastAdminActionAt,
+        AssignedAdmin assignedAdmin,
+        boolean canSend,
+        MessageDto lastMessage,
+        String lastSeq
+    ) {}
 
-        @Builder
-        public RoomView(SupportRoom room) {
-            this.id = room.getId().toString();
-            this.type = room.getType();
-            this.status = room.getStatus();
-            this.lastActivityAt = room.getLastActivityAt();
-            this.lastAdminActionAt = room.getLastAdminActionAt();
-        }
-    }
+    public record AssignedAdmin(String id, String name) {}
 
     @Data
     public static class MessageDto {

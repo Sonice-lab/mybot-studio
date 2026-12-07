@@ -187,7 +187,10 @@ class ChatMessageConcurrencyTest {
 
         SendResult retry = sendAsCustomer(fixture.customerId(), "customer-retry");
 
-        assertThat(retry).isEqualTo(initial);
+        assertThat(retry.messageId()).isEqualTo(initial.messageId());
+        assertThat(retry.seq()).isEqualTo(initial.seq());
+        assertThat(initial.newlyCreated()).isTrue();
+        assertThat(retry.newlyCreated()).isFalse();
         assertThat(jdbcTemplate.queryForMap("""
             SELECT last_activity_at FROM support_rooms WHERE id = ?
             """, fixture.roomId()).get("last_activity_at")).isEqualTo(initialActivity);
@@ -212,7 +215,14 @@ class ChatMessageConcurrencyTest {
             SendResult firstResult = first.get(15, TimeUnit.SECONDS);
             SendResult secondResult = second.get(15, TimeUnit.SECONDS);
 
-            assertThat(secondResult).isEqualTo(firstResult);
+            assertThat(secondResult.messageId()).isEqualTo(firstResult.messageId());
+            assertThat(secondResult.seq()).isEqualTo(firstResult.seq());
+
+            long createdCount = List.of(firstResult, secondResult).stream()
+                .filter(SendResult::newlyCreated)
+                .count();
+
+            assertThat(createdCount).isEqualTo(1L);
             assertThat(firstResult.seq()).isEqualTo(1L);
             assertMessageState(1L, 2L);
         }
@@ -323,8 +333,12 @@ class ChatMessageConcurrencyTest {
     }
 
     private record Fixture(
-        long adminA, long adminB, long customerId,
-        long workspaceId, long botId, long roomId
+        long adminA,
+        long adminB,
+        long customerId,
+        long workspaceId,
+        long botId,
+        long roomId
     ) {}
 
     private record Attempt(long adminId, SendResult result, RuntimeException failure) {}

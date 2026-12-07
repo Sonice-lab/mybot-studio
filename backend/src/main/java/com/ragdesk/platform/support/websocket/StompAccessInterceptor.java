@@ -71,10 +71,8 @@ public class StompAccessInterceptor implements ChannelInterceptor {
     }
 
     private void authorizeSend(StompHeaderAccessor headers) {
-        LoginUser loginUser = requireLoginUser(headers);
-        long roomId = requireRoomId(headers.getDestination(), ROOM_MESSAGE_SEND);
-
-        supportRoomService.requireRoomAccess(roomId, loginUser);
+        requireLoginUser(headers);
+        requireRoomId(headers.getDestination(), ROOM_MESSAGE_SEND);
     }
 
     private long requireRoomId(String destination, Pattern allowedDestination) {

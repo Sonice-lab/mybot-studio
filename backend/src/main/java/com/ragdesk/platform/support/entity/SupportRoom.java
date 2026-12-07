@@ -93,7 +93,10 @@ public class SupportRoom {
     public long recordMessage(Instant now, boolean sentByAdmin) {
         long seq = this.nextSeq;
         this.nextSeq++;
-        this.lastActivityAt = now;
+
+        if (now.isAfter(this.lastActivityAt)) {
+            this.lastActivityAt = now;
+        }
 
         if (sentByAdmin) {
             this.lastAdminActionAt = now;

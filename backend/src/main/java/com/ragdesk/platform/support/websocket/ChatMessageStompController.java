@@ -28,6 +28,7 @@ public class ChatMessageStompController {
 
     private final ChatMessageService chatMessageService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final ChatSendRateLimiter chatSendRateLimiter;
 
     @MessageMapping("/rooms/{roomId}/messages")
     @SendToUser(destinations = "/queue/chat-acks", broadcast = false)
@@ -40,6 +41,7 @@ public class ChatMessageStompController {
 
         SendResult result;
         try {
+            chatSendRateLimiter.check(loginUser.id());
             result = chatMessageService.send(
                 roomId, loginUser, request.clientMessageId(), request.text()
             );

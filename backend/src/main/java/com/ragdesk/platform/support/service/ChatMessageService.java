@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 
 @Slf4j
@@ -29,6 +30,7 @@ public class ChatMessageService {
     private final SupportRoomMessageRepository messageRepository;
     private final SupportAssignmentRepository assignmentRepository;
     private final EntityManager entityManager;
+    private final Clock clock;
 
     @Transactional
     public SendResult send(
@@ -75,7 +77,7 @@ public class ChatMessageService {
             throw new BusinessException(SupportErrorCode.ROOM_ASSIGNED_TO_OTHER);
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         Member sender = entityManager.getReference(Member.class, senderId);
 
         AssignedAdmin newAssignment = null;
