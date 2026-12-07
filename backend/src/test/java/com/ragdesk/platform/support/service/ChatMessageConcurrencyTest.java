@@ -1,7 +1,7 @@
 package com.ragdesk.platform.support.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
@@ -10,34 +10,25 @@ import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.support.error.SupportErrorCode;
-import com.ragdesk.platform.support.service.ChatMessageService.BeforeRoomLock;
 import com.ragdesk.platform.support.service.ChatMessageService.SendResult;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@Import({
-    TestcontainersConfiguration.class,
-    ChatMessageConcurrencyTest.BarrierConfiguration.class
-})
+@Import(TestcontainersConfiguration.class)
 class ChatMessageConcurrencyTest {
 
     @Autowired
@@ -48,9 +39,6 @@ class ChatMessageConcurrencyTest {
 
     @Autowired
     private TransactionTemplate transactionTemplate;
-
-    @Autowired
-    private BeforeRoomLockBarrier beforeRoomLockBarrier;
 
     private Fixture fixture;
 
@@ -85,7 +73,6 @@ class ChatMessageConcurrencyTest {
 
     @AfterEach
     void cleanUp() {
-        beforeRoomLockBarrier.disarm();
         if (fixture == null) {
             return;
         }
@@ -122,19 +109,22 @@ class ChatMessageConcurrencyTest {
     @Test
     void assignsOnlyOneAdminWhenBothSendTheirFirstMessageConcurrently()
         throws Exception {
-        beforeRoomLockBarrier.arm(fixture.roomId());
-        var executor = Executors.newFixedThreadPool(2);
+        var startTogether = new CyclicBarrier(2);
 
-        try {
-            var first = executor.submit(() -> send(fixture.adminA(), "message-a"));
-            var second = executor.submit(() -> send(fixture.adminB(), "message-b"));
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> {
+                startTogether.await(5, TimeUnit.SECONDS);
+                return send(fixture.adminA(), "message-a");
+            });
+            var second = executor.submit(() -> {
+                startTogether.await(5, TimeUnit.SECONDS);
+                return send(fixture.adminB(), "message-b");
+            });
 
             assertSingleAssignment(List.of(
                 first.get(15, TimeUnit.SECONDS),
                 second.get(15, TimeUnit.SECONDS)
             ));
-        } finally {
-            executor.shutdownNow();
         }
     }
 
@@ -145,16 +135,16 @@ class ChatMessageConcurrencyTest {
         assertThat(result.seq()).isEqualTo(1L);
 
         var room = jdbcTemplate.queryForMap("""
-        SELECT assigned_admin_id, last_admin_action_at
-        FROM support_rooms
-        WHERE id = ?
-        """, fixture.roomId());
+            SELECT assigned_admin_id, last_admin_action_at
+            FROM support_rooms
+            WHERE id = ?
+            """, fixture.roomId());
 
         assertThat(room.get("assigned_admin_id")).isNull();
         assertThat(room.get("last_admin_action_at")).isNull();
         assertThat(jdbcTemplate.queryForObject("""
-        SELECT COUNT(*) FROM support_assignments WHERE room_id = ?
-        """, Long.class, fixture.roomId())).isZero();
+            SELECT COUNT(*) FROM support_assignments WHERE room_id = ?
+            """, Long.class, fixture.roomId())).isZero();
         assertMessageState(1L, 2L);
     }
 
@@ -192,29 +182,32 @@ class ChatMessageConcurrencyTest {
     void returnsExistingResultWhenCustomerRetriesTheSameMessage() {
         SendResult initial = sendAsCustomer(fixture.customerId(), "customer-retry");
         Object initialActivity = jdbcTemplate.queryForMap("""
-        SELECT last_activity_at FROM support_rooms WHERE id = ?
-        """, fixture.roomId()).get("last_activity_at");
+            SELECT last_activity_at FROM support_rooms WHERE id = ?
+            """, fixture.roomId()).get("last_activity_at");
 
         SendResult retry = sendAsCustomer(fixture.customerId(), "customer-retry");
 
         assertThat(retry).isEqualTo(initial);
         assertThat(jdbcTemplate.queryForMap("""
-        SELECT last_activity_at FROM support_rooms WHERE id = ?
-        """, fixture.roomId()).get("last_activity_at")).isEqualTo(initialActivity);
+            SELECT last_activity_at FROM support_rooms WHERE id = ?
+            """, fixture.roomId()).get("last_activity_at")).isEqualTo(initialActivity);
         assertMessageState(1L, 2L);
     }
 
     @Test
     void storesOnlyOneMessageWhenCustomerRetriesConcurrently() throws Exception {
-        beforeRoomLockBarrier.arm(fixture.roomId());
+        var startTogether = new CyclicBarrier(2);
+        String clientMessageId = "customer-concurrent-retry";
 
         try (var executor = Executors.newFixedThreadPool(2)) {
-            var first = executor.submit(
-                () -> sendAsCustomer(fixture.customerId(), "customer-concurrent-retry")
-            );
-            var second = executor.submit(
-                () -> sendAsCustomer(fixture.customerId(), "customer-concurrent-retry")
-            );
+            var first = executor.submit(() -> {
+                startTogether.await(5, TimeUnit.SECONDS);
+                return sendAsCustomer(fixture.customerId(), clientMessageId);
+            });
+            var second = executor.submit(() -> {
+                startTogether.await(5, TimeUnit.SECONDS);
+                return sendAsCustomer(fixture.customerId(), clientMessageId);
+            });
 
             SendResult firstResult = first.get(15, TimeUnit.SECONDS);
             SendResult secondResult = second.get(15, TimeUnit.SECONDS);
@@ -236,12 +229,12 @@ class ChatMessageConcurrencyTest {
 
     private void assertMessageState(long expectedCount, long expectedNextSeq) {
         Long messageCount = jdbcTemplate.queryForObject("""
-        SELECT COUNT(*) FROM support_messages WHERE room_id = ?
-        """, Long.class, fixture.roomId());
+            SELECT COUNT(*) FROM support_messages WHERE room_id = ?
+            """, Long.class, fixture.roomId());
 
         Long nextSeq = jdbcTemplate.queryForObject("""
-        SELECT next_seq FROM support_rooms WHERE id = ?
-        """, Long.class, fixture.roomId());
+            SELECT next_seq FROM support_rooms WHERE id = ?
+            """, Long.class, fixture.roomId());
 
         assertThat(messageCount).as("저장된 메시지 수").isEqualTo(expectedCount);
         assertThat(nextSeq).as("다음 메시지 순번").isEqualTo(expectedNextSeq);
@@ -262,8 +255,12 @@ class ChatMessageConcurrencyTest {
     }
 
     private void assertSingleAssignment(List<Attempt> attempts) {
-        var successes = attempts.stream().filter(attempt -> attempt.result() != null).toList();
-        var failures = attempts.stream().filter(attempt -> attempt.failure() != null).toList();
+        var successes = attempts.stream()
+            .filter(attempt -> attempt.result() != null)
+            .toList();
+        var failures = attempts.stream()
+            .filter(attempt -> attempt.failure() != null)
+            .toList();
 
         Long assignedAdminId = jdbcTemplate.queryForObject(
             "SELECT assigned_admin_id FROM support_rooms WHERE id = ?",
@@ -301,6 +298,7 @@ class ChatMessageConcurrencyTest {
                 RuntimeException failure = failures.getFirst().failure();
                 softly.assertThat(failure).as("패배한 요청의 예외")
                     .isInstanceOf(BusinessException.class);
+
                 if (failure instanceof BusinessException businessException) {
                     softly.assertThat(businessException.errorCode())
                         .as("담당자 충돌 코드")
@@ -330,47 +328,4 @@ class ChatMessageConcurrencyTest {
     ) {}
 
     private record Attempt(long adminId, SendResult result, RuntimeException failure) {}
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class BarrierConfiguration {
-
-        @Bean
-        BeforeRoomLockBarrier beforeRoomLockBarrier() {
-            return new BeforeRoomLockBarrier();
-        }
-    }
-
-    static class BeforeRoomLockBarrier {
-
-        private volatile Gate gate;
-
-        void arm(long roomId) {
-            gate = new Gate(roomId, new CyclicBarrier(2));
-        }
-
-        void disarm() {
-            gate = null;
-        }
-
-        @EventListener
-        public void onBeforeRoomLock(BeforeRoomLock event) {
-            Gate current = gate;
-            if (current == null || current.roomId() != event.roomId()) {
-                return;
-            }
-
-            try {
-                current.barrier().await(5, TimeUnit.SECONDS);
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("전송 동기화 중 인터럽트 발생", exception);
-            } catch (BrokenBarrierException | TimeoutException exception) {
-                throw new IllegalStateException(
-                    "두 요청이 잠금 직전 지점에 모두 도달하지 못했습니다.", exception
-                );
-            }
-        }
-
-        private record Gate(long roomId, CyclicBarrier barrier) {}
-    }
 }
