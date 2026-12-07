@@ -204,7 +204,8 @@ class Chunker {
 }
 class EmbeddingGateway {
   <<interface>>
-  +embed(texts) VectorList
+  +embedDocuments(texts) VectorList
+  +embedQuery(text) Vector
 }
 class GenerationTx {
   +claim(runId)
