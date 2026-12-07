@@ -1,5 +1,34 @@
 package com.ragdesk.platform.chatbot.entity;
 
-// bot_origins 테이블 — 담당 #48. 채울 때 @Entity 추가 (빈 클래스에 붙이면 ddl-auto: validate에서 기동 실패)
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+
+@Table(name = "bot_origins")
+@Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BotOrigin {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Long botId;
+
+    @Column(nullable = false, length = 512)
+    private String origin;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    public BotOrigin(Long botId, String origin, Instant now) {
+        this.botId = botId;
+        this.origin = origin;
+        this.createdAt = now;
+    }
 }
