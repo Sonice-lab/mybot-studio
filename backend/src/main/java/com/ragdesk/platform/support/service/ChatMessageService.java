@@ -12,12 +12,12 @@ import com.ragdesk.platform.support.repository.SupportAssignmentRepository;
 import com.ragdesk.platform.support.repository.SupportRoomMessageRepository;
 import com.ragdesk.platform.support.repository.SupportRoomRepository;
 import jakarta.persistence.EntityManager;
-import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -29,7 +29,6 @@ public class ChatMessageService {
     private final SupportRoomMessageRepository messageRepository;
     private final SupportAssignmentRepository assignmentRepository;
     private final EntityManager entityManager;
-    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public SendResult send(
@@ -51,8 +50,6 @@ public class ChatMessageService {
             workspaceId = accountService.requireWorkspace(loginUser);
         }
 
-        eventPublisher.publishEvent(new BeforeRoomLock(roomId));
-
         SupportRoom room = roomRepository.findByIdForUpdate(roomId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
 
@@ -65,7 +62,7 @@ public class ChatMessageService {
         );
         if (existingMessage.isPresent()) {
             SupportMessage message = existingMessage.get();
-            return new SendResult(message.getId(), message.getSeq());
+            return new SendResult(message.getId(), message.getSeq(), null, null);
         }
 
         if (room.getType() == SupportRoomType.GENERAL
@@ -81,6 +78,8 @@ public class ChatMessageService {
         Instant now = Instant.now();
         Member sender = entityManager.getReference(Member.class, senderId);
 
+        AssignedAdmin newAssignment = null;
+
         if (admin && assignedAdminId == null) {
             room.assignAdmin(senderId, now);
             assignmentRepository.save(SupportAssignment.createFirstAdmin()
@@ -88,6 +87,8 @@ public class ChatMessageService {
                 .admin(sender)
                 .now(now)
                 .build());
+
+            newAssignment = new AssignedAdmin(senderId.toString(), sender.getName());
         }
 
         long seq = room.recordMessage(now, admin);
@@ -100,10 +101,21 @@ public class ChatMessageService {
             .now(now)
             .build());
 
-        return new SendResult(saved.getId(), saved.getSeq());
+        return new SendResult(
+            saved.getId(), saved.getSeq(), saved.getCreatedAt(), newAssignment
+        );
     }
 
-    public record SendResult(long messageId, long seq) {}
+    public record SendResult(
+        long messageId,
+        long seq,
+        Instant createdAt,
+        AssignedAdmin newAssignment
+    ) {
+        public boolean newlyCreated() {
+            return createdAt != null;
+        }
+    }
 
-    public record BeforeRoomLock(Long roomId) {}
+    public record AssignedAdmin(String id, String name) {}
 }

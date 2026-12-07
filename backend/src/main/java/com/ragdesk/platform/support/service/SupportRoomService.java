@@ -75,6 +75,10 @@ public class SupportRoomService {
         return new SupportRoomResponse.MessageListDto(messages, hasMore);
     }
 
+    public void requireRoomAccess(Long roomId, LoginUser loginUser) {
+        findAccessibleRoom(roomId, loginUser);
+    }
+
     // D. 접근 가능한 채팅방 조회를 위한 사용자 역할 확인
     private SupportRoom findAccessibleRoom(Long roomId, LoginUser loginUser) {
         if (loginUser.role() == Role.ADMIN) {
