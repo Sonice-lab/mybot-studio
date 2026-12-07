@@ -1,5 +1,6 @@
 package com.ragdesk.platform.account.auth;
 
+import com.ragdesk.platform.global.config.ClockConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -11,8 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AuthConfigTest {
 
     // ApplicationContextRunner: 서버·DB 없이 작은 스프링 컨테이너만 띄워 설정을 시험
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withUserConfiguration(AuthConfig.class);
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(AuthConfig.class, ClockConfig.class);
 
     @Test
     void yamlValuesAreBoundWithDurations() {
@@ -33,6 +33,6 @@ class AuthConfigTest {
     void missingSecretStopsStartup() {
         runner.withPropertyValues("app.auth.jwt-issuer=ragdesk",
                 "app.auth.access-token-ttl=30m", "app.auth.refresh-absolute-ttl=7d")
-            .run(context -> assertThat(context).hasFailed());   // 컨텍스트 시작 자체가 실패해야 함
+            .run(context -> assertThat(context).getFailure().hasRootCauseInstanceOf(IllegalStateException.class)); // AuthProperties 검증 실패여야 함
     }
 }

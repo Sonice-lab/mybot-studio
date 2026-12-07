@@ -1,30 +1,19 @@
 package com.ragdesk.platform.account.auth;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Duration;
-import java.util.Arrays;
-
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-
 import com.ragdesk.platform.global.auth.Role;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2Error;
-import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
-import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.jwt.*;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Arrays;
 
 // 로그인·JWT 설정 (docs/security-policy.md 부록 JWT 적용 기준)
 // Access Token: HS256 서명, 클레임 iss·sub(회원 ID)·sid(인증 세션)·role·iat·exp
@@ -38,12 +27,6 @@ public class AuthConfig {
 
     private static final OAuth2Error INVALID_CLAIMS =
         new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Access Token 클레임이 올바르지 않습니다", null);
-
-    // 서버 현재 시각 (UTC). 상세설계 1장 "Clock 주입" — 공통 위치가 정해지면 global로 옮김
-    @Bean
-    Clock clock() {
-        return Clock.systemUTC();
-    }
 
     // AuthProperties가 비밀키 32바이트 이상을 이미 검사함 (HS256은 256비트 이상 키 필요)
     @Bean
