@@ -44,23 +44,18 @@ public class ChatMessageService {
         }
 
         Long adminId = loginUser.id();
-        Long observedAdminId = roomRepository.findAssignedAdminId(roomId).orElse(null);
-        boolean firstResponse = observedAdminId == null;
 
-        if (!firstResponse && !adminId.equals(observedAdminId)) {
-            throw new BusinessException(CommonErrorCode.INVALID_STATE);
-        }
-
-        // 실습용 동기 이벤트. 테스트에서만 두 요청의 도착 시점을 맞춥니다.
         eventPublisher.publishEvent(new BeforeRoomLock(roomId));
 
         SupportRoom room = roomRepository.findByIdForUpdate(roomId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
 
-        log.debug(
-            "roomId={}, adminId={}, observedAdminId={}, lockedAdminId={}",
-            roomId, adminId, observedAdminId, room.getAssignAdminId()
-        );
+        Long assignedAdminId = room.getAssignAdminId();
+        boolean firstResponse = assignedAdminId == null;
+
+        if (!firstResponse && !adminId.equals(assignedAdminId)) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
 
         Instant now = Instant.now();
         Member sender = entityManager.getReference(Member.class, adminId);
