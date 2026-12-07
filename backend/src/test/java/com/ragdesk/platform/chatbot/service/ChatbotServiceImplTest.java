@@ -1,6 +1,7 @@
 package com.ragdesk.platform.chatbot.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
@@ -19,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Transactional;
 
 // chatbot 계약(#48)이 실제 MySQL에서 상태를 맞게 바꾸는지 확인. Docker 필요
@@ -132,5 +135,29 @@ class ChatbotServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).errorCode())
                 .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    @Test
+    void 트랜잭션_안에서_챗봇을_잠글_수_있다() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+
+        assertThatCode(() -> chatbotService.lockBot(botId)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 없는_챗봇을_잠그면_RESOURCE_NOT_FOUND() {
+        assertThatThrownBy(() -> chatbotService.lockBot(Long.MAX_VALUE))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    // 클래스의 @Transactional을 여기서 끝내(롤백) 호출자 트랜잭션이 없는 상황을 만듦
+    @Test
+    void 트랜잭션_없이_잠그면_IllegalTransactionStateException() {
+        TestTransaction.end();
+
+        assertThatThrownBy(() -> chatbotService.lockBot(Long.MAX_VALUE))
+                .isInstanceOf(IllegalTransactionStateException.class);
     }
 }
