@@ -75,11 +75,17 @@ public class MemberAuthSession implements Persistable<Long> {
         this.revokedAt = null;
     }
 
-    // 요청마다: 토큰의 sid가 지금 세션과 같고, 폐기·만료되지 않았는가
+    public boolean isActive(Instant now) {
+        return revokedAt == null && now.isBefore(expiresAt);
+    }
+
     public boolean isCurrent(byte[] tokenSessionId, Instant now) {
-        return revokedAt == null
-            && now.isBefore(expiresAt)
-            && MessageDigest.isEqual(sessionId, tokenSessionId);
+        return isActive(now) && MessageDigest.isEqual(sessionId, tokenSessionId);
+    }
+
+    // 배열은 밖에서 바꿀 수 없도록 복사해서 반환
+    public byte[] getSessionId() {
+        return sessionId.clone();
     }
 
     @Override

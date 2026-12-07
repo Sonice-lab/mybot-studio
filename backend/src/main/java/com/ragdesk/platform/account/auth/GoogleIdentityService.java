@@ -32,7 +32,7 @@ public class GoogleIdentityService {
             .orElseGet(() -> createClient(identity));
 
         // PROFILE_REQUIRED는 정보 입력을 위해 허용, 나머지는 canUseService 규칙 (#26)
-        if (member.getStatus() != MemberStatus.PROFILE_REQUIRED && !member.getStatus().canUseService()) {
+        if (!member.getStatus().canLogIn()) {
             throw new LoginRejectedException(LoginRejectedException.Reason.ACCOUNT_BLOCKED);
         }
         return member.getId();

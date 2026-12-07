@@ -1,0 +1,41 @@
+package com.ragdesk.platform.account.controller;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+import com.ragdesk.platform.account.auth.RefreshCookies;
+import com.ragdesk.platform.account.auth.TokenRefreshService;
+import com.ragdesk.platform.account.dto.AccessTokenResponse;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.global.response.ApiResponse;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/auth")
+public class AuthController {
+
+    private final TokenRefreshService tokenRefreshService;
+    private final RefreshCookies refreshCookies;
+
+    public AuthController(TokenRefreshService tokenRefreshService, RefreshCookies refreshCookies) {
+        this.tokenRefreshService = tokenRefreshService;
+        this.refreshCookies = refreshCookies;
+    }
+
+    // API-02-10: 본문 없음, refresh 쿠키(Path=/api/v1/auth)로 인증, 토큰 응답은 캐시 금지
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<AccessTokenResponse>> refresh(HttpServletRequest request) {
+        String refreshToken = refreshCookies.read(request)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHENTICATED));
+        AccessTokenResponse body = AccessTokenResponse.of(tokenRefreshService.refresh(refreshToken));
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .body(ApiResponse.of(body));
+    }
+
+}
