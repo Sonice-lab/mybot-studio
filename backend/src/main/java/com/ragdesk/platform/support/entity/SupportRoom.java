@@ -104,4 +104,9 @@ public class SupportRoom {
 
         return seq;
     }
+
+    // 조작 시각 갱신 메서드
+    public void recordAdminAction(Instant now) {
+        this.lastAdminActionAt = now;
+    }
 }

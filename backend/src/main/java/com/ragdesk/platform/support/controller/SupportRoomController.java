@@ -1,7 +1,9 @@
 package com.ragdesk.platform.support.controller;
 
+import com.ragdesk.platform.application.dto.WorkEventView;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.response.ApiResponse;
+import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.support.dto.SupportRoomResponse;
 import com.ragdesk.platform.support.entity.SupportRoomStatus;
 import com.ragdesk.platform.support.entity.SupportRoomType;
@@ -31,6 +33,16 @@ public class SupportRoomController {
         @RequestParam(value = "limit", defaultValue = "50") int limit, @AuthenticationPrincipal LoginUser loginUser
     ) {
         return ApiResponse.of(supportRoomService.getRoomMessage(roomId, loginUser, afterSeq, limit));
+    }
+
+    // D. 요청자 역할에 따른 상담방 업무 카드 이력 조회
+    @GetMapping("/api/v1/support-rooms/{roomId}/work-events")
+    public ApiResponse<CursorPage<WorkEventView>> getRoomWorkEvents(
+        @PathVariable("roomId") Long roomId,
+        @RequestParam(value = "cursor", required = false) String cursor,
+        @AuthenticationPrincipal LoginUser loginUser
+    ) {
+        return ApiResponse.of(supportRoomService.getRoomWorkEvents(roomId, loginUser, cursor));
     }
 
     // E. 채팅방 목록 조회
