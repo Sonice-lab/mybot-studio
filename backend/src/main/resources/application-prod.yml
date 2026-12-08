@@ -7,3 +7,8 @@ spring:
     password: ${DB_PASSWORD}
   flyway:
     locations: classpath:db/migration
+
+# nginx(HTTPS) 뒤에서 원래 주소 복원 → 구글 redirect_uri가 https로 만들어짐
+# X-Forwarded-* 헤더는 운영 nginx만 믿을 수 있으므로 prod에서만 사용
+server:
+  forward-headers-strategy: framework

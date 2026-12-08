@@ -1,0 +1,16 @@
+# 테스트 전용 공통 값 (src/test에만 있어 운영 jar에 포함되지 않음)
+# config/ 위치의 application.yml은 main의 application.yml보다 우선 → 프로파일(test·prod 등)과 상관없이
+# 모든 테스트에서 환경 변수 대신 이 가짜 값을 사용 (CI·팀원 PC에 환경 변수가 없어도 동작)
+# 공개해도 되는 가짜 값만 둠
+app:
+  auth:
+    jwt-secret: test-only-jwt-secret-not-for-any-real-environment
+
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-google-client-id
+            client-secret: test-google-client-secret
