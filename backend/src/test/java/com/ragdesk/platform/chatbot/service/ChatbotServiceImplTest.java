@@ -1,16 +1,24 @@
 package com.ragdesk.platform.chatbot.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.ChatbotErrorCode;
+import com.ragdesk.platform.chatbot.dto.PublicSettings;
+import com.ragdesk.platform.chatbot.dto.WidgetBotView;
 import com.ragdesk.platform.chatbot.entity.Bot;
 import com.ragdesk.platform.chatbot.entity.BotLifecycle;
+import com.ragdesk.platform.chatbot.entity.BotOrigin;
+import com.ragdesk.platform.chatbot.entity.BotSetting;
+import com.ragdesk.platform.chatbot.repository.BotOriginRepository;
 import com.ragdesk.platform.chatbot.repository.BotRepository;
+import com.ragdesk.platform.chatbot.repository.BotSettingRepository;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +27,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Transactional;
 
 // chatbot 계약(#48)이 실제 MySQL에서 상태를 맞게 바꾸는지 확인. Docker 필요
@@ -34,6 +44,12 @@ class ChatbotServiceImplTest {
 
     @Autowired
     private BotRepository botRepository;
+
+    @Autowired
+    private BotOriginRepository botOriginRepository;
+
+    @Autowired
+    private BotSettingRepository botSettingRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -132,5 +148,77 @@ class ChatbotServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).errorCode())
                 .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    @Test
+    void 트랜잭션_안에서_챗봇을_잠글_수_있다() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+
+        assertThatCode(() -> chatbotService.lockBot(botId)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 없는_챗봇을_잠그면_RESOURCE_NOT_FOUND() {
+        assertThatThrownBy(() -> chatbotService.lockBot(Long.MAX_VALUE))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    // 클래스의 @Transactional을 여기서 끝내(롤백) 호출자 트랜잭션이 없는 상황을 만듦
+    @Test
+    void 트랜잭션_없이_잠그면_IllegalTransactionStateException() {
+        TestTransaction.end();
+
+        assertThatThrownBy(() -> chatbotService.lockBot(Long.MAX_VALUE))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void 없는_공개ID로_위젯_조회하면_RESOURCE_NOT_FOUND() {
+        assertThatThrownBy(() -> chatbotService.findWidgetBot("no-such-public-id"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    // 승인 전이어도 예외 없이 운영 불가·설정 없음으로 돌려줘야 위젯 쪽이 409/404를 직접 고를 수 있음
+    @Test
+    void 승인_전_챗봇은_운영_불가이고_공개_설정이_없다() {
+        Bot bot = reload(chatbotService.createCandidateBot(workspaceId));
+
+        WidgetBotView view = chatbotService.findWidgetBot(bot.getPublicId());
+
+        assertThat(view.botId()).isEqualTo(bot.getId());
+        assertThat(view.serviceAvailable()).isFalse();
+        assertThat(view.publicSettings()).isNull();
+        assertThat(view.allowedOrigins()).isEmpty();
+    }
+
+    @Test
+    void 위젯_조회에_허용_도메인_목록이_담긴다() {
+        Bot bot = reload(chatbotService.createCandidateBot(workspaceId));
+        botOriginRepository.save(new BotOrigin(bot.getId(), "https://shop.com:443", Instant.now()));
+        botOriginRepository.save(new BotOrigin(bot.getId(), "http://localhost:3000", Instant.now()));
+
+        WidgetBotView view = chatbotService.findWidgetBot(bot.getPublicId());
+
+        assertThat(view.allowedOrigins())
+                .containsExactlyInAnyOrder("https://shop.com:443", "http://localhost:3000");
+    }
+
+    @Test
+    void 승인된_챗봇은_운영_가능이고_활성_설정을_공개_설정으로_준다() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        BotSetting setting = botSettingRepository.save(new BotSetting(
+                botId, "상담봇", "테스트 쇼핑몰", null, "https://shop.com/contact",
+                "안녕하세요", "#3366FF", 1, "{}", Instant.now()));
+        chatbotService.activateVersion(botId, null, setting.getId());
+
+        WidgetBotView view = chatbotService.findWidgetBot(reload(botId).getPublicId());
+
+        assertThat(view.serviceAvailable()).isTrue();
+        assertThat(view.publicSettings()).isEqualTo(new PublicSettings(
+                "상담봇", "테스트 쇼핑몰", "안녕하세요", "#3366FF", null, "https://shop.com/contact"));
     }
 }

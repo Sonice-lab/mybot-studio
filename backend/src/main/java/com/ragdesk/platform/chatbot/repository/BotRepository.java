@@ -28,4 +28,6 @@ public interface BotRepository extends JpaRepository<Bot, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Bot b where b.id = :id")
     Optional<Bot> findByIdForUpdate(@Param("id") Long id);
+
+    Optional<Bot> findByPublicId(String publicId);
 }
