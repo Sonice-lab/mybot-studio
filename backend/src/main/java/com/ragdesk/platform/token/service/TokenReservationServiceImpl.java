@@ -15,6 +15,8 @@ import com.ragdesk.platform.token.repository.TokenLotRepository;
 import com.ragdesk.platform.token.repository.TokenReservationRepository;
 import com.ragdesk.platform.token.repository.TokenWalletRepository;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,13 +39,16 @@ class TokenReservationServiceImpl implements TokenReservationService {
     private final TokenLedgerRepository ledgerRepository;
     private final Clock clock;
 
+    private final EntityManager entityManager;
+
     TokenReservationServiceImpl(TokenWalletRepository walletRepository, TokenLotRepository lotRepository,
                                 TokenReservationRepository reservationRepository,
-                                TokenLedgerRepository ledgerRepository, Clock clock) {
+                                TokenLedgerRepository ledgerRepository, EntityManager entityManager, Clock clock) {
         this.walletRepository = walletRepository;
         this.lotRepository = lotRepository;
         this.reservationRepository = reservationRepository;
         this.ledgerRepository = ledgerRepository;
+        this.entityManager = entityManager;
         this.clock = clock;
     }
 
@@ -83,15 +88,19 @@ class TokenReservationServiceImpl implements TokenReservationService {
     @Override
     public boolean settle(long reservationId, Settlement settlement) {
         // ① 어느 지갑·묶음인지 알기 위해 먼저 읽음 (잠금 없이)
-        TokenReservation found = reservationRepository.findById(reservationId)
+        TokenReservation reservation = reservationRepository.findById(reservationId)
             .orElseThrow(() -> new IllegalArgumentException("예약이 없습니다: " + reservationId));
 
-        // ②~④ 설계서 잠금 순서대로: 지갑 → 묶음 → 예약 (챗봇은 호출자가 이미 잠금)
-        TokenWallet wallet = walletRepository.findByBotIdForUpdate(found.getBotId())
+        // ②~③ 설계서 잠금 순서대로: 지갑 → 묶음 (챗봇은 호출자가 이미 잠금)
+        TokenWallet wallet = walletRepository.findByBotIdForUpdate(reservation.getBotId())
             .orElseThrow(() -> new IllegalStateException("예약의 지갑이 없습니다: " + reservationId));
-        TokenLot lot = lotRepository.findByIdForUpdate(found.getLotId())
+        TokenLot lot = lotRepository.findByIdForUpdate(reservation.getLotId())
             .orElseThrow(() -> new IllegalStateException("예약의 묶음이 없습니다: " + reservationId));
-        TokenReservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElseThrow();
+
+        // ④ 예약을 잠그면서 DB에서 다시 읽음
+        //    ①에서 읽은 객체를 JPA가 기억하고 있어서, 잠금 조회만으로는 상태가 갱신되지 않음
+        //    (그 사이 다른 트랜잭션이 정산했다면 옛 상태로 이중 정산될 수 있음)
+        entityManager.refresh(reservation, LockModeType.PESSIMISTIC_WRITE);
 
         // ⑤ 이미 정산된 예약이면 아무것도 바꾸지 않음 → 늦게 온 결과는 버림
         if (!reservation.isReserved()) {

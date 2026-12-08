@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.ragdesk.platform.token.repository.TokenReservationRepository;
 import com.ragdesk.platform.token.service.TokenReservationService.Settlement;
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
@@ -39,6 +40,7 @@ class TokenReservationServiceImplTest {
     @Autowired TokenReservationService reservationService;
     @Autowired TokenGrantService grantService;
     @Autowired ChatbotService chatbotService;
+    @Autowired TokenReservationRepository reservationRepository;
     @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate jdbc;
 
@@ -226,6 +228,34 @@ class TokenReservationServiceImplTest {
                 """, String.class, fixture.botId);
         assertThat(ledgerSum).isEqualTo(walletState()); // 98:1 (100 - 확정 1 - 예약 중 1)
     }
+
+    @Test
+    void 먼저_읽어_둔_예약이_그_사이_정산됐으면_다시_정산하지_않는다() throws Exception {
+        tx.executeWithoutResult(status -> grantService.grantBasic(fixture.botId));
+        long id = ((ReserveResult.Reserved) reserve("q-stale")).reservationId();
+
+        ExecutorService other = Executors.newSingleThreadExecutor();
+        try {
+            Boolean secondSettle = tx.execute(status -> {
+                reservationRepository.findById(id).orElseThrow(); // A: 먼저 읽어 둠 (JPA가 기억)
+                try {
+                    // B: 다른 트랜잭션에서 확정하고 커밋
+                    other.submit(() -> settle(id, Settlement.CONFIRM)).get(10, TimeUnit.SECONDS);
+                } catch (Exception exception) {
+                    throw new IllegalStateException(exception);
+                }
+                return reservationService.settle(id, Settlement.RETURN); // A: 늦은 반환
+            });
+
+            assertThat(secondSettle).isFalse();
+        } finally {
+            other.shutdownNow();
+        }
+        assertThat(walletState()).isEqualTo("99:0"); // 확정 한 번만 반영
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM token_ledger WHERE reservation_id = ?", Integer.class, id))
+            .isEqualTo(2); // RESERVE, CONFIRM
+    }
+
 
     private ReserveResult reserve(String requestKey) {
         return tx.execute(status -> reservationService.reserve(fixture.botId, requestKey,
