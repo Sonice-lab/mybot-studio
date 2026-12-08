@@ -211,6 +211,22 @@ class TokenReservationServiceImplTest {
         assertThat(walletState()).isEqualTo("0:1");
     }
 
+    @Test
+    void 모든_동작_뒤_지갑_잔액은_원장_합계와_같다() {
+        tx.executeWithoutResult(status -> grantService.grantBasic(fixture.botId));
+        long confirmed = ((ReserveResult.Reserved) reserve("q-sum-1")).reservationId();
+        long returned = ((ReserveResult.Reserved) reserve("q-sum-2")).reservationId();
+        reserve("q-sum-3"); // 예약 중으로 남김
+        settle(confirmed, Settlement.CONFIRM);
+        settle(returned, Settlement.RETURN);
+
+        String ledgerSum = jdbc.queryForObject("""
+                SELECT CONCAT(SUM(l.delta_available), ':', SUM(l.delta_reserved))
+                FROM token_ledger l JOIN token_wallets w ON l.wallet_id = w.id WHERE w.bot_id = ?
+                """, String.class, fixture.botId);
+        assertThat(ledgerSum).isEqualTo(walletState()); // 98:1 (100 - 확정 1 - 예약 중 1)
+    }
+
     private ReserveResult reserve(String requestKey) {
         return tx.execute(status -> reservationService.reserve(fixture.botId, requestKey,
             fixture.knowledgeVersionId, fixture.settingId));
