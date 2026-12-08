@@ -1,0 +1,88 @@
+package com.ragdesk.platform.token.service;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+
+import com.ragdesk.platform.token.entity.TokenLedger;
+import com.ragdesk.platform.token.entity.TokenLedgerKind;
+import com.ragdesk.platform.token.entity.TokenLot;
+import com.ragdesk.platform.token.entity.TokenReservation;
+import com.ragdesk.platform.token.entity.TokenWallet;
+import com.ragdesk.platform.token.repository.TokenLedgerRepository;
+import com.ragdesk.platform.token.repository.TokenLotRepository;
+import com.ragdesk.platform.token.repository.TokenReservationRepository;
+import com.ragdesk.platform.token.repository.TokenWalletRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+// TokenReservationService 구현 (#29). 호출 조건은 인터페이스 주석 참고
+// MANDATORY: 부르는 쪽 트랜잭션이 없으면 IllegalTransactionStateException (질문 결과 기록과 함께 커밋되도록)
+// 잠금 순서: 챗봇(호출자 lockBot) → 지갑 → 묶음
+@Service
+@Transactional(propagation = Propagation.MANDATORY)
+class TokenReservationServiceImpl implements TokenReservationService {
+
+    // 예약 만료 (ERD 7.3: 예약 90초)
+    static final Duration RESERVATION_TTL = Duration.ofSeconds(90);
+    // token_reservations.request_key 컬럼 길이
+    static final int REQUEST_KEY_MAX_LENGTH = 64;
+
+    private final TokenWalletRepository walletRepository;
+    private final TokenLotRepository lotRepository;
+    private final TokenReservationRepository reservationRepository;
+    private final TokenLedgerRepository ledgerRepository;
+    private final Clock clock;
+
+    TokenReservationServiceImpl(TokenWalletRepository walletRepository, TokenLotRepository lotRepository,
+                                TokenReservationRepository reservationRepository,
+                                TokenLedgerRepository ledgerRepository, Clock clock) {
+        this.walletRepository = walletRepository;
+        this.lotRepository = lotRepository;
+        this.reservationRepository = reservationRepository;
+        this.ledgerRepository = ledgerRepository;
+        this.clock = clock;
+    }
+
+    @Override
+    public ReserveResult reserve(long botId, String requestKey, long knowledgeVersionId, long settingId) {
+        if (requestKey == null || requestKey.isBlank() || requestKey.length() > REQUEST_KEY_MAX_LENGTH) {
+            throw new IllegalArgumentException("요청 키는 1~" + REQUEST_KEY_MAX_LENGTH + "자여야 합니다");
+        }
+
+        // 같은 질문이 다시 오면 새로 차감하지 않음 (챗봇 잠금 아래라 확인과 저장 사이에 끼어드는 요청 없음)
+        Optional<TokenReservation> existing = reservationRepository.findByBotIdAndRequestKey(botId, requestKey);
+        if (existing.isPresent()) {
+            return new ReserveResult.Duplicate(existing.get().isReserved());
+        }
+
+        Optional<TokenWallet> wallet = walletRepository.findByBotIdForUpdate(botId);
+        if (wallet.isEmpty() || wallet.get().getAvailable() < 1) {
+            return new ReserveResult.Insufficient();
+        }
+        // 환불 잠금 묶음은 지갑 가용에는 포함되지만 쓸 수 없음 → 쓸 묶음이 없으면 부족
+        Optional<TokenLot> lot = lotRepository.findFirstUsableForUpdate(wallet.get().getId());
+        if (lot.isEmpty()) {
+            return new ReserveResult.Insufficient();
+        }
+
+        Instant now = Instant.now(clock);
+        wallet.get().reserveOne(now);
+        lot.get().reserveOne(now);
+        TokenReservation reservation = reservationRepository.save(TokenReservation.reserve(
+            lot.get().getId(), botId, requestKey, knowledgeVersionId, settingId, now, RESERVATION_TTL));
+        ledgerRepository.save(TokenLedger.forReservation(
+            wallet.get().getId(), lot.get().getId(), reservation.getId(), TokenLedgerKind.RESERVE, now));
+
+        return new ReserveResult.Reserved(reservation.getId(), reservation.getExpiresAt());
+    }
+
+    @Override
+    public boolean settle(long reservationId, Settlement settlement) {
+        // 다음 커밋에서 구현 (#29). 이 브랜치는 settle 구현 후 PR로 올림
+        throw new UnsupportedOperationException("settle은 아직 구현 전입니다 (#29)");
+    }
+}

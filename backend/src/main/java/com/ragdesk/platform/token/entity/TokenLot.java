@@ -92,4 +92,36 @@ public class TokenLot {
         this.updatedAt = now;
     }
 
+    // 예약: 가용 -1, 예약 +1 (#29)
+    public void reserveOne(Instant now) {
+        if (available < 1) {
+            throw new IllegalStateException("가용 토큰이 없는 묶음입니다: lot " + id);
+        }
+        available -= 1;
+        reserved += 1;
+        updatedAt = now;
+    }
+
+    // 확정: 예약 -1, 사용 +1
+    public void confirmOne(Instant now) {
+        requireReserved();
+        reserved -= 1;
+        used += 1;
+        updatedAt = now;
+    }
+
+    // 반환: 예약 -1, 가용 +1
+    public void returnOne(Instant now) {
+        requireReserved();
+        reserved -= 1;
+        available += 1;
+        updatedAt = now;
+    }
+
+    private void requireReserved() {
+        if (reserved < 1) {
+            throw new IllegalStateException("예약 중인 토큰이 없는 묶음입니다: lot " + id);
+        }
+    }
+
 }
