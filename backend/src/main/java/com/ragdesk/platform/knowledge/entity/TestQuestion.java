@@ -70,15 +70,28 @@ public class TestQuestion {
     }
 
     // 운영자가 기대 페이지를 지정 (1부터, 1개 이상)
-    public void changeExpectedPages(List<Integer> pages) {
+    public void changeExpectedPages(List<Integer> pages, int pageCount) {
         if (pages == null || pages.isEmpty()) {
             throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
         }
         for (Integer p : pages) {
-            if (p == null || p < 1) {
+            if (p == null || p < 1 || p > pageCount) {
                 throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
             }
         }
         this.expectedPages = pages;
     }
+
+    public void changeText(String text){
+        if (text == null || text.isBlank()){
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+        this.text = text;
+    }
+
+    public void changeEnabled(boolean on){
+        this.enabled = on;
+    }
+
+
 }
