@@ -15,4 +15,8 @@ public enum MemberStatus {
         return this == ACTIVE || this == WITHDRAWAL_REQUESTED;
     }
 
+    // 로그인·토큰 갱신 허용: 정보 입력이 필요한 상태 + 서비스 이용 가능 상태
+    public boolean canLogIn() {
+        return this == PROFILE_REQUIRED || canUseService();
+    }
 }

@@ -82,6 +82,14 @@ public class SupportRoomService {
         return new SupportRoomResponse.MessageListDto(messages, hasMore);
     }
 
+    // D. 상담방 접근 권한 확인 후 역할별 업무 카드 이력 조회
+    public CursorPage<WorkEventView> getRoomWorkEvents(
+        Long roomId, LoginUser loginUser, String cursor
+    ) {
+        findAccessibleRoom(roomId, loginUser);
+        return workEventQueryService.findByRoom(roomId, loginUser.role(), cursor);
+    }
+
     // D-1. 상담방 접근 권한 검증
     public void requireRoomAccess(Long roomId, LoginUser loginUser) {
         findAccessibleRoom(roomId, loginUser);
@@ -254,13 +262,5 @@ public class SupportRoomService {
         } catch (IllegalArgumentException | DateTimeParseException exception) {
             throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
         }
-    }
-
-    // D. 상담방 접근 권한 확인 후 역할별 업무 카드 이력 조회
-    public CursorPage<WorkEventView> getRoomWorkEvents(
-        Long roomId, LoginUser loginUser, String cursor
-    ) {
-        findAccessibleRoom(roomId, loginUser);
-        return workEventQueryService.findByRoom(roomId, loginUser.role(), cursor);
     }
 }

@@ -1459,7 +1459,7 @@ RoomView: id,type,status,lastActivityAt,assignedAdmin:{id,name}|null,canSend,can
 
 ### 14.8 도메인 8
 
-NotificationView: id,type,title,message,resourceType,resourceId,createdAt,readAt(P0). P0 핵심 이벤트 및 P1 추가 이벤트는 업무 규칙 알림 정책. 이메일 없음. P0 목록 열람 시 실제 표시된 본인 알림 ID만 확인 처리한다. GET 및 폴링은 변경하지 않는다. 통계 네 결과 ANSWERED/FALLBACK/INSUFFICIENT_TOKEN/ERROR, 일별 사용량 원장 기준, 질문 원문 없음. 내 챗봇 내부 대시보드, 토큰 결제 독립 메뉴. 운영자 TOP10 기간 사용량. 집계 API는 내부 데이터 조회만.
+NotificationView: id,type,message,resourceType,resourceId,createdAt,readAt(P0). title은 두지 않고 프론트가 type으로 제목을 표시한다; message는 DB summary. P0 핵심 이벤트 및 P1 추가 이벤트는 업무 규칙 알림 정책. 이메일 없음. P0 목록 열람 시 실제 표시된 본인 알림 ID만 확인 처리한다. GET 및 폴링은 변경하지 않는다. 통계 네 결과 ANSWERED/FALLBACK/INSUFFICIENT_TOKEN/ERROR, 일별 사용량 원장 기준, 질문 원문 없음. 내 챗봇 내부 대시보드, 토큰 결제 독립 메뉴. 운영자 TOP10 기간 사용량. 집계 API는 내부 데이터 조회만.
 
 ## 15. 오류 코드
 
