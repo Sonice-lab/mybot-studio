@@ -30,4 +30,9 @@ public interface TokenLotRepository extends JpaRepository<TokenLot, Long> {
     default Optional<TokenLot> findFirstUsableForUpdate(long walletId) {
         return findUsableForUpdate(walletId, Limit.of(1)).stream().findFirst();
     }
+
+    // 정산할 예약의 묶음 잠금
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from TokenLot l where l.id = :id")
+    Optional<TokenLot> findByIdForUpdate(@Param("id") long id);
 }

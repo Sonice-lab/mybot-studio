@@ -82,7 +82,36 @@ class TokenReservationServiceImpl implements TokenReservationService {
 
     @Override
     public boolean settle(long reservationId, Settlement settlement) {
-        // 다음 커밋에서 구현 (#29). 이 브랜치는 settle 구현 후 PR로 올림
-        throw new UnsupportedOperationException("settle은 아직 구현 전입니다 (#29)");
+        // ① 어느 지갑·묶음인지 알기 위해 먼저 읽음 (잠금 없이)
+        TokenReservation found = reservationRepository.findById(reservationId)
+            .orElseThrow(() -> new IllegalArgumentException("예약이 없습니다: " + reservationId));
+
+        // ②~④ 설계서 잠금 순서대로: 지갑 → 묶음 → 예약 (챗봇은 호출자가 이미 잠금)
+        TokenWallet wallet = walletRepository.findByBotIdForUpdate(found.getBotId())
+            .orElseThrow(() -> new IllegalStateException("예약의 지갑이 없습니다: " + reservationId));
+        TokenLot lot = lotRepository.findByIdForUpdate(found.getLotId())
+            .orElseThrow(() -> new IllegalStateException("예약의 묶음이 없습니다: " + reservationId));
+        TokenReservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElseThrow();
+
+        // ⑤ 이미 정산된 예약이면 아무것도 바꾸지 않음 → 늦게 온 결과는 버림
+        if (!reservation.isReserved()) {
+            return false;
+        }
+
+        Instant now = Instant.now(clock);
+        TokenLedgerKind kind;
+        if (settlement == Settlement.CONFIRM) {
+            wallet.confirmOne(now);
+            lot.confirmOne(now);
+            reservation.confirm(now);
+            kind = TokenLedgerKind.CONFIRM;
+        } else {
+            wallet.returnOne(now);
+            lot.returnOne(now);
+            reservation.returnToWallet(now);
+            kind = TokenLedgerKind.RETURN;
+        }
+        ledgerRepository.save(TokenLedger.forReservation(wallet.getId(), lot.getId(), reservation.getId(), kind, now));
+        return true;
     }
 }

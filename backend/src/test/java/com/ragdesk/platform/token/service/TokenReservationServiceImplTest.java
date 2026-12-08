@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.ragdesk.platform.token.service.TokenReservationService.Settlement;
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.token.TokenTestFixture;
@@ -122,6 +123,61 @@ class TokenReservationServiceImplTest {
     }
 
     @Test
+    void 확정하면_예약이_사용으로_바뀌고_원장에_남긴다() {
+        tx.executeWithoutResult(status -> grantService.grantBasic(fixture.botId));
+        long id = ((ReserveResult.Reserved) reserve("q-confirm")).reservationId();
+
+        boolean settled = settle(id, Settlement.CONFIRM);
+
+        assertThat(settled).isTrue();
+        assertThat(walletState()).isEqualTo("99:0");
+        assertThat(lotState()).isEqualTo("99:0:1");
+        assertThat(jdbc.queryForObject("SELECT status FROM token_reservations WHERE id = ?", String.class, id))
+            .isEqualTo("CONFIRMED");
+        assertThat(ledgerOf(id, "CONFIRM")).isEqualTo("0:-1");
+    }
+
+    @Test
+    void 반환하면_지갑으로_돌아가고_원장에_남긴다() {
+        tx.executeWithoutResult(status -> grantService.grantBasic(fixture.botId));
+        long id = ((ReserveResult.Reserved) reserve("q-return")).reservationId();
+
+        boolean settled = settle(id, Settlement.RETURN);
+
+        assertThat(settled).isTrue();
+        assertThat(walletState()).isEqualTo("100:0");
+        assertThat(lotState()).isEqualTo("100:0:0");
+        assertThat(jdbc.queryForObject("SELECT status FROM token_reservations WHERE id = ?", String.class, id))
+            .isEqualTo("RETURNED");
+        assertThat(ledgerOf(id, "RETURN")).isEqualTo("1:-1");
+    }
+
+    @Test
+    void 이미_정산된_예약은_false이고_아무것도_바꾸지_않는다() {
+        tx.executeWithoutResult(status -> grantService.grantBasic(fixture.botId));
+        long id = ((ReserveResult.Reserved) reserve("q-twice")).reservationId();
+        settle(id, Settlement.CONFIRM);
+
+        boolean again = settle(id, Settlement.RETURN); // 늦게 온 실패 결과
+
+        assertThat(again).isFalse();
+        assertThat(walletState()).isEqualTo("99:0");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM token_ledger WHERE reservation_id = ?", Integer.class, id))
+            .isEqualTo(2); // RESERVE, CONFIRM만
+    }
+
+    @Test
+    void 없는_예약은_거절한다() {
+        assertThatThrownBy(() -> settle(-1L, Settlement.CONFIRM)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void 정산도_트랜잭션_밖에서_부르면_거절한다() {
+        assertThatThrownBy(() -> reservationService.settle(1L, Settlement.CONFIRM))
+            .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
     void 마지막_1개를_두_질문이_동시에_예약하면_하나만_성공한다() throws Exception {
         tx.executeWithoutResult(status -> grantService.grantBasic(fixture.botId));
         leaveOnlyOneInBasicLot();
@@ -163,6 +219,20 @@ class TokenReservationServiceImplTest {
     private String walletState() {
         return jdbc.queryForObject("SELECT CONCAT(available, ':', reserved) FROM token_wallets WHERE bot_id = ?",
             String.class, fixture.botId);
+    }
+
+    private boolean settle(long reservationId, Settlement settlement) {
+        return Boolean.TRUE.equals(tx.execute(status -> reservationService.settle(reservationId, settlement)));
+    }
+
+    private String lotState() {
+        return jdbc.queryForObject("SELECT CONCAT(t.available, ':', t.reserved, ':', t.used) FROM token_lots t"
+            + " JOIN token_wallets w ON t.wallet_id = w.id WHERE w.bot_id = ?", String.class, fixture.botId);
+    }
+
+    private String ledgerOf(long reservationId, String kind) {
+        return jdbc.queryForObject("SELECT CONCAT(delta_available, ':', delta_reserved) FROM token_ledger"
+            + " WHERE reservation_id = ? AND kind = ?", String.class, reservationId, kind);
     }
 
     private String lotKindOf(long reservationId) {
