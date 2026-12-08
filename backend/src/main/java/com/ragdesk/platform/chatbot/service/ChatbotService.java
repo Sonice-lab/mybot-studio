@@ -21,4 +21,10 @@ public interface ChatbotService {
     // - 챗봇 없음   → RESOURCE_NOT_FOUND (404)
     // - ISSUED 아님 → INVALID_STATE (409)
     void revoke(Long botId);
+
+
+    // 챗봇 행 잠금 (#38 결제 확정, #46 최초 승인). 잠금 순서 bot → wallet → lot
+    // - 호출자 트랜잭션 안에서만 호출 (없으면 IllegalTransactionStateException)
+    // - 챗봇 없음 → RESOURCE_NOT_FOUND (404)
+    void lockBot(Long botId);
 }
