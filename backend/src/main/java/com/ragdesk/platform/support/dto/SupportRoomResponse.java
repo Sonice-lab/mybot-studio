@@ -1,0 +1,57 @@
+package com.ragdesk.platform.support.dto;
+
+import com.ragdesk.platform.support.entity.SupportMessage;
+import com.ragdesk.platform.support.entity.SupportRoom;
+import com.ragdesk.platform.support.entity.SupportRoomStatus;
+import com.ragdesk.platform.support.entity.SupportRoomType;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+
+import java.time.Instant;
+import java.util.List;
+
+public class SupportRoomResponse {
+
+    public record RoomView(
+        String id,
+        SupportRoomType type,
+        SupportRoomStatus status,
+        Instant lastActivityAt,
+        Instant lastAdminActionAt,
+        AssignedAdmin assignedAdmin,
+        boolean canSend,
+        MessageDto lastMessage,
+        String lastSeq
+    ) {}
+
+    public record AssignedAdmin(String id, String name) {}
+
+    @Data
+    public static class MessageDto {
+        private String id;
+        private String seq;
+        private String senderId;
+        private String text;
+        private Instant createdAt;
+
+        @Builder
+        public MessageDto(SupportMessage message) {
+            this.id = message.getId().toString();
+            this.seq = message.getSeq().toString();
+            this.senderId = message.getSenderId().toString();
+            this.text = message.getBody();
+            this.createdAt = message.getCreatedAt();
+        }
+    }
+
+    @Data
+    @AllArgsConstructor
+    public static class MessageListDto {
+        private List<MessageDto> messages;
+        private boolean hasMore;
+    }
+
+    public record RoomListDto(
+        List<RoomView> items, String nextCursor, boolean hasMore) {}
+}
