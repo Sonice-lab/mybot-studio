@@ -6,6 +6,7 @@ import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -46,6 +47,13 @@ public class ChatbotServiceImpl implements ChatbotService {
         Bot bot = botRepository.findByIdForUpdate(botId).orElseThrow(() ->
             new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
         bot.revoke();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public void lockBot(Long botId) {
+        botRepository.findByIdForUpdate(botId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
     }
 
 }
