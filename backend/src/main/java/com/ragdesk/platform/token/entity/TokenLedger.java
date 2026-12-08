@@ -70,4 +70,25 @@ public class TokenLedger {
         return ledger;
     }
 
+    // 예약·확정·반환 기록 (#29). 증감은 종류로 정해짐 (상세설계 10장)
+    //   RESERVE: 가용 -1, 예약 +1 / CONFIRM: 예약 -1 / RETURN: 가용 +1, 예약 -1
+    public static TokenLedger forReservation(long walletId, long lotId, long reservationId, TokenLedgerKind kind,
+                                             Instant now) {
+        TokenLedger ledger = new TokenLedger();
+        ledger.walletId = walletId;
+        ledger.lotId = lotId;
+        ledger.reservationId = reservationId;
+        ledger.kind = kind;
+        switch (kind) {
+            case RESERVE -> { ledger.deltaAvailable = -1; ledger.deltaReserved = 1; }
+            case CONFIRM -> { ledger.deltaAvailable = 0; ledger.deltaReserved = -1; }
+            case RETURN -> { ledger.deltaAvailable = 1; ledger.deltaReserved = -1; }
+            default -> throw new IllegalArgumentException("예약 기록 종류가 아닙니다: " + kind);
+        }
+        // 예약 1건당 종류별 1행 → UK event_key로 이중 기록 방지
+        ledger.eventKey = kind.name() + ":reservation:" + reservationId;
+        ledger.createdAt = now;
+        return ledger;
+    }
+
 }
