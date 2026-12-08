@@ -2,7 +2,9 @@ package com.ragdesk.platform.account.service;
 
 import com.ragdesk.platform.global.auth.LoginUser;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 // account 모듈이 다른 모듈에 제공하는 계약 (docs/detailed-design.md 2장)
 // 다른 모듈은 members·workspaces 테이블이나 account 엔티티를 직접 쓰지 않고 이 계약만 부릅니다
@@ -36,4 +38,9 @@ public interface AccountService {
     // 활성 운영자(role=ADMIN, status=ACTIVE) ID 목록, ID 오름차순. 없으면 빈 목록 (null 아님)
     // 운영자 전원 알림용 (#24 recordOnceForActiveAdmins, #92). 읽기만 하며 잠그지 않음
     List<Long> findActiveAdminIds();
+
+    // TODO - support 용으로 추가.
+    // 요청된 운영자 ID를 표시 이름에 매핑한다. 비활성 운영자도 포함한다.
+    // 존재하지 않는 회원과 고객은 제외하며, 등록된 이름이 없으면 값은 null이다.
+    Map<Long, String> findAdminNames(Collection<Long> adminIds);
 }
