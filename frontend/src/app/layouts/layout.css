@@ -1,0 +1,97 @@
+/* 공통 레이아웃 — 관리 화면 PC 우선, 모바일 기본 대응 (화면 설계 2장·12장) */
+.layout {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.app-header__brand {
+  font-weight: 600;
+  color: var(--text-h);
+  text-decoration: none;
+}
+
+.app-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.layout__body {
+  flex: 1;
+  display: flex;
+}
+
+.side-menu {
+  width: 200px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  padding: 16px 0;
+}
+
+.side-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.side-menu__link {
+  display: block;
+  padding: 10px 24px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.side-menu__link.active {
+  color: var(--text-h);
+  font-weight: 600;
+  background: var(--code-bg);
+}
+
+.side-menu__link--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.layout__main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px;
+}
+
+/* 모바일: 사이드 메뉴를 위쪽 가로 메뉴로 */
+@media (max-width: 768px) {
+  .layout__body {
+    flex-direction: column;
+  }
+
+  .side-menu {
+    width: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 0;
+    overflow-x: auto;
+  }
+
+  .side-menu ul {
+    display: flex;
+  }
+
+  .side-menu__link {
+    padding: 10px 16px;
+    white-space: nowrap;
+  }
+
+  .layout__main {
+    padding: 16px;
+  }
+}

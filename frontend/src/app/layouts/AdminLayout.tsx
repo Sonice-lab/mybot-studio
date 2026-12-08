@@ -1,0 +1,37 @@
+// 레이아웃은 로그인 정보(useAuth)·주소(paths)를 써서 app에 둠 (shared는 app·pages를 가져다 쓰지 않음)
+// 운영자 화면 (O01~O13) — 사이드 메뉴는 4개만 (화면 설계 2장, 업무 규칙 3.3)
+// O03·O05·O06·O07(제작 작업 내부), O04(문의 채팅방), O09(환불 상세), O10(대시보드 하위)은 메뉴가 아니라 화면 안에서 이동
+import { Outlet } from 'react-router';
+import { paths } from '../router/paths';
+import { useAuth } from '../providers/useAuth';
+import { useLogout } from '../router/useLogout';
+import { AppHeader } from '../../shared/ui/layouts/AppHeader';
+import { SideMenu, type MenuItem } from '../../shared/ui/layouts/SideMenu';
+import './layout.css';
+
+const ADMIN_MENU: MenuItem[] = [
+  { label: '대시보드', to: paths.O01, end: true },
+  { label: '제작', to: paths.O02 },
+  { label: '문의', to: paths.O13 },
+  { label: '환불', to: paths.O08 },
+];
+
+export function AdminLayout() {
+  const { me } = useAuth();
+  const logout = useLogout();
+  return (
+    <div className="layout">
+      <AppHeader
+        homeTo={paths.O01}
+        userName={me?.name}
+        onLogout={() => void logout()}
+      />
+      <div className="layout__body">
+        <SideMenu label="운영자 메뉴" items={ADMIN_MENU} />
+        <main className="layout__main">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

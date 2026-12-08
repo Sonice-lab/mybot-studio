@@ -204,7 +204,8 @@ class Chunker {
 }
 class EmbeddingGateway {
   <<interface>>
-  +embed(texts) VectorList
+  +embedDocuments(texts) VectorList
+  +embedQuery(text) Vector
 }
 class GenerationTx {
   +claim(runId)
@@ -510,7 +511,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 |---|---|---|
 | 강제 인계 | 강제 인계 장기 부재 판단 | 확정: 상담방 마지막 성공 업무 동작 이후 24시간 또는 계정 비활성, 사유 필수 |
 | PG 승인 및 취소 검증 | PG 늦은 성공·취소 멱등키·부분 취소 | sandbox에서 승인 시각/최신 조회/취소 식별 검증. 미확정 차단 유지, 임의 실패 확정 금지 |
-| AI 공급자 검증 | AI 공급자·모델·차원·비용 | 첫 주 비교 PoC, 공급자 인터페이스 유지 |
+| AI 공급자 검증 | AI 공급자·모델·차원·비용 | 첫 주 비교 PoC 완료 → 답변 `claude-haiku-5-5`, 임베딩 `voyage-4`(기본 1024차원) 확정(#12). 공급자 인터페이스 유지 |
 | 자동 테스트 판정 | 검색/자동 테스트 판정 | 확정: 기대 페이지 기반 검사. 근거 임계값은 평가 후 보정 |
 | 후보 설정 포인터 | 후보 설정 포인터 | 확정: production_jobs.candidate_setting_id 추가, 최신 후보/설정/테스트 일치 보장 |
 | 질문 요청 중복 방지 | 질문 bot 범위 request_key UK 및 두 테이블 간 경합 | bot 잠금 아래 양쪽 조회, 동일 bot 키 충돌 시 중복 거절. 통계 1년 삭제 후 재호출 보장 기간 검토 |
@@ -523,7 +524,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 
 - 탈퇴·재가입·법정 보존·백업 복원 삭제는 법적/기술 검증 전 구현 차단. 질문 키 보존 기간 및 PG 검증도 미완료.
 
-C-01~C-16 및 보안정책 인터뷰 8개 모두 기존 미결정 유지. JWT 구현 계약은 회의 후 확정. 실제 운영 전 법적 검토 필요.
+C-01(AI 제공자, #12에서 확정)을 제외한 C-02~C-16 및 보안정책 인터뷰 8개는 기존 미결정 유지. JWT 구현 계약은 회의 후 확정. 실제 운영 전 법적 검토 필요.
 
 ## 19. 변경 이력
 
