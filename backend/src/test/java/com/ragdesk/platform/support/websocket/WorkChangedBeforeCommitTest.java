@@ -18,6 +18,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+
+import com.ragdesk.platform.support.service.WorkEventSignalService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,7 +74,7 @@ class WorkChangedBeforeCommitTest {
     private SimpMessagingTemplate messagingTemplate;
 
     @Autowired
-    private WorkEventSignalPublisher publisher;
+    private WorkEventSignalService workEventSignalService;
 
     private Fixture fixture;
     private WebSocketStompClient client;
@@ -153,7 +155,7 @@ class WorkChangedBeforeCommitTest {
                     );
                     assertThat(updated).isEqualTo(1);
 
-                    publisher.publishWorkChanged(fixture.roomId(), fixture.jobId());
+                    workEventSignalService.appendWorkEventSignal(fixture.roomId(), fixture.jobId());
 
                     // 상태 변경과 발행 호출을 마친 뒤 커밋 직전에서 대기
                     readyToCommit.countDown();
