@@ -1,7 +1,12 @@
 package com.ragdesk.platform.chatbot.service;
 
+import com.ragdesk.platform.chatbot.dto.WidgetBotView;
 import com.ragdesk.platform.chatbot.entity.Bot;
+import com.ragdesk.platform.chatbot.entity.BotOrigin;
+import com.ragdesk.platform.chatbot.entity.BotSetting;
+import com.ragdesk.platform.chatbot.repository.BotOriginRepository;
 import com.ragdesk.platform.chatbot.repository.BotRepository;
+import com.ragdesk.platform.chatbot.repository.BotSettingRepository;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +15,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -18,6 +24,8 @@ import java.util.UUID;
 public class ChatbotServiceImpl implements ChatbotService {
 
     private final BotRepository botRepository;
+    private final BotOriginRepository botOriginRepository;
+    private final BotSettingRepository botSettingRepository;
     private final Clock clock;
 
     @Override
@@ -56,4 +64,13 @@ public class ChatbotServiceImpl implements ChatbotService {
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public WidgetBotView findWidgetBot(String publicId) {
+        Bot bot = botRepository.findByPublicId(publicId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        List<BotOrigin> botOrigin = botOriginRepository.findByBotId(bot.getId());
+        BotSetting botSetting = bot.getActiveSettingId() == null ? null : botSettingRepository.findById(bot.getActiveSettingId()).orElse(null);
+        return WidgetBotView.from(bot, botOrigin, botSetting);
+    }
 }
