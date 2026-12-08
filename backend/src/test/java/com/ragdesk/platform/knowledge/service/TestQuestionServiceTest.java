@@ -307,6 +307,21 @@ class TestQuestionServiceTest {
         assertUpdateFails(req(null, "   ", TestQuestionKind.CUSTOMER, List.of(1), true));
     }
 
+    // 먼저 저장하면 DB NOT NULL 오류(500)가 나던 경우
+    @Test
+    void 새_질문_글이_null이면_VALIDATION_FAILED() {
+        saveReady(submissionId);
+
+        assertUpdateFails(req(null, null, TestQuestionKind.CUSTOMER, List.of(1), true));
+    }
+
+    @Test
+    void 질문_id가_숫자가_아니면_VALIDATION_FAILED() {
+        saveReady(submissionId);
+
+        assertUpdateFails(new TestQuestionRequest("abc", "질문", TestQuestionKind.CUSTOMER, List.of(1), true));
+    }
+
     // 남의 제출본 질문 id를 보내 고치려는 경우 → 거절되고 그 질문은 그대로
     @Test
     void 다른_제출본의_질문_id면_VALIDATION_FAILED() {

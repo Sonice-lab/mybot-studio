@@ -80,9 +80,8 @@ public class TestQuestionServiceImpl implements TestQuestionService {
                 q = t.kind() == TestQuestionKind.OUTSIDE
                     ? TestQuestion.outside(submissionId, actorId, t.text(), clock.instant())
                     : TestQuestion.customer(submissionId, actorId, t.text(), clock.instant());
-                testQuestionRepository.save(q);
             } else {
-                q = byId.get(Long.valueOf(t.id()));
+                q = byId.get(parseId(t.id()));
                 if (q == null) {
                     throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
                 }
@@ -94,6 +93,10 @@ public class TestQuestionServiceImpl implements TestQuestionService {
                     throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
                 }
                 q.changeExpectedPages(t.expectedPages(), pageCount);
+            }
+            // 새 질문은 검증을 다 통과한 뒤 저장 — 먼저 저장하면 text가 null일 때 DB NOT NULL 오류(500)가 남
+            if (t.id() == null) {
+                testQuestionRepository.save(q);
             }
         }
 
@@ -121,6 +124,15 @@ public class TestQuestionServiceImpl implements TestQuestionService {
         // 5. 질문 버전 +1 (수정이 성공한 뒤에만)
         submissionQuestionEditService.increaseQuestionRevision(submissionId);
         return result;
+    }
+
+    // 화면이 보낸 문자열 id → Long. 숫자가 아니면 500이 아니라 400
+    private Long parseId(String id) {
+        try {
+            return Long.valueOf(id);
+        } catch (NumberFormatException e) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
     }
 
     private void checkRules(List<TestQuestion> testQuestions, ErrorCode error) {
