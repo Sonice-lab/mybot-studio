@@ -1,0 +1,61 @@
+package com.ragdesk.platform.chatbot.widget;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.ragdesk.platform.TestcontainersConfiguration;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+// 위젯 경로는 관리 체인(JWT·CSRF)과 분리된 체인을 탐 (#30)
+// 아직 위젯 컨트롤러가 없어서, "보안 체인에서 막히지 않고 404까지 간다"로 확인
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@ActiveProfiles("test")
+class WidgetSecurityChainTest {
+
+    @Autowired MockMvc mockMvc;
+
+    @Test
+    void 위젯_API_POST는_JWT와_CSRF_없이_보안_체인을_통과한다() throws Exception {
+        mockMvc.perform(post("/api/v1/widget/any-public-id/sessions")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isNotFound()); // 401(JWT)·403(CSRF)이 아니라 컨트롤러 없음
+    }
+
+    @Test
+    void 위젯_토큰_형식의_Bearer는_관리_JWT로_해석되지_않는다() throws Exception {
+        mockMvc.perform(post("/api/v1/widget/any-public-id/questions")
+                .header("Authorization", "Bearer not-a-management-jwt")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isNotFound()); // 관리 체인이었다면 401
+    }
+
+    @Test
+    void 위젯_경로_응답에는_X_Frame_Options가_없다() throws Exception {
+        mockMvc.perform(get("/widget/any-public-id"))
+            .andExpect(header().doesNotExist("X-Frame-Options"));
+    }
+
+    @Test
+    void 관리_API는_그대로_JWT가_필요하다() throws Exception {
+        mockMvc.perform(get("/api/v1/me"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 관리_API는_그대로_X_Frame_Options_DENY다() throws Exception {
+        mockMvc.perform(get("/api/v1/me"))
+            .andExpect(header().string("X-Frame-Options", "DENY"));
+    }
+}

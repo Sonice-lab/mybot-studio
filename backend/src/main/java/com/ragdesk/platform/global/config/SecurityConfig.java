@@ -7,6 +7,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -21,6 +22,26 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 // 스프링 설정 클래스. 공통 규칙만 두고, 실제 로그인(구글 OAuth2 + JWT)은 LoginSecurityModule로 끼움 [#10]
 @Configuration
 public class SecurityConfig {
+
+    // 위젯 경로 전용 체인 (#30). 관리 체인보다 먼저 검사
+    // - 방문자는 관리 로그인이 없고, 쿠키 대신 위젯 토큰을 헤더로 보냄 → JWT 해석·CSRF 없음
+    // - 위젯 토큰 검증은 WidgetTokenVerifier가 컨트롤러에서 함 (관리 JWT와 상호 대체 불가: 이 체인엔 JWT 필터가 없음)
+    // - iframe으로 떠야 하므로 X-Frame-Options를 끄고, 대신 iframe 응답에 챗봇별 CSP frame-ancestors를 붙임 (API-06-12)
+    @Bean
+    @Order(1)
+    SecurityFilterChain widgetSecurityFilterChain(HttpSecurity http) throws Exception {
+        return http
+            .securityMatcher("/widget/**", "/api/v1/widget/**")
+            .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .csrf(AbstractHttpConfigurer::disable)
+            .headers(headers -> headers.frameOptions(frame -> frame.disable()))
+            .requestCache(AbstractHttpConfigurer::disable)
+            .formLogin(AbstractHttpConfigurer::disable)
+            .httpBasic(AbstractHttpConfigurer::disable)
+            .logout(AbstractHttpConfigurer::disable)
+            .build();
+    }
 
     // 모든 HTTP 요청이 거치는 보안 필터 체인을 등록
     // exceptionResolver: 401·403도 GlobalExceptionHandler를 거쳐 공통 오류 형식(ErrorResponse)으로 응답하기 위해 사용
