@@ -9,7 +9,15 @@ import com.ragdesk.platform.token.entity.TokenLotKind;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
+import com.ragdesk.platform.chatbot.service.ChatbotService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -28,6 +36,7 @@ class TokenGrantServiceImplTest {
     @Autowired TokenGrantService grantService;
     @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate jdbc;
+    @Autowired ChatbotService chatbotService;
 
     private long memberId;
     private long workspaceId;
@@ -49,9 +58,12 @@ class TokenGrantServiceImplTest {
 
     @AfterEach
     void tearDown() {
+        // FK 역순: 원장 → 묶음(payment_id FK) → 지갑 → 결제 → 주문(bot_id FK) → 챗봇
         jdbc.update("DELETE l FROM token_ledger l JOIN token_wallets w ON l.wallet_id = w.id WHERE w.bot_id = ?", botId);
         jdbc.update("DELETE t FROM token_lots t JOIN token_wallets w ON t.wallet_id = w.id WHERE w.bot_id = ?", botId);
         jdbc.update("DELETE FROM token_wallets WHERE bot_id = ?", botId);
+        jdbc.update("DELETE p FROM payments p JOIN payment_orders o ON p.order_id = o.id WHERE o.bot_id = ?", botId);
+        jdbc.update("DELETE FROM payment_orders WHERE bot_id = ?", botId);
         jdbc.update("DELETE FROM bots WHERE id = ?", botId);
         jdbc.update("DELETE FROM workspaces WHERE id = ?", workspaceId);
         jdbc.update("DELETE FROM members WHERE id = ?", memberId);
@@ -95,6 +107,79 @@ class TokenGrantServiceImplTest {
     void 트랜잭션_밖에서_부르면_거절한다() {
         assertThatThrownBy(() -> grantService.grantBasic(botId))
             .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void 충전_지급은_기존_지갑에_더하고_결제별_묶음과_원장을_남긴다() {
+        long paymentId = createPayment("token-grant-pg-1");
+        tx.executeWithoutResult(status -> grantService.grantBasic(botId));
+        tx.executeWithoutResult(status -> grantService.grantPurchased(botId, paymentId, 50));
+
+        assertThat(walletAvailable()).isEqualTo(150L);
+        assertThat(countFor("token_lots")).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT CONCAT(kind, ':', initial_qty, ':', available) FROM token_lots"
+            + " WHERE payment_id = ?", String.class, paymentId))
+            .isEqualTo(TokenLotKind.PAID.name() + ":50:50");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(kind, ':', delta_available) FROM token_ledger"
+            + " WHERE event_key = ?", String.class, TokenGrantServiceImpl.purchasedGrantKey(paymentId)))
+            .isEqualTo(TokenLedgerKind.PURCHASE_GRANT.name() + ":50");
+    }
+
+    @Test
+    void 같은_결제로_다시_불러도_한_번만_지급한다() {
+        long paymentId = createPayment("token-grant-pg-2");
+        tx.executeWithoutResult(status -> grantService.grantPurchased(botId, paymentId, 50));
+        tx.executeWithoutResult(status -> grantService.grantPurchased(botId, paymentId, 50));
+
+        assertThat(walletAvailable()).isEqualTo(50L);
+        assertThat(countFor("token_lots")).isEqualTo(1);
+        assertThat(countFor("token_ledger")).isEqualTo(1);
+    }
+
+    @Test
+    void 챗봇을_잠그고_동시에_기본_지급해도_한_번만_지급한다() throws Exception {
+        int threads = 2;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            List<Future<?>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    // 계약의 호출 조건대로: 트랜잭션 → lockBot → grant
+                    tx.executeWithoutResult(status -> {
+                        chatbotService.lockBot(botId);
+                        grantService.grantBasic(botId);
+                    });
+                    return null;
+                }));
+            }
+            start.countDown(); // 두 스레드를 동시에 출발
+            for (Future<?> result : results) {
+                result.get(10, TimeUnit.SECONDS); // 예외가 있으면 여기서 테스트 실패
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(walletAvailable()).isEqualTo(100L);
+        assertThat(countFor("token_lots")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM token_wallets WHERE bot_id = ?", Integer.class, botId))
+            .isEqualTo(1);
+    }
+
+    // 충전 결제 1건 (결제 모듈 엔티티를 쓰지 않고 SQL로). 값은 FK·NOT NULL을 채우기 위한 테스트용
+    private long createPayment(String pgPaymentId) {
+        jdbc.update("""
+                INSERT INTO payment_orders
+                    (bot_id, kind, amount, pg_payment_id, status, expires_at, token_quantity, product_name)
+                VALUES (?, 'TOKEN', 5000, ?, 'PAID', CURRENT_TIMESTAMP(6), 50, '테스트 토큰 50개')
+                """, botId, pgPaymentId);
+        long orderId = jdbc.queryForObject("SELECT id FROM payment_orders WHERE pg_payment_id = ?", Long.class,
+            pgPaymentId);
+        jdbc.update("INSERT INTO payments (order_id, amount, paid_at, status) VALUES (?, 5000, CURRENT_TIMESTAMP(6), 'PAID')",
+            orderId);
+        return jdbc.queryForObject("SELECT id FROM payments WHERE order_id = ?", Long.class, orderId);
     }
 
     private long walletAvailable() {
