@@ -162,4 +162,26 @@ class AccountServiceImplTest {
             .doesNotContain(disabledAdmin, client.getId())
             .isSorted();
     }
+
+    // TODO - support 용
+    @Test
+    void findAdminNamesReturnsActiveAndDisabledAdminsButExcludesNonAdmins() {
+        Long activeAdmin = insertMember("name-admin-active", Role.ADMIN, "ACTIVE");
+        Long disabledAdmin = insertMember("name-admin-disabled", Role.ADMIN, "DISABLED");
+        Long clientId = insertMember("name-client", Role.CLIENT, "ACTIVE");
+
+        jdbc.update("UPDATE members SET name = ? WHERE id = ?", "운영자 A", activeAdmin);
+        jdbc.update("UPDATE members SET name = ? WHERE id = ?", "운영자 B", disabledAdmin);
+
+        var names = accountService.findAdminNames(
+            List.of(activeAdmin, disabledAdmin, clientId, Long.MAX_VALUE)
+        );
+
+        assertThat(names)
+            .hasSize(2)
+            .containsEntry(activeAdmin, "운영자 A")
+            .containsEntry(disabledAdmin, "운영자 B")
+            .doesNotContainKeys(clientId, Long.MAX_VALUE);
+    }
+
 }
