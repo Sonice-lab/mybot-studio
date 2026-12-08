@@ -1,6 +1,5 @@
 package com.ragdesk.platform.support.entity;
 
-import com.ragdesk.platform.account.entity.Member;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
@@ -26,9 +25,8 @@ public class SupportMessage {
     @JoinColumn(name = "room_id", nullable = false)
     private SupportRoom room;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "sender_id", nullable = false)
-    private Member sender;
+    @Column(name = "sender_id", nullable = false)
+    private Long senderId;
 
     @Column(name = "seq", nullable = false)
     private Long seq;
@@ -41,9 +39,11 @@ public class SupportMessage {
 
 
     @Builder
-    private SupportMessage (SupportRoom room, Member sender, Long seq, String clientMessageId, String body, Instant now) {
+    private SupportMessage(
+        SupportRoom room, Long senderId, Long seq, String clientMessageId, String body, Instant now
+    ) {
         this.room = room;
-        this.sender = sender;
+        this.senderId = senderId;
         this.seq = seq;
         this.clientMessageId = clientMessageId;
         this.body = body;

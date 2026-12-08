@@ -24,7 +24,6 @@ public interface SupportRoomMessageRepository extends JpaRepository<SupportMessa
     @Query("""
     select message
     from SupportMessage message
-    join fetch message.sender
     where message.room.id in :roomIds
       and message.seq = (
           select max(candidate.seq)
@@ -39,7 +38,7 @@ public interface SupportRoomMessageRepository extends JpaRepository<SupportMessa
     select message
     from SupportMessage message
     where message.room.id = :roomId
-      and message.sender.id = :senderId
+      and message.senderId = :senderId
       and message.clientMessageId = :clientMessageId
     """)
     Optional<SupportMessage> findExistingMessage(

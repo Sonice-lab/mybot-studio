@@ -57,7 +57,7 @@ class SupportRoomMessagesTest {
             """, workspaceId, UUID.randomUUID().toString(), "DRAFT");
         long botId = lastInsertedId();
 
-        roomId = supportRoomService.createProductionRoom(workspaceId, botId).getId();
+        roomId = supportRoomService.createProductionRoom(workspaceId, botId);
 
         // 실제 조회가 seq 순으로 정렬하는지 확인하기 위해 삽입 순서를 섞습니다.
         for (int seq : new int[] {5, 1, 4, 2, 3}) {

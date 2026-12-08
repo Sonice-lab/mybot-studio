@@ -1,6 +1,5 @@
 package com.ragdesk.platform.support.service;
 
-import com.ragdesk.platform.account.entity.Member;
 import com.ragdesk.platform.account.service.AccountService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
@@ -11,7 +10,6 @@ import com.ragdesk.platform.support.error.SupportErrorCode;
 import com.ragdesk.platform.support.repository.SupportAssignmentRepository;
 import com.ragdesk.platform.support.repository.SupportRoomMessageRepository;
 import com.ragdesk.platform.support.repository.SupportRoomRepository;
-import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,7 +28,6 @@ public class ChatMessageService {
     private final SupportRoomRepository roomRepository;
     private final SupportRoomMessageRepository messageRepository;
     private final SupportAssignmentRepository assignmentRepository;
-    private final EntityManager entityManager;
     private final Clock clock;
 
     @Transactional
@@ -79,7 +76,6 @@ public class ChatMessageService {
         }
 
         Instant now = clock.instant();
-        Member sender = entityManager.getReference(Member.class, senderId);
 
         AssignedAdmin newAssignment = null;
 
@@ -87,7 +83,7 @@ public class ChatMessageService {
             room.assignAdmin(senderId, now);
             assignmentRepository.save(SupportAssignment.createFirstAdmin()
                 .room(room)
-                .admin(sender)
+                .adminId(senderId)
                 .now(now)
                 .build());
 
@@ -98,7 +94,7 @@ public class ChatMessageService {
         long seq = room.recordMessage(now, admin);
         SupportMessage saved = messageRepository.save(SupportMessage.builder()
             .room(room)
-            .sender(sender)
+            .senderId(senderId)
             .seq(seq)
             .clientMessageId(clientMessageId)
             .body(text)
