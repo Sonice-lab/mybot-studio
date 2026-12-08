@@ -41,11 +41,11 @@ public class SupportRoomService {
 
     // A. 제작 상담 채팅방 개설
     @Transactional
-    public SupportRoom createProductionRoom(Long workspaceId, Long botId) {
+    public Long createProductionRoom(Long workspaceId, Long botId) {
         SupportRoom room = SupportRoom.createProductionRoom(
             workspaceId, botId, clock.instant()
         );
-        return supportRoomRepository.save(room);
+        return supportRoomRepository.save(room).getId();
     }
 
     // B. 채팅방 상세 조회

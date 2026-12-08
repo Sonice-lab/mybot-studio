@@ -39,7 +39,7 @@ public class SupportRoomResponse {
         public MessageDto(SupportMessage message) {
             this.id = message.getId().toString();
             this.seq = message.getSeq().toString();
-            this.senderId = message.getSender().getId().toString();
+            this.senderId = message.getSenderId().toString();
             this.text = message.getBody();
             this.createdAt = message.getCreatedAt();
         }
