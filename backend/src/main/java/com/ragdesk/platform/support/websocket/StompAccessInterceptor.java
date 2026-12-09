@@ -1,5 +1,6 @@
 package com.ragdesk.platform.support.websocket;
 
+import com.ragdesk.platform.account.auth.AccessTokenAuthenticator;
 import com.ragdesk.platform.account.service.AccountService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.support.service.SupportRoomService;
@@ -14,6 +15,8 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -32,6 +35,8 @@ public class StompAccessInterceptor implements ChannelInterceptor {
 
     private final AccountService accountService;
     private final SupportRoomService supportRoomService;
+    private final JwtDecoder jwtDecoder;
+    private final AccessTokenAuthenticator accessTokenAuthenticator;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -43,8 +48,7 @@ public class StompAccessInterceptor implements ChannelInterceptor {
         }
 
         switch (headers.getCommand()) {
-            case CONNECT, STOMP ->
-                accountService.requireActiveMember(requireLoginUser(headers));
+            case CONNECT, STOMP -> authenticateConnect(headers);
             case SUBSCRIBE -> authorizeSubscription(headers);
             case SEND -> authorizeSend(headers);
             case UNSUBSCRIBE -> requireLoginUser(headers);
@@ -55,6 +59,32 @@ public class StompAccessInterceptor implements ChannelInterceptor {
         }
 
         return message;
+    }
+
+    private void authenticateConnect(StompHeaderAccessor headers) {
+        String authorization = headers.getFirstNativeHeader("Authorization");
+        String bearerPrefix = "Bearer ";
+
+        if (authorization == null
+            || !authorization.regionMatches(true, 0, bearerPrefix, 0, bearerPrefix.length())) {
+            throw new BadCredentialsException("STOMP 연결에 Bearer 토큰이 필요합니다.");
+        }
+
+        String accessToken = authorization.substring(bearerPrefix.length()).trim();
+        if (accessToken.isEmpty()) {
+            throw new BadCredentialsException("STOMP 연결에 Bearer 토큰이 필요합니다.");
+        }
+
+        Authentication authentication;
+        try {
+            authentication = accessTokenAuthenticator.authenticate(jwtDecoder.decode(accessToken));
+        } catch (JwtException exception) {
+            throw new BadCredentialsException("유효하지 않은 STOMP 액세스 토큰입니다.", exception);
+        }
+
+        LoginUser loginUser = (LoginUser) authentication.getPrincipal();
+        accountService.requireActiveMember(loginUser);
+        headers.setUser(authentication);
     }
 
     private void authorizeSubscription(StompHeaderAccessor headers) {

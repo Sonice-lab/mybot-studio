@@ -57,6 +57,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/health", "/actuator/health").permitAll()
                 // 액세스 토큰 발급·로그아웃: refresh 쿠키로 동작하므로 Bearer 없이 허용 (CSRF는 적용) [#10]
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                // 브라우저가 Bearer 헤더 없이 websocket 업그레이드 요청
+                .requestMatchers(HttpMethod.GET, "/ws").permitAll()
                 // 그 밖의 요청은 모두 로그인 필요
                 .anyRequest().authenticated())
             // CSRF 토큰을 React가 읽을 수 있는 쿠키(XSRF-TOKEN, HttpOnly 꺼짐)로 내려 주고,

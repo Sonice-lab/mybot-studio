@@ -34,7 +34,7 @@ public class DefaultRoomAssignmentService implements RoomAssignmentService {
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
 
         Long adminId = actor.id();
-        Long assignedAdminId = room.getAssignAdminId();
+        Long assignedAdminId = room.getAssignedAdminId();
         if (assignedAdminId != null && !assignedAdminId.equals(adminId)) {
             throw new BusinessException(SupportErrorCode.ROOM_ASSIGNED_TO_OTHER);
         }
