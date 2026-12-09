@@ -31,7 +31,8 @@ public class SecurityConfig {
     @Order(1)
     SecurityFilterChain widgetSecurityFilterChain(HttpSecurity http) throws Exception {
         return http
-            .securityMatcher("/widget/**", "/api/v1/widget/**")
+            // /widget-assets/**: 운영은 Nginx 정적 파일, 로컬은 WidgetLocalAssetsConfig (iframe이 같은 주소에서 받음)
+            .securityMatcher("/widget/**", "/api/v1/widget/**", "/widget-assets/**")
             .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .csrf(AbstractHttpConfigurer::disable)
