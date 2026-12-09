@@ -1,0 +1,158 @@
+package com.ragdesk.platform.knowledge.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.ragdesk.platform.TestcontainersConfiguration;
+import com.ragdesk.platform.chatbot.service.ChatbotService;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.knowledge.entity.GenerationRun;
+import com.ragdesk.platform.knowledge.entity.GenerationRunStatus;
+import com.ragdesk.platform.knowledge.entity.KnowledgeVersion;
+import com.ragdesk.platform.knowledge.entity.KnowledgeVersionStatus;
+import com.ragdesk.platform.knowledge.repository.GenerationRunRepository;
+import com.ragdesk.platform.knowledge.repository.KnowledgeVersionRepository;
+import jakarta.persistence.EntityManager;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+// 생성 실행 상태 트랜잭션 (#42 claim·finish·fail). 실제 MySQL 사용, Docker 필요
+// 두 스레드 동시 claim은 커밋이 필요해서 실행기 작업 때 따로 테스트
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+@ActiveProfiles("test")
+@Transactional
+class GenerationTxTest {
+
+    @Autowired
+    private GenerationTx generationTx;
+
+    @Autowired
+    private GenerationService generationService;
+
+    @Autowired
+    private ChatbotService chatbotService;
+
+    @Autowired
+    private GenerationRunRepository generationRunRepository;
+
+    @Autowired
+    private KnowledgeVersionRepository knowledgeVersionRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    private Long runId;
+
+    // GenerationServiceTest와 같은 재료(회원 → 워크스페이스 → 챗봇 → 상담방 → 작업 → 제출) 후 실행 1건 등록
+    @BeforeEach
+    void setUp() {
+        jdbcTemplate.update(
+                "INSERT INTO members (issuer, subject, email, role, status) VALUES (?, ?, ?, 'CLIENT', 'ACTIVE')",
+                "https://accounts.google.com", UUID.randomUUID().toString(), "test@example.com");
+        Long memberId = lastId();
+        jdbcTemplate.update("INSERT INTO workspaces (member_id) VALUES (?)", memberId);
+        Long workspaceId = lastId();
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        jdbcTemplate.update(
+                "INSERT INTO support_rooms (workspace_id, bot_id, type, status, last_activity_at) VALUES (?, ?, 'PRODUCTION', 'OPEN', NOW(6))",
+                workspaceId, botId);
+        Long roomId = lastId();
+        jdbcTemplate.update(
+                "INSERT INTO production_jobs (room_id, bot_id, kind, status) VALUES (?, ?, 'INITIAL', 'PAID')",
+                roomId, botId);
+        Long jobId = lastId();
+        jdbcTemplate.update("""
+                INSERT INTO submissions (job_id, version, object_key, filename, size_bytes, page_count,
+                                         sha256, site_name, contact_text, submitted_by)
+                VALUES (?, 1, ?, 'guide.pdf', 1000, 3, ?, '테스트 상점', '010-0000-0000', ?)
+                """,
+                jobId, UUID.randomUUID().toString(), new byte[32], memberId);
+        Long submissionId = lastId();
+
+        runId = generationService.enqueueGeneration(jobId, botId, submissionId);
+    }
+
+    @Test
+    void 대기_중인_실행을_claim하면_실행_중이_된다() {
+        assertThat(generationTx.claim(runId)).isTrue();
+
+        GenerationRun run = reloadRun();
+        assertThat(run.getStatus()).isEqualTo(GenerationRunStatus.RUNNING);
+        assertThat(run.getStartedAt()).isNotNull();
+    }
+
+    @Test
+    void 이미_claim된_실행은_다시_claim해도_false() {
+        generationTx.claim(runId);
+
+        assertThat(generationTx.claim(runId)).isFalse();
+    }
+
+    @Test
+    void 성공하면_실행은_SUCCEEDED_후보_지식은_READY() {
+        generationTx.claim(runId);
+
+        generationTx.finish(runId, 2);
+
+        GenerationRun run = reloadRun();
+        assertThat(run.getStatus()).isEqualTo(GenerationRunStatus.SUCCEEDED);
+        assertThat(run.getEndedAt()).isNotNull();
+        assertThat(run.getRunningSlot()).isNull();
+        KnowledgeVersion version = knowledgeVersionRepository.findById(run.getKnowledgeVersionId()).orElseThrow();
+        assertThat(version.getStatus()).isEqualTo(KnowledgeVersionStatus.READY);
+        assertThat(version.getFailedPages()).isEqualTo(2);
+    }
+
+    @Test
+    void 실패하면_오류_코드가_남고_후보_지식은_FAILED() {
+        generationTx.claim(runId);
+
+        generationTx.fail(runId, "PDF_EXTRACT_FAILED");
+
+        GenerationRun run = reloadRun();
+        assertThat(run.getStatus()).isEqualTo(GenerationRunStatus.FAILED);
+        assertThat(run.getErrorCode()).isEqualTo("PDF_EXTRACT_FAILED");
+        assertThat(run.getRunningSlot()).isNull();
+        KnowledgeVersion version = knowledgeVersionRepository.findById(run.getKnowledgeVersionId()).orElseThrow();
+        assertThat(version.getStatus()).isEqualTo(KnowledgeVersionStatus.FAILED);
+    }
+
+    @Test
+    void claim_안_된_실행을_끝내려_하면_INVALID_STATE() {
+        assertThatThrownBy(() -> generationTx.finish(runId, 0))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.INVALID_STATE);
+    }
+
+    @Test
+    void 없는_실행을_실패_처리하면_RESOURCE_NOT_FOUND() {
+        assertThatThrownBy(() -> generationTx.fail(Long.MAX_VALUE, "X"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    // 1차 캐시를 비우고 DB에서 다시 읽어, 실제로 저장됐는지 확인
+    private GenerationRun reloadRun() {
+        entityManager.flush();
+        entityManager.clear();
+        return generationRunRepository.findById(runId).orElseThrow();
+    }
+
+    private Long lastId() {
+        return jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+}

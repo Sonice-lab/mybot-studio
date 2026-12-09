@@ -109,6 +109,21 @@ class GenerationServiceTest {
         assertThat(countWhere("knowledge_versions", "bot_id", botId)).isEqualTo(1);
     }
 
+    @Test
+    void 후보_버전에_지금_청킹_설정이_기록된다() {
+        Long runId = generationService.enqueueGeneration(jobId, botId, submissionId);
+        Long versionId = generationRunRepository.findById(runId).orElseThrow().getKnowledgeVersionId();
+        generationRunRepository.flush();
+
+        // 테스트 설정은 application.yml 그대로 (rag.chunk 800·100)
+        Integer size = jdbcTemplate.queryForObject(
+                "SELECT JSON_EXTRACT(chunk_config, '$.size') FROM knowledge_versions WHERE id = ?", Integer.class, versionId);
+        Integer overlap = jdbcTemplate.queryForObject(
+                "SELECT JSON_EXTRACT(chunk_config, '$.overlap') FROM knowledge_versions WHERE id = ?", Integer.class, versionId);
+        assertThat(size).isEqualTo(800);
+        assertThat(overlap).isEqualTo(100);
+    }
+
     // 트랜잭션을 끄고 호출 → DB에 닿기 전에 예외라 재료 id는 의미 없음
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)

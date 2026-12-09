@@ -1,5 +1,6 @@
 package com.ragdesk.platform.knowledge.service;
 
+import com.ragdesk.platform.knowledge.chunk.ChunkProperties;
 import com.ragdesk.platform.knowledge.entity.GenerationRun;
 import com.ragdesk.platform.knowledge.entity.KnowledgeVersion;
 import com.ragdesk.platform.knowledge.repository.GenerationRunRepository;
@@ -22,11 +23,11 @@ public class GenerationServiceImpl implements GenerationService {
 
     // shortcut: #12 AI 업체 선정 전 임시값, 선정 후 EmbeddingClient에서 받도록 변경
     private static final String EMBEDDING_MODEL = "pending";
-    private static final String CHUNK_CONFIG = "{\"size\":800,\"overlap\":100}";
     private static final int DIMENSION = 16;
 
     private final GenerationRunRepository generationRunRepository;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
+    private final ChunkProperties chunkProperties;
     private final Clock clock;
 
     //트랜잭션 안에서만 불러라
@@ -49,7 +50,7 @@ public class GenerationServiceImpl implements GenerationService {
                 .version(version)
                 .embeddingModel(EMBEDDING_MODEL)
                 .dimension(DIMENSION)
-                .chunkConfig(CHUNK_CONFIG)
+                .chunkConfig(chunkConfigJson())
                 .now(now)
                 .build()
         );
@@ -66,5 +67,10 @@ public class GenerationServiceImpl implements GenerationService {
         );
 
         return saveGeneration.getId();
+    }
+
+    // 후보 버전에 지금 청킹 설정을 고정 기록 → 나중에 설정이 바뀌어도 이 버전이 어떻게 잘렸는지 남음
+    private String chunkConfigJson() {
+        return "{\"size\":%d,\"overlap\":%d}".formatted(chunkProperties.size(), chunkProperties.overlap());
     }
 }

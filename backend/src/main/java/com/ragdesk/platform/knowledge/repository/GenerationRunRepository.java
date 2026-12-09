@@ -1,10 +1,15 @@
 package com.ragdesk.platform.knowledge.repository;
 
 import com.ragdesk.platform.knowledge.entity.GenerationRun;
+import com.ragdesk.platform.knowledge.entity.GenerationRunStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Optional;
 
 public interface GenerationRunRepository extends JpaRepository<GenerationRun, Long> {
@@ -17,4 +22,19 @@ public interface GenerationRunRepository extends JpaRepository<GenerationRun, Lo
             where g.jobId = :jobId
         """)
     int findMaxAttempt(@Param("jobId") Long jobId);
+
+    // QUEUED일 때만 RUNNING으로 바꿈. 동시에 여러 곳에서 불러도 DB가 한 곳만 1을 돌려줌
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update GenerationRun g
+            set g.status = :running, g.startedAt = :now
+            where g.id = :id and g.status = :queued
+        """)
+    int claim(@Param("id") Long id, @Param("now") Instant now,
+              @Param("queued") GenerationRunStatus queued, @Param("running") GenerationRunStatus running);
+
+    // SELECT ... FOR UPDATE: 종료 처리 중 다른 트랜잭션(재기동 복구 등)이 같은 실행을 바꾸지 못하게
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select g from GenerationRun g where g.id = :id")
+    Optional<GenerationRun> findByIdForUpdate(@Param("id") Long id);
 }
