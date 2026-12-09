@@ -1,4 +1,6 @@
-package com.ragdesk.platform.chatbot.dto;
+package com.ragdesk.platform.chatbot.widget;
+
+import com.ragdesk.platform.chatbot.dto.PublicSettings;
 
 import java.time.Instant;
 

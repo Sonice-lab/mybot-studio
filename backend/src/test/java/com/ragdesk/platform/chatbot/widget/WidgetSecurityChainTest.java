@@ -35,11 +35,14 @@ class WidgetSecurityChainTest {
     }
 
     @Test
+
     void 위젯_토큰_형식의_Bearer는_관리_JWT로_해석되지_않는다() throws Exception {
-        mockMvc.perform(post("/api/v1/widget/any-public-id/questions")
+        mockMvc.perform(post("/api/v1/widget/any-public-id/no-such-endpoint")
                 .header("Authorization", "Bearer not-a-management-jwt")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
-            .andExpect(status().isNotFound()); // 관리 체인이었다면 401
+            // 위젯 경로가 보안 체인을 통과하는지만 확인 (컨트롤러 동작은 각 컨트롤러 테스트)
+            // 404 = 존재하지 않는 경로로 보내 보안 체인 뒤까지 도달했음을 확인 (401·403이면 체인에서 막힌 것)
+            .andExpect(status().isNotFound());
     }
 
     @Test

@@ -13,7 +13,6 @@ import static org.mockito.Mockito.when;
 
 import com.ragdesk.platform.chatbot.dto.PublicSettings;
 import com.ragdesk.platform.chatbot.dto.WidgetBotView;
-import com.ragdesk.platform.chatbot.dto.WidgetSessionView;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.chatbot.service.OriginNormalizer;
 import com.ragdesk.platform.chatbot.widget.WidgetTokenService.IssuedWidgetToken;
