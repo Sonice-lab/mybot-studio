@@ -26,7 +26,7 @@ Controller는 DTO 검증/Principal/응답 변환만 담당. Service는 업무 �
 
 ## 2. 모듈 구조 및 서비스 의존성
 
-**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd.md#8-주요-데이터-개념) · [시스템 아키텍처 · 4. 업무 모듈 설계](./architecture.md#4-업무-모듈-설계) · [개발 컨벤션 · 2. 저장소 및 폴더 구조](./conventions.md#2-저장소-및-폴더-구조)
+**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd_V1.md#8-주요-데이터-개념) · [시스템 아키텍처 · 4. 업무 모듈 설계](./architecture_V1.md#4-업무-모듈-설계) · [개발 컨벤션 · 2. 저장소 및 폴더 구조](./conventions_V1.md#2-저장소-및-폴더-구조)
 
 ### 모듈 계약 및 구현 순서
 
@@ -46,7 +46,7 @@ Controller는 DTO 검증/Principal/응답 변환만 담당. Service는 업무 �
 
 ## 3. 인증·인가 및 회원 관리
 
-**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec.md#21-계정) · [API 명세서 · 4. 계정 및 인증 API](api.md#4-계정-및-인증-api) · [보안 정책 · 3. 계정 및 인증 (계정 식별 및 인증)](./security-policy.md#3-계정-및-인증-계정-식별-및-인증)
+**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec.md#21-계정) · [API 명세서 · 4. 계정 및 인증 API](api_V1.md#4-계정-및-인증-api) · [보안 정책 · 3. 계정 및 인증 (계정 식별 및 인증)](./security-policy_V1.md#3-계정-및-인증-계정-식별-및-인증)
 
 | 클래스 | 메서드/책임 |
 |---|---|
@@ -60,7 +60,7 @@ OAuth callback은 Spring Security 검증 결과만 신뢰. issuer/sub UNIQUE 충
 
 ## 4. 제작·자료 제출·견적
 
-**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec.md#22-신청자료) · [업무 규칙 · 2.3 상담 및 자료 제출](./business-rules.md#23-상담-및-자료-제출) · [API 명세서 · 5. 제작·자료·견적 API](api.md#5-제작자료견적-api)
+**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec.md#22-신청자료) · [업무 규칙 · 2.3 상담 및 자료 제출](./business-rules.md#23-상담-및-자료-제출) · [API 명세서 · 5. 제작·자료·견적 API](api_V1.md#5-제작자료견적-api)
 
 | 클래스 | 주요 메서드 | 테이블 |
 |---|---|---|
@@ -80,7 +80,7 @@ POST /production-jobs: workspace 잠금→후보 bot/room/job 생성(동일 트�
 
 ## 5. 상담 및 담당자 관리
 
-**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec.md#210-상담) · [API 명세서 · 12. WebSocket/STOMP 계약](api.md#12-websocketstomp-계약) · [화면 설계서 · 8. 공통 상담 화면 및 업무 카드](./screens.md#8-공통-상담-화면-및-업무-카드)
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec.md#210-상담) · [API 명세서 · 12. WebSocket/STOMP 계약](api_V1.md#12-websocketstomp-계약) · [화면 설계서 · 8. 공통 상담 화면 및 업무 카드](./screens.md#8-공통-상담-화면-및-업무-카드)
 
 ```mermaid
 classDiagram
@@ -113,6 +113,17 @@ ChatMessageService --> ChatEventPublisher
 | RoomReadService (P1) | 개인 last_read_seq 단조 증가, 담당자만 공개 커서 갱신 |
 | WorkCardQueryService | 역할/상태별 allowedActions 계산, 과거 이력 읽기 전용 |
 
+#### 업무 카드 이력 조회 및 변경 알림
+
+- `support`는 상담방 접근 권한을 검증한 뒤 `application`의 업무 이력 조회 계약을 호출합니다.
+- `application`은 기존 `work_events`에서 해당 상담방의 이력을 조회하고, 요청자 역할에 맞는 이벤트와 필드를 반환합니다.
+- 조회에는 기존 테이블을 사용하며 신규 엔티티 및 스키마 변경은 없습니다.
+- 운영자 조작 경로는 업무 쓰기 트랜잭션 안에서 `claimForAction(actor, roomId)`를 호출합니다.
+- 업무 상태 변경과 이력 저장 직후 같은 트랜잭션에서 `appendWorkEventSignal(roomId, jobId)`를 호출합니다. 진행 중인 트랜잭션 없이 호출하면 실패합니다.
+- 커밋 성공 후 `WORK_CHANGED`를 발행합니다. 업무 롤백 시 발행하지 않습니다. 기존 STOMP 계약에 따라 payload에는 `jobId`를 담습니다.
+- 구독자는 `WORK_CHANGED` 수신 후 상담방 및 업무 데이터를 REST로 재조회합니다.
+- 구현 위치(dev 기준): 조회는 `SupportRoomController` → `SupportRoomService.getRoomWorkEvents`(접근 확인) → `application.service.WorkEventQueryService.findByRoom(roomId, role, cursor)`. 변경 알림은 `support.service.WorkEventSignalService.appendWorkEventSignal` → 커밋 후 `support.websocket.WorkEventSignalPublisher`가 `/topic/rooms/{roomId}`로 발행.
+
 ```mermaid
 sequenceDiagram
 participant A as Admin A
@@ -136,7 +147,7 @@ P1 일반 문의 생성은 workspace 잠금 아래 기존 열린 방 조회 후 
 
 ## 6. 결제 및 PG 연동
 
-**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec.md#24-결제) · [API 명세서 · 6. 결제 및 PG API](api.md#6-결제-및-pg-api) · [ERD · 7.2 견적 및 결제](./erd.md#72-견적-및-결제)
+**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec.md#24-결제) · [API 명세서 · 6. 결제 및 PG API](api_V1.md#6-결제-및-pg-api) · [ERD · 7.2 견적 및 결제](./erd_V1.md#72-견적-및-결제)
 
 ```mermaid
 classDiagram
@@ -191,7 +202,7 @@ F-->>W: response
 
 ## 7. RAG 생성 및 자동 테스트
 
-**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec.md#25-rag-생성검수) · [API 명세서 · 7. RAG 생성·검수 API](api.md#7-rag-생성검수-api) · [시스템 아키텍처 · 7. RAG 시스템 구조](./architecture.md#7-rag-시스템-구조)
+**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec.md#25-rag-생성검수) · [API 명세서 · 7. RAG 생성·검수 API](api_V1.md#7-rag-생성검수-api) · [시스템 아키텍처 · 7. RAG 시스템 구조](./architecture_V1.md#7-rag-시스템-구조)
 
 ```mermaid
 classDiagram
@@ -246,7 +257,7 @@ GenerationWorker --> AutoTestService
 
 ## 8. 검색 및 답변 생성 알고리즘
 
-**관련 문서** · [시스템 아키텍처 · 7.1 파일 및 검색 구성](./architecture.md#71-파일-및-검색-구성) · [기술 스택 · 5. 파일 저장 (S3)과 base64 미사용 설계](./tech-stack.md#5-파일-저장-s3과-base64-미사용-설계)
+**관련 문서** · [시스템 아키텍처 · 7.1 파일 및 검색 구성](./architecture_V1.md#71-파일-및-검색-구성) · [기술 스택 · 5. 파일 저장 (S3)과 base64 미사용 설계](./tech-stack_V1.md#5-파일-저장-s3과-base64-미사용-설계)
 
 | 클래스 | 책임 |
 |---|---|
@@ -272,7 +283,7 @@ search(snapshot, query):
 
 ## 9. 방문자 질문 및 멀티 턴
 
-**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec.md#26-설치질문) · [API 명세서 · 8. 챗봇 관리 및 위젯 API](api.md#8-챗봇-관리-및-위젯-api) · [시스템 아키텍처 · 8. 방문자 질문 처리 구조](./architecture.md#8-방문자-질문-처리-구조)
+**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec.md#26-설치질문) · [API 명세서 · 8. 챗봇 관리 및 위젯 API](api_V1.md#8-챗봇-관리-및-위젯-api) · [시스템 아키텍처 · 8. 방문자 질문 처리 구조](./architecture_V1.md#8-방문자-질문-처리-구조)
 
 ```mermaid
 classDiagram
@@ -321,7 +332,7 @@ P0 context 최근 5쌍 React 메모리, 접기 유지/새로고침·새 대화 �
 
 ## 10. 토큰 및 동시성 제어
 
-**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec.md#28-토큰) · [API 명세서 · 9. 토큰 API](api.md#9-토큰-api) · [시스템 아키텍처 · 9.1 토큰 및 환불 구조](./architecture.md#91-토큰-및-환불-구조)
+**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec.md#28-토큰) · [API 명세서 · 9. 토큰 API](api_V1.md#9-토큰-api) · [시스템 아키텍처 · 9.1 토큰 및 환불 구조](./architecture_V1.md#91-토큰-및-환불-구조)
 
 | 전이 | wallet available | wallet reserved | lot used | 결과 |
 |---|---:|---:|---:|---|
@@ -345,7 +356,7 @@ reserve(botId, key):
 
 ## 11. 환불 및 정산
 
-**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec.md#29-환불) · [API 명세서 · 10. 환불 API](api.md#10-환불-api) · [ERD · 7.4 환불](./erd.md#74-환불)
+**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec.md#29-환불) · [API 명세서 · 10. 환불 API](api_V1.md#10-환불-api) · [ERD · 7.4 환불](./erd_V1.md#74-환불)
 
 ```mermaid
 classDiagram
@@ -398,7 +409,7 @@ PG 호출 전 PROCESSING 및 attempt 기록, 외부 호출 TX 밖, 결과 불명
 
 ## 12. 위젯·PDF 교체·캐시
 
-**관련 문서** · [기능명세서 · 2.7 PDF 교체](./functional-spec.md#27-pdf-교체) · [업무 규칙 · 2.8 유료 PDF 교체](./business-rules.md#28-유료-pdf-교체) · [시스템 아키텍처 · 7.3 지식 버전 전환 (P1 교체)](./architecture.md#73-지식-버전-전환-p1-교체) · [기능명세서 · 2.13 캐시](./functional-spec.md#213-캐시) · [시스템 아키텍처 · 8.3 답변 캐시 (P2)](./architecture.md#83-답변-캐시-p2) · [ERD · 4.32 `answer_cache (P2)` — CACHE](./erd.md#432-answer_cache-p2--cache)
+**관련 문서** · [기능명세서 · 2.7 PDF 교체](./functional-spec.md#27-pdf-교체) · [업무 규칙 · 2.8 유료 PDF 교체](./business-rules.md#28-유료-pdf-교체) · [시스템 아키텍처 · 7.3 지식 버전 전환 (P1 교체)](./architecture_V1.md#73-지식-버전-전환-p1-교체) · [기능명세서 · 2.13 캐시](./functional-spec.md#213-캐시) · [시스템 아키텍처 · 8.3 답변 캐시 (P2)](./architecture_V1.md#83-답변-캐시-p2) · [ERD · 4.32 `answer_cache (P2)` — CACHE](./erd_V1.md#432-answer_cache-p2--cache)
 
 WidgetSessionService: 공개 ID 조회, exact origin 정규화 및 허용 목록, 10분 토큰, IP 발급 제한 10/min. iframe CSP frame-ancestors 및 postMessage event.origin/source/targetOrigin 검증. body parentOrigin 단독 신뢰 금지, 비브라우저 위조 한계 명시. 질문 토큰 10/min, IP 30/min, 앞뒤 공백 제거 후 최대 500자(내부 공백·줄바꿈 포함), 빈 입력·초과 입력 거절, 잘라내지 않음. 공개 ID는 관리 권한 아님. 설치 코드 loader.js+publicId+iframe, 최초 승인 후만 제공. BotSettingsService는 불변 revision 추가 후 포인터 교체, 진행 질문은 이전 설정 유지. PDF 교체는 후보 READY/최신 테스트 통과 후 원자 활성 포인터 변경, 기존 버전 보존, 코드/지갑 유지.
 
@@ -412,7 +423,7 @@ P2 독립 첫 질문만 HMAC 정규화 키 bot/version/setting, TTL 7일, 개인
 
 ## 13. 알림 및 통계
 
-**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec.md#211-알림) · [API 명세서 · 13. 알림 및 통계 API](api.md#13-알림-및-통계-api) · [ERD · 4.30 `notifications` — NOT](./erd.md#430-notifications--not) · [기능명세서 · 2.12 통계](./functional-spec.md#212-통계) · [ERD · 4.26 `question_outcomes` — STAT](./erd.md#426-question_outcomes--stat)
+**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec.md#211-알림) · [API 명세서 · 13. 알림 및 통계 API](api_V1.md#13-알림-및-통계-api) · [ERD · 4.30 `notifications` — NOT](./erd_V1.md#430-notifications--not) · [기능명세서 · 2.12 통계](./functional-spec.md#212-통계) · [ERD · 4.26 `question_outcomes` — STAT](./erd_V1.md#426-question_outcomes--stat)
 
 NotificationService.recordOnce(memberId,eventKey,type,target): 업무 변경 TX에서 UK(member_id,event_key), P0 핵심 이벤트 및 P1 확장 이벤트는 개정 업무 규칙. GET은 변경 없음. POST /notifications/acknowledge는 실제 열람한 본인 ID만 read_at 최초 기록, 폴링 30초는 count 조회만. P1 개별/전체 읽음. StatisticsQueryService는 원장 확정 사용량과 question_outcomes 네 결과를 KST 기간으로 집계, 검수/사전 거절 제외, 부족 포함. P0 운영자 대기 업무는 현재 상태 조회, P1 내 챗봇 내부 대시보드 및 운영 통계 TOP10. 조회 전용 SQL은 모듈 repository 직접 참조 금지의 예외로 관리.
 
@@ -440,7 +451,7 @@ NotificationService.recordOnce(memberId,eventKey,type,target): 업무 변경 TX�
 
 ## 15. 프론트엔드 상세 구현
 
-**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack.md#6-프론트엔드)
+**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack_V1.md#6-프론트엔드)
 
 ```text
 frontend/src/
@@ -473,7 +484,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 
 ## 16. 트랜잭션 및 잠금 순서
 
-**관련 문서** · [시스템 아키텍처 · 9. 동시성 및 데이터 무결성](./architecture.md#9-동시성-및-데이터-무결성) · [ERD · 7. 트랜잭션과 동시성](./erd.md#7-트랜잭션과-동시성)
+**관련 문서** · [시스템 아키텍처 · 9. 동시성 및 데이터 무결성](./architecture_V1.md#9-동시성-및-데이터-무결성) · [ERD · 7. 트랜잭션과 동시성](./erd_V1.md#7-트랜잭션과-동시성)
 
 공통 잠금: workspace→bot→support_room→production_job→quote→payment_order→payment→refund_request→refund_item→wallet→lot(ID 오름차순)→reservation. 필요한 행만 잠금, 역순 금지. 외부 호출과 STOMP 송신은 잠금 밖. Deadlock 재시도는 외부 호출 없는 짧은 TX만 제한적으로, 동일 업무 키 유지. 로컬 Docker MySQL 8.4, CI MySQL Testcontainers로 잠금/FULLTEXT/UK 검증.
 
@@ -489,7 +500,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 
 ## 17. 테스트 및 기능 추적
 
-**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec.md#214-운영품질) · [업무 규칙 · 2.16 운영 및 품질](./business-rules.md#216-운영-및-품질) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture.md#11-장애-대응-및-운영) · [PRD · 5. 완료 기준](./prd.md#5-완료-기준) · [API 명세서 · 16. 기능·화면·업무 규칙 추적](api.md#16-기능화면업무-규칙-추적)
+**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec.md#214-운영품질) · [업무 규칙 · 2.16 운영 및 품질](./business-rules.md#216-운영-및-품질) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture_V1.md#11-장애-대응-및-운영) · [PRD · 5. 완료 기준](./prd_V1.md#5-완료-기준) · [API 명세서 · 16. 기능·화면·업무 규칙 추적](api_V1.md#16-기능화면업무-규칙-추적)
 
 | 테스트 | 관련 기능/AC | 기대 결과 |
 |---|---|---|
@@ -519,16 +530,20 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 | 법정 보존 및 삭제 | 법정 보존/삭제 | 법적 범위, 독립 tombstone 저장, 백업 복원 후 재삭제 절차 확정 전 P3 삭제 자동화 구현 보류; P1 서비스 이용 종료와 구분 |
 | 문서 정합성 | 문서 상충 | STEP 10-1에서 API 및 개발 컨벤션의 해당 상충 문구 수정. 전체 실행 검증은 별도. |
 | 테스트 결과 계약 | 테스트 결과 API/ERD | 확정: 필수 question_id 및 reason_code 추가, 기대 페이지 스냅샷 보존 |
+| 업무 이력 키 | work_events.event_key 이벤트별 생성·중복 처리 | 동일 조작 재시도는 중복 이력 없음, 별개 재제출은 각각 기록. 쓰기 구현(#34·#37) 전 확정 |
+| 업무 이력 조회 성능 | 기존 IX(job_id,id)로 createdAt DESC,id DESC 페이지 분할 | 스키마 변경 없이 실제 조회 쿼리 실행 계획 확인 |
 
 ### 후속 확정 계약 통합
 
 - 탈퇴·재가입·법정 보존·백업 복원 삭제는 법적/기술 검증 전 구현 차단. 질문 키 보존 기간 및 PG 검증도 미완료.
 
-C-01(AI 제공자, #12에서 확정)을 제외한 C-02~C-16 및 보안정책 인터뷰 8개는 기존 미결정 유지. JWT 구현 계약은 회의 후 확정. 실제 운영 전 법적 검토 필요.
+C-01(AI 제공자, #12에서 확정)과 C-04(EC2 사양, #23에서 확정)를 제외한 C-02~C-16 및 보안정책 인터뷰 8개는 기존 미결정 유지. JWT 구현 계약은 회의 후 확정. 실제 운영 전 법적 검토 필요.
 
 ## 19. 변경 이력
 
 v0.8 (2026-12-02): 인터뷰 10개 A안 반영. 기존 v0.7 및 STEP 10~10-4 원문은 누적 이관 목록에 보존. 실제 코드 및 외부 연동 검증 미수행.
+
+v1 (2026-12-08): 5장에 업무 카드 이력 조회 및 변경 알림(support↔application 경계, 커밋 후 WORK_CHANGED) 추가, 18장에 업무 이력 키·조회 성능 확인 항목 추가. 설계 문서 수정 제안 반영, dev 코드 대조. 18장 후속 확정 계약에 C-04 확정(#23) 반영.
 
 ## 부록. JWT·방문자 질문·충전 가격 처리
 
@@ -547,4 +562,4 @@ v0.8 (2026-12-02): 인터뷰 10개 A안 반영. 기존 v0.7 및 STEP 10~10-4 원
 
 토큰 충전 상품 가격은 서버 설정에서 읽고 신규 주문을 생성할 때 기존 주문 금액·통화·수량 스냅샷에 고정한다(PAY-D08). 가격 변경 이후에도 기존 주문의 승인·대조·환불에는 해당 주문 및 결제에 저장된 금액을 사용한다. 판매가는 AI 비용 검증 후 결정한다.
 
-[JWT API 계약](api.md#부록-jwt-인증-api-계약) · [JWT 데이터 계약](./erd.md#부록-jwt-인증-데이터-계약)
+[JWT API 계약](api_V1.md#부록-jwt-인증-api-계약) · [JWT 데이터 계약](./erd_V1.md#부록-jwt-인증-데이터-계약)

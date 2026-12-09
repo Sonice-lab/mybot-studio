@@ -8,7 +8,7 @@
 | `backend/` | Java 21 · Spring Boot 4.1.x · Gradle |
 | `frontend/` | Vite · React · TypeScript |
 | `infra/` | 로컬 MySQL 8.4 (`docker-compose.yml`), 환경 변수 목록 (`.env.example`) |
-| `docs/` | 무엇을 만드는가 [prd.md](docs/prd.md) · 어떻게 만드는가 [tech-stack.md](docs/tech-stack.md) |
+| `docs/` | 무엇을 만드는가 [prd_V1.md](docs/prd_V1.md) · 어떻게 만드는가 [tech-stack_V1.md](docs/tech-stack_V1.md) |
 | `.run/` | IntelliJ 공유 실행 설정 |
 
 ## 버전 요약
