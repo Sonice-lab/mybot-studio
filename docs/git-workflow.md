@@ -1,6 +1,6 @@
 # 이슈·브랜치·커밋·PR 규칙 (한 장 요약)
 
-> 근거: 루트 `CLAUDE.md` Git 규칙, [conventions.md 8·9장](conventions.md#8-이슈-및-git-관리), `.github/pull_request_template.md`, `.github/workflows/approval-rule.yml`, `.github/workflows/ci.yml`
+> 근거: 루트 `CLAUDE.md` Git 규칙, [conventions.md 8·9장](conventions_V1.md#8-이슈-및-git-관리), `.github/pull_request_template.md`, `.github/workflows/approval-rule.yml`, `.github/workflows/ci.yml`
 > 설계 문서 위치는 [README.md](README.md)를 봅니다.
 
 ## 1. 전체 흐름
