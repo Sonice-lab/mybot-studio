@@ -44,3 +44,9 @@ app:
     access-token-ttl: 30m           # Access Token 최대 30분
     refresh-absolute-ttl: 7d        # 최초 로그인부터 7일, 갱신해도 연장 안 함
     cookie-secure: true             # Refresh 쿠키를 HTTPS에서만 전송
+
+# 청킹 (#43). 지식 버전의 chunk_config에 그대로 기록
+rag:
+  chunk:
+    size: 800 #청크 최대글자 수
+    overlap: 100 #앞 청크와 겹치는 글자수
