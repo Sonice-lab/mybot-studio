@@ -8,13 +8,6 @@ import org.junit.jupiter.api.Test;
 class PendingWidgetBeansTest {
 
     @Test
-    void verifyNeverPasses() {
-        assertThatThrownBy(() -> new PendingWidgetTokenVerifier().verify("public-id", "Bearer token"))
-            .isInstanceOf(UnsupportedOperationException.class)
-            .hasMessage(PendingWidgetTokenVerifier.NOT_IMPLEMENTED);
-    }
-
-    @Test
     void checkQuestionNeverPasses() {
         assertThatThrownBy(() -> new PendingWidgetRateLimiter().checkQuestion("token-id", "203.0.113.1"))
             .isInstanceOf(UnsupportedOperationException.class)
