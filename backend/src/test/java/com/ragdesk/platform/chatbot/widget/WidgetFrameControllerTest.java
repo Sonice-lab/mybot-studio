@@ -19,6 +19,7 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -69,5 +70,21 @@ class WidgetFrameControllerTest {
             .andExpect(status().isNotFound())
             .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
             .andExpect(content().string(containsString("챗봇을 찾을 수 없습니다.")));
+    }
+
+    @Test
+    void servesLoaderScriptWithShortCache() throws Exception {
+        mockMvc.perform(get("/widget/loader.js"))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith("text/javascript"))
+            .andExpect(header().string("Cache-Control", containsString("max-age=300")))
+            .andExpect(content().string(containsString("ragdesk:init")));
+    }
+
+    @Test
+    void loaderPathIsNotTreatedAsPublicId() throws Exception {
+        mockMvc.perform(get("/widget/loader.js"));
+
+        verifyNoInteractions(chatbotService); // {publicId} 매핑으로 가지 않음
     }
 }
