@@ -175,6 +175,37 @@ class ChatbotServiceImplTest {
     }
 
     @Test
+    void 내_워크스페이스_챗봇이면_소유권_확인을_통과한다() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+
+        assertThatCode(() -> chatbotService.requireOwnedBot(botId, workspaceId)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 다른_워크스페이스_챗봇이면_RESOURCE_NOT_FOUND() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        jdbcTemplate.update(
+                "INSERT INTO members (issuer, subject, email, role, status) VALUES (?, ?, ?, 'CLIENT', 'ACTIVE')",
+                "https://accounts.google.com", UUID.randomUUID().toString(), "other@example.com");
+        Long otherMemberId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        jdbcTemplate.update("INSERT INTO workspaces (member_id) VALUES (?)", otherMemberId);
+        Long otherWorkspaceId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+
+        assertThatThrownBy(() -> chatbotService.requireOwnedBot(botId, otherWorkspaceId))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    @Test
+    void 없는_챗봇의_소유권을_확인하면_RESOURCE_NOT_FOUND() {
+        assertThatThrownBy(() -> chatbotService.requireOwnedBot(Long.MAX_VALUE, workspaceId))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    @Test
     void 없는_공개ID로_위젯_조회하면_RESOURCE_NOT_FOUND() {
         assertThatThrownBy(() -> chatbotService.findWidgetBot("no-such-public-id"))
                 .isInstanceOf(BusinessException.class)
