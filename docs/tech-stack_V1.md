@@ -22,7 +22,7 @@
 | DB | 로컬 **MySQL 8.4 (Docker)** / 테스트 **MySQL 8.4 (Testcontainers)** / 배포 **RDS MySQL 8.4** |
 | 파일 저장 | **AWS S3** (PDF 원본). DB에는 **S3 키(주소값)만** 저장 |
 | 배포 | AWS EC2 1대 (Docker Compose: Nginx + app), HTTPS (Let's Encrypt) |
-| CI/CD | GitHub Actions (PR마다 빌드·테스트 / `v*` 태그 또는 수동 실행으로 배포) |
+| CI/CD | GitHub Actions (PR마다 빌드·테스트 / `v*` 태그 푸시 시 이미지 빌드·배포, 수동 실행은 GHCR의 기존 이미지 태그를 재배포) |
 | 협업 | GitHub Projects(칸반), 이슈, PR, Discussions(업무일지), Wiki |
 
 ### 확정된 기술 결정
@@ -126,7 +126,7 @@
 | 위젯 방문자 식별 | 위젯이 열릴 때 서버가 **짧은 수명의 위젯 토큰** 발급 → 요청 헤더로 전송. iframe은 서드파티 쿠키가 막히므로 쿠키를 쓰지 않음 |
 | 위젯 토큰의 한계 | 토큰은 누구나 새로 받을 수 있어, 토큰당 제한은 새 토큰으로 우회됩니다. **실질적인 방어는 IP 제한**이며, 토큰 발급 요청에도 IP 제한을 겁니다. 외부인이 클라이언트 토큰을 소진시키는 위험은 IP 제한으로 줄이고, 완전히 막지는 못한다는 점을 한계로 기록합니다 |
 | 공개 챗봇 ID | 위젯 조회·질문에만 사용. 관리 API는 로그인(JWT) 필수 (AC-18) |
-| 비밀값 (CI/CD) | GitHub Secrets: `EC2_HOST`, `EC2_SSH_KEY`. GHCR 패키지는 공개라 EC2에서 이미지를 받을 때 로그인 불필요 |
+| 비밀값 (CI/CD) | GitHub Secrets: `EC2_HOST`, `EC2_SSH_KEY`. GitHub Actions는 `GITHUB_TOKEN`으로 GHCR에 로그인해 이미지를 푸시함. EC2가 로그인 없이 이미지를 받으려면 GHCR 패키지가 공개 상태여야 함 (**공개 설정 확인: 미확인**, 첫 배포 후 패키지 설정에서 확인) |
 | 비밀값 (운영) | EC2의 `.env` (권한 600, 커밋 금지): AI API 키, 포트원 시크릿, 구글 OAuth 시크릿, JWT 비밀 키, RDS 비밀번호 |
 | 저장소 | `.env.example`(키 이름만) 커밋 |
 | 로그 마스킹 | 비밀번호, 결제 키, 위젯 토큰, JWT·OAuth 토큰을 로그에 남기지 않음 |
@@ -306,7 +306,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 | AI 모델 — 답변 | **확정(#12):** Anthropic `claude-haiku-5-5` | 키 `AI_API_KEY`. API 데이터는 학습 미사용·30일 내 삭제 |
 | AI 모델 — 임베딩 | **확정(#12):** Voyage AI `voyage-4` (Claude는 임베딩 API가 없어 Anthropic 권장 업체 사용) | 임베딩용 키 이름은 실제 구현 PR에서 `infra/.env.example`에 추가. 기본값이 학습 사용이라 실제 고객 자료 전 opt-out (데이터 정책은 [PRD 9장](./prd_V1.md#9-미확정-사항-및-기술-검증-항목)) |
 | PG | 포트원 V2 테스트 모드 | 웹훅 수신에 HTTPS 공개 주소 필요 → **첫 주에 도메인·HTTPS 배포를 먼저 열어 둠**. 로컬에서는 Fake 웹훅 호출(테스트 코드·HTTP 파일)로 대신함 |
-| 로그인 | 구글 OAuth (Google Cloud 콘솔의 OAuth 클라이언트) | 개발용·운영용 클라이언트와 리디렉션 주소를 나눠 등록 |
+| 로그인 | 구글 OAuth (Google Cloud 콘솔의 OAuth 클라이언트) | 현재 로컬(`localhost`)·운영(`mybot-studio.duckdns.org`) 리디렉션 주소를 같은 클라이언트에 등록한 상태. **운영용 클라이언트 분리 여부: 미확인** |
 | 도메인·인증서 | **확정(#23):** `mybot-studio.duckdns.org`(DuckDNS 무료) + 테스트 고객사 하위 주소 `shop-a`·`shop-b`·`shop-c`, Let's Encrypt(certbot) 인증서 1장에 주소 4개 | PG 웹훅, STOMP(wss), 외부 사이트 위젯에 HTTPS 필요 |
 
 ---
@@ -338,11 +338,11 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 | DB | RDS MySQL 8.4 db.t4g.micro, 단일 AZ (Compose에서 MySQL 컨테이너 제외), 연결은 `sslMode=REQUIRED` |
 | 파일 | S3 (EC2 IAM 역할로 접근) |
 | 이미지 | GitHub Actions에서 JAR·React 정적 파일을 빌드한 뒤 이미지에 복사 (app 이미지 1개, Nginx 이미지 1개), `linux/arm64`·`linux/amd64` 두 가지 |
-| 이미지 저장소 | GHCR (GitHub Container Registry), 태그별 보관, 패키지 공개 |
+| 이미지 저장소 | GHCR (GitHub Container Registry), 태그별 보관. 푸시는 `GITHUB_TOKEN`, EC2 다운로드는 패키지 공개 설정 필요 (공개 여부 미확인) |
 | CI | GitHub Actions: PR마다 백엔드 빌드·테스트, 프론트 빌드 |
-| CD | `v*` 태그 또는 수동 실행(`workflow_dispatch`) → 이미지 빌드·푸시 → SSH로 EC2에서 `docker compose pull && up -d` → `/api/health` 확인. 정식 태그는 main 커밋만 배포, 머지 전 시험은 `-rc` 태그 |
+| CD | **`v*` 태그 푸시:** 이미지 빌드·GHCR 푸시 → SSH로 EC2에서 `docker compose pull && up -d` → `/api/health` 확인. **수동 실행(`workflow_dispatch`):** 빌드·푸시를 건너뛰고, GHCR에 **이미 올라가 있는** 이미지 태그를 배포(롤백·재배포용). 정식 태그는 main 커밋만 배포, 머지 전 시험은 `-rc` 태그 |
 | main 보호 | GitHub Ruleset: PR로만 병합, force push 금지, CI 통과 필수 |
-| 롤백 | 이전 이미지 태그로 재실행. 헬스체크 실패 시 이전 태그로 자동 복귀 |
+| 롤백 | 수동 실행으로 이전 이미지 태그를 배포. **전제: 그 태그가 GHCR에 있어야 함** (없으면 태그 푸시로 새로 빌드). 헬스체크 실패 시 이전 태그로 자동 복귀 |
 | 백업 | RDS 자동 백업 7일 |
 | HTTPS | Nginx + Let's Encrypt (certbot). 첫 발급은 Nginx 기동 전, 이후 갱신은 Nginx를 켠 채 진행. 응답 보호 헤더는 HSTS만 일괄 적용 (위젯 CSP는 챗봇별) |
 | Nginx 경로 | `/api`·`/ws`·`/oauth2/`·`/login/oauth2/`는 Spring으로, 그 외는 React(SPA). 요청 본문 25MB. 앱은 `127.0.0.1:8080`에만 연결 |
