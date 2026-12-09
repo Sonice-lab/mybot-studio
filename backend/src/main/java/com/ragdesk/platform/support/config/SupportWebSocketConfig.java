@@ -3,7 +3,6 @@ package com.ragdesk.platform.support.config;
 import com.ragdesk.platform.support.websocket.StompAccessInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
@@ -13,7 +12,6 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @Configuration
 @EnableWebSocketMessageBroker
 @RequiredArgsConstructor
-@Profile("(local | test) & !prod")
 public class SupportWebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final StompAccessInterceptor stompAccessInterceptor;

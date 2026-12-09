@@ -8,7 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.ragdesk.platform.TestcontainersConfiguration;
+import com.ragdesk.platform.account.auth.AccessTokenIssuer;
+import com.ragdesk.platform.account.auth.LoginSessionService;
+import com.ragdesk.platform.account.repository.MemberAuthSessionRepository;
 import com.ragdesk.platform.global.auth.DevLoginFilter;
+import com.ragdesk.platform.global.auth.Role;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -66,6 +70,15 @@ class WorkChangedBeforeCommitTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private LoginSessionService loginSessionService;
+
+    @Autowired
+    private MemberAuthSessionRepository sessionRepository;
+
+    @Autowired
+    private AccessTokenIssuer accessTokenIssuer;
 
     @Autowired
     private TransactionTemplate transactionTemplate;
@@ -134,6 +147,7 @@ class WorkChangedBeforeCommitTest {
                     jdbc.update("DELETE FROM support_rooms WHERE id = ?", fixture.roomId());
                     jdbc.update("DELETE FROM bots WHERE id = ?", fixture.botId());
                     jdbc.update("DELETE FROM workspaces WHERE id = ?", fixture.workspaceId());
+                    jdbc.update("DELETE FROM member_auth_sessions WHERE member_id = ?", fixture.customerId());
                     jdbc.update("DELETE FROM members WHERE id = ?", fixture.customerId());
                 });
             }
@@ -195,16 +209,23 @@ class WorkChangedBeforeCommitTest {
      * 상담방 토픽 연결 및 WORK_CHANGED 수신 대기 등록
      */
     private CompletableFuture<String> subscribeToRoom() throws Exception {
-        var headers = new WebSocketHttpHeaders();
-        headers.set(DevLoginFilter.USER_ID_HEADER, Long.toString(fixture.customerId()));
-        headers.set(DevLoginFilter.ROLE_HEADER, "CLIENT");
+        long memberId = fixture.customerId();
+        loginSessionService.start(memberId);
+        var loginSession = sessionRepository.findById(memberId).orElseThrow();
+        String token = accessTokenIssuer.issue(
+            memberId, Role.CLIENT, loginSession.getSessionId(), loginSession.getExpiresAt()
+        ).accessToken();
+
+        var connectHeaders = new StompHeaders();
+        connectHeaders.set("Authorization", "Bearer " + token);
 
         client = new WebSocketStompClient(new StandardWebSocketClient());
         client.setMessageConverter(new SimpleMessageConverter());
 
         session = client.connectAsync(
             "ws://localhost:" + port + "/ws",
-            headers,
+            new WebSocketHttpHeaders(),
+            connectHeaders,
             new StompSessionHandlerAdapter() {}
         ).get(10, TimeUnit.SECONDS);
 

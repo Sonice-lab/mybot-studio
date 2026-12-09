@@ -5,7 +5,6 @@ import com.ragdesk.platform.support.websocket.ChatMessageStompController.RoomEve
 import java.time.Clock;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -13,7 +12,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
 @RequiredArgsConstructor
-@Profile("(local | test) & !prod")
 public class WorkEventSignalPublisher {
 
     private final SimpMessagingTemplate messagingTemplate;
