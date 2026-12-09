@@ -66,6 +66,13 @@ public class ChatbotServiceImpl implements ChatbotService {
 
     @Transactional(readOnly = true)
     @Override
+    public void requireOwnedBot(Long botId, Long workspaceId) {
+        botRepository.findByIdAndWorkspaceId(botId, workspaceId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public WidgetBotView findWidgetBot(String publicId) {
         Bot bot = botRepository.findByPublicId(publicId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
