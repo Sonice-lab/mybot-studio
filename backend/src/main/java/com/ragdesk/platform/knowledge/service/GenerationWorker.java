@@ -1,0 +1,72 @@
+package com.ragdesk.platform.knowledge.service;
+
+import com.ragdesk.platform.knowledge.chunk.ChunkDraft;
+import com.ragdesk.platform.knowledge.chunk.ChunkProperties;
+import com.ragdesk.platform.knowledge.chunk.Chunker;
+import com.ragdesk.platform.knowledge.pdf.PageText;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.function.Supplier;
+
+// 생성 실행 1건을 처음부터 끝까지 진행 (#42)
+// 트랜잭션 없음: PDF 읽기·임베딩 같은 긴 작업을 DB 잠금 없이 하고, 상태 변경만 GenerationTx의 짧은 트랜잭션으로
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class GenerationWorker {
+
+    static final String EXTRACTOR_NOT_READY = "PDF_EXTRACTOR_NOT_READY";
+    static final String NO_TEXT = "NO_EXTRACTABLE_TEXT";
+    static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+
+    private final GenerationTx generationTx;
+    private final Chunker chunker;
+    // shortcut: 지금 설정으로 자름. 등록 후 실행 전에 설정을 바꿔 재배포하면 버전에 기록된 값과 달라짐 → 그때 chunk_config를 읽어 쓰기
+    private final ChunkProperties chunkProperties;
+
+    public void run(Long runId) {
+        process(runId, () -> extractPages(runId));
+    }
+
+    // pages: PDF 페이지별 글. 테스트에서는 가짜 페이지를 넣음
+    void process(Long runId, Supplier<List<PageText>> pages) {
+        if (!generationTx.claim(runId)) {
+            return; // 다른 곳이 이미 실행 중이거나 끝난 실행
+        }
+        try {
+            List<PageText> extracted = pages.get();
+            List<ChunkDraft> chunks = chunker.split(extracted, chunkProperties);
+            if (chunks.isEmpty()) {
+                throw new GenerationFailure(NO_TEXT);
+            }
+            // 임베딩·청크 저장은 #44에서 이 자리에 (외부 호출이라 트랜잭션 밖)
+            generationTx.finish(runId, (int) extracted.stream().filter(PageText::failed).count());
+        } catch (RuntimeException e) {
+            failQuietly(runId, e);
+        }
+    }
+
+    // shortcut: #35 PdfTextExtractor(수현 님)가 오기 전이라 항상 실패. 계약이 오면 그 호출로 교체
+    private List<PageText> extractPages(Long runId) {
+        throw new GenerationFailure(EXTRACTOR_NOT_READY);
+    }
+
+    // 실패 기록까지 실패하면(재기동 복구가 먼저 FAILED로 바꾼 경우 등) 로그만 남김
+    private void failQuietly(Long runId, RuntimeException cause) {
+        String code;
+        if (cause instanceof GenerationFailure failure) {
+            code = failure.code();
+        } else {
+            code = INTERNAL_ERROR;
+            log.error("생성 실행 {} 중 예상하지 못한 오류", runId, cause);
+        }
+        try {
+            generationTx.fail(runId, code);
+        } catch (RuntimeException e) {
+            log.warn("생성 실행 {} 실패 기록 못 함 (이미 종료됐을 수 있음): {}", runId, e.getMessage());
+        }
+    }
+}

@@ -130,6 +130,23 @@ class GenerationTxTest {
     }
 
     @Test
+    void 실패하면_운영자에게_생성_실패_알림이_1건_간다() {
+        jdbcTemplate.update(
+                "INSERT INTO members (issuer, subject, email, role, status) VALUES (?, ?, ?, 'ADMIN', 'ACTIVE')",
+                "https://accounts.google.com", UUID.randomUUID().toString(), "admin@example.com");
+        Long adminId = lastId();
+        generationTx.claim(runId);
+
+        generationTx.fail(runId, "PDF_EXTRACT_FAILED");
+
+        entityManager.flush();
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM notifications WHERE member_id = ? AND type = 'GENERATION_FAILED' AND event_key = ?",
+                Integer.class, adminId, "GENERATION_FAILED:run:" + runId);
+        assertThat(count).isEqualTo(1);
+    }
+
+    @Test
     void claim_안_된_실행을_끝내려_하면_INVALID_STATE() {
         assertThatThrownBy(() -> generationTx.finish(runId, 0))
                 .isInstanceOf(BusinessException.class)

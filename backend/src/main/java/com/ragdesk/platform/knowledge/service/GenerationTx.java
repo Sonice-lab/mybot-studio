@@ -7,6 +7,10 @@ import com.ragdesk.platform.knowledge.entity.GenerationRunStatus;
 import com.ragdesk.platform.knowledge.entity.KnowledgeVersion;
 import com.ragdesk.platform.knowledge.repository.GenerationRunRepository;
 import com.ragdesk.platform.knowledge.repository.KnowledgeVersionRepository;
+import com.ragdesk.platform.notification.service.NotificationService;
+import com.ragdesk.platform.notification.service.NotificationTarget;
+import com.ragdesk.platform.notification.service.NotificationTargetType;
+import com.ragdesk.platform.notification.service.NotificationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +26,7 @@ public class GenerationTx {
 
     private final GenerationRunRepository generationRunRepository;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     // QUEUED → RUNNING. 이 호출만 실행권을 얻으면 true, 이미 누가 가져갔거나 종료됐으면 false
@@ -39,11 +44,17 @@ public class GenerationTx {
     }
 
     // 실패: 실행 FAILED(error_code 기록) + 후보 지식 FAILED → 이 후보는 활성화되지 않음
+    // 같은 트랜잭션에서 운영자 전원에게 알림 (실행마다 1건)
     // - 실행이 RUNNING이 아니면 INVALID_STATE
     public void fail(Long runId, String errorCode) {
         GenerationRun run = lockRun(runId);
         run.fail(errorCode, clock.instant());
         versionOf(run).markFailed();
+        notificationService.recordOnceForActiveAdmins(
+            "GENERATION_FAILED:run:" + runId,
+            NotificationType.GENERATION_FAILED,
+            new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, run.getJobId()),
+            "지식 생성 실패 (작업 " + run.getJobId() + ", " + run.getAttempt() + "회차): " + errorCode);
     }
 
     private GenerationRun lockRun(Long runId) {
