@@ -12,7 +12,7 @@
 
 ## 2.1 계정
 
-**관련 문서** · [PRD · 3.1 계정 및 워크스페이스](./prd.md#31-계정-및-워크스페이스) · [업무 규칙 · 2.1 계정 및 탈퇴](./business-rules.md#21-계정-및-탈퇴) · [API 명세서 · 4. 계정 및 인증 API](api.md#4-계정-및-인증-api) · [상세설계서 · 3. 인증·인가 및 회원 관리](./detailed-design.md#3-인증인가-및-회원-관리) · [보안 정책 · 3. 계정 및 인증 (계정 식별 및 인증)](./security-policy.md#3-계정-및-인증-계정-식별-및-인증) · [화면 설계서 · 4. 비회원 및 계정 화면](./screens.md#4-비회원-및-계정-화면) · [ERD · 4.1 `members` — ACC](./erd.md#41-members--acc)
+**관련 문서** · [PRD · 3.1 계정 및 워크스페이스](./prd_V1.md#31-계정-및-워크스페이스) · [업무 규칙 · 2.1 계정 및 탈퇴](./business-rules.md#21-계정-및-탈퇴) · [API 명세서 · 4. 계정 및 인증 API](api_V1.md#4-계정-및-인증-api) · [상세설계서 · 3. 인증·인가 및 회원 관리](./detailed-design_V1.md#3-인증인가-및-회원-관리) · [보안 정책 · 3. 계정 및 인증 (계정 식별 및 인증)](./security-policy_V1.md#3-계정-및-인증-계정-식별-및-인증) · [화면 설계서 · 4. 비회원 및 계정 화면](./screens.md#4-비회원-및-계정-화면) · [ERD · 4.1 `members` — ACC](./erd_V1.md#41-members--acc)
 
 **구현할 기능**
 
@@ -55,7 +55,7 @@
 
 ### F-ACC-002. 공통 Google 로그인 (P0)
 
-**화면 설계서** [P02](./screens.md#p02--공통-google-로그인) · **API 명세서** [API-02-01](api.md#api-02-01--get-oauth2authorizationgoogle-루트), [API-02-02](api.md#api-02-02--get-loginoauth2codegoogle-루트), [API-02-03](api.md#api-02-03--get-authcsrf), [API-02-06](api.md#api-02-06--post-authlogout)
+**화면 설계서** [P02](./screens.md#p02--공통-google-로그인) · **API 명세서** [API-02-01](api_V1.md#api-02-01--get-oauth2authorizationgoogle-루트), [API-02-02](api_V1.md#api-02-02--get-loginoauth2codegoogle-루트), [API-02-03](api_V1.md#api-02-03--get-authcsrf), [API-02-06](api_V1.md#api-02-06--post-authlogout)
 
 | 항목 | 내용 |
 |---|---|
@@ -78,7 +78,7 @@
 
 ### F-ACC-003. 필수정보 및 워크스페이스 (P0)
 
-**화면 설계서** [P04](./screens.md#p04--필수정보-입력) · **API 명세서** [API-02-04](api.md#api-02-04--get-me), [API-02-05](api.md#api-02-05--put-meprofile)
+**화면 설계서** [P04](./screens.md#p04--필수정보-입력) · **API 명세서** [API-02-04](api_V1.md#api-02-04--get-me), [API-02-05](api_V1.md#api-02-05--put-meprofile)
 
 | 항목 | 내용 |
 |---|---|
@@ -102,7 +102,7 @@
 
 ### F-ACC-004. 운영자 로그인 (P0)
 
-**화면 설계서** [P02](./screens.md#p02--공통-google-로그인) · **API 명세서** [API-02-01](api.md#api-02-01--get-oauth2authorizationgoogle-루트), [API-02-02](api.md#api-02-02--get-loginoauth2codegoogle-루트)
+**화면 설계서** [P02](./screens.md#p02--공통-google-로그인) · **API 명세서** [API-02-01](api_V1.md#api-02-01--get-oauth2authorizationgoogle-루트), [API-02-02](api_V1.md#api-02-02--get-loginoauth2codegoogle-루트)
 
 | 항목 | 내용 |
 |---|---|
@@ -125,7 +125,7 @@
 
 ### F-ACC-005. 회원정보 수정 (P1)
 
-**화면 설계서** [C16](./screens.md#c16--회원정보-및-탈퇴) · **API 명세서** [API-02-07](api.md#api-02-07--patch-meprofile)
+**화면 설계서** [C16](./screens.md#c16--회원정보-및-탈퇴) · **API 명세서** [API-02-07](api_V1.md#api-02-07--patch-meprofile)
 
 | 항목 | 내용 |
 |---|---|
@@ -148,7 +148,7 @@
 
 ### F-ACC-006. 회원 탈퇴 (P1)
 
-**화면 설계서** [C16](./screens.md#c16--회원정보-및-탈퇴) · **API 명세서** [API-02-08](api.md#api-02-08--get-mewithdrawal-eligibility), [API-02-09](api.md#api-02-09--post-mewithdrawal)
+**화면 설계서** [C16](./screens.md#c16--회원정보-및-탈퇴) · **API 명세서** [API-02-08](api_V1.md#api-02-08--get-mewithdrawal-eligibility), [API-02-09](api_V1.md#api-02-09--post-mewithdrawal)
 
 | 항목 | 내용 |
 |---|---|
@@ -196,7 +196,7 @@
 
 ## 2.2 신청·자료
 
-**관련 문서** · [PRD · 3.2 상담 및 자료 제출](./prd.md#32-상담-및-자료-제출) · [업무 규칙 · 2.2 제작 신청](./business-rules.md#22-제작-신청) · [업무 규칙 · 2.3 상담 및 자료 제출](./business-rules.md#23-상담-및-자료-제출) · [상세설계서 · 4. 제작·자료 제출·견적](./detailed-design.md#4-제작자료-제출견적) · [API 명세서 · 5. 제작·자료·견적 API](api.md#5-제작자료견적-api) · [ERD · 4.8 `production_jobs` — APP/REP](./erd.md#48-production_jobs--apprep)
+**관련 문서** · [PRD · 3.2 상담 및 자료 제출](./prd_V1.md#32-상담-및-자료-제출) · [업무 규칙 · 2.2 제작 신청](./business-rules.md#22-제작-신청) · [업무 규칙 · 2.3 상담 및 자료 제출](./business-rules.md#23-상담-및-자료-제출) · [상세설계서 · 4. 제작·자료 제출·견적](./detailed-design_V1.md#4-제작자료-제출견적) · [API 명세서 · 5. 제작·자료·견적 API](api_V1.md#5-제작자료견적-api) · [ERD · 4.8 `production_jobs` — APP/REP](./erd_V1.md#48-production_jobs--apprep)
 
 **구현할 기능**
 
@@ -216,7 +216,7 @@
 
 ### F-APP-001. 제작 신청 (P0)
 
-**화면 설계서** [C01](./screens.md#c01--내-챗봇), [C02](./screens.md#c02--제작-신청) · **API 명세서** [API-03-01](api.md#api-03-01--post-production-jobs), [API-03-02](api.md#api-03-02--get-production-jobs)
+**화면 설계서** [C01](./screens.md#c01--내-챗봇), [C02](./screens.md#c02--제작-신청) · **API 명세서** [API-03-01](api_V1.md#api-03-01--post-production-jobs), [API-03-02](api_V1.md#api-03-02--get-production-jobs)
 
 | 항목 | 내용 |
 |---|---|
@@ -241,7 +241,7 @@
 
 ### F-APP-002. 자료 제출 요청 (P0)
 
-**화면 설계서** [C04](./screens.md#c04--제작-상담방), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-03-04](api.md#api-03-04--post-production-jobsjobidsubmission-request)
+**화면 설계서** [C04](./screens.md#c04--제작-상담방), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-03-04](api_V1.md#api-03-04--post-production-jobsjobidsubmission-request)
 
 | 항목 | 내용 |
 |---|---|
@@ -265,7 +265,7 @@
 
 ### F-APP-003. 자료 제출 (P0)
 
-**화면 설계서** [C05](./screens.md#c05--자료-제출재제출) · **API 명세서** [API-03-05](api.md#api-03-05--post-production-jobsjobidsubmissions)
+**화면 설계서** [C05](./screens.md#c05--자료-제출재제출) · **API 명세서** [API-03-05](api_V1.md#api-03-05--post-production-jobsjobidsubmissions)
 
 | 항목 | 내용 |
 |---|---|
@@ -289,7 +289,7 @@
 
 ### F-APP-004. 자료 조회·검토 (P0)
 
-**화면 설계서** [O03](./screens.md#o03--제작-작업-상세), [O05](./screens.md#o05--제출-자료-검토) · **API 명세서** [API-03-06](api.md#api-03-06--get-production-jobsjobidsubmissions), [API-03-07](api.md#api-03-07--get-submissionssubmissionidfile), [API-03-08](api.md#api-03-08--put-submissionssubmissionidtest-questions)
+**화면 설계서** [O03](./screens.md#o03--제작-작업-상세), [O05](./screens.md#o05--제출-자료-검토) · **API 명세서** [API-03-06](api_V1.md#api-03-06--get-production-jobsjobidsubmissions), [API-03-07](api_V1.md#api-03-07--get-submissionssubmissionidfile), [API-03-08](api_V1.md#api-03-08--put-submissionssubmissionidtest-questions)
 
 | 항목 | 내용 |
 |---|---|
@@ -312,7 +312,7 @@ PDF 본문 수정 금지
 
 ### F-APP-005. 보완 요청·재제출 (P0)
 
-**화면 설계서** [C04](./screens.md#c04--제작-상담방), [C05](./screens.md#c05--자료-제출재제출), [O04](./screens.md#o04--제작-문의-채팅방), [O05](./screens.md#o05--제출-자료-검토) · **API 명세서** [API-03-05](api.md#api-03-05--post-production-jobsjobidsubmissions), [API-03-09](api.md#api-03-09--post-production-jobsjobidrevision-request)
+**화면 설계서** [C04](./screens.md#c04--제작-상담방), [C05](./screens.md#c05--자료-제출재제출), [O04](./screens.md#o04--제작-문의-채팅방), [O05](./screens.md#o05--제출-자료-검토) · **API 명세서** [API-03-05](api_V1.md#api-03-05--post-production-jobsjobidsubmissions), [API-03-09](api_V1.md#api-03-09--post-production-jobsjobidrevision-request)
 
 | 항목 | 내용 |
 |---|---|
@@ -336,7 +336,7 @@ PDF 본문 수정 금지
 
 ### F-APP-006. 신청 취소 (P0)
 
-**화면 설계서** [C04](./screens.md#c04--제작-상담방) · **API 명세서** [API-03-11](api.md#api-03-11--post-production-jobsjobidcancel)
+**화면 설계서** [C04](./screens.md#c04--제작-상담방) · **API 명세서** [API-03-11](api_V1.md#api-03-11--post-production-jobsjobidcancel)
 
 | 항목 | 내용 |
 |---|---|
@@ -360,7 +360,7 @@ PDF 본문 수정 금지
 
 ### F-APP-007. 운영자 제작 상세 (P0)
 
-**화면 설계서** [O02](./screens.md#o02--제작), [O03](./screens.md#o03--제작-작업-상세) · **API 명세서** [API-03-02](api.md#api-03-02--get-production-jobs), [API-03-03](api.md#api-03-03--get-production-jobsjobid)
+**화면 설계서** [O02](./screens.md#o02--제작), [O03](./screens.md#o03--제작-작업-상세) · **API 명세서** [API-03-02](api_V1.md#api-03-02--get-production-jobs), [API-03-03](api_V1.md#api-03-03--get-production-jobsjobid)
 
 | 항목 | 내용 |
 |---|---|
@@ -383,7 +383,7 @@ PDF 본문 수정 금지
 
 ## 2.3 견적
 
-**관련 문서** · [PRD · 3.3 견적 및 결제](./prd.md#33-견적-및-결제) · [업무 규칙 · 2.4 견적](./business-rules.md#24-견적) · [API 명세서 · 5. 제작·자료·견적 API](api.md#5-제작자료견적-api) · [ERD · 4.11 `quotes` — QUO](./erd.md#411-quotes--quo)
+**관련 문서** · [PRD · 3.3 견적 및 결제](./prd_V1.md#33-견적-및-결제) · [업무 규칙 · 2.4 견적](./business-rules.md#24-견적) · [API 명세서 · 5. 제작·자료·견적 API](api_V1.md#5-제작자료견적-api) · [ERD · 4.11 `quotes` — QUO](./erd_V1.md#411-quotes--quo)
 
 **구현할 기능**
 
@@ -399,7 +399,7 @@ PDF 본문 수정 금지
 
 ### F-QUO-001. 견적 등록 (P0)
 
-**화면 설계서** [O06](./screens.md#o06--견적-등록) · **API 명세서** [API-03-12](api.md#api-03-12--post-production-jobsjobidquotes)
+**화면 설계서** [O06](./screens.md#o06--견적-등록) · **API 명세서** [API-03-12](api_V1.md#api-03-12--post-production-jobsjobidquotes)
 
 | 항목 | 내용 |
 |---|---|
@@ -423,7 +423,7 @@ PDF 본문 수정 금지
 
 ### F-QUO-002. 견적 동의 (P0)
 
-**화면 설계서** [C04](./screens.md#c04--제작-상담방) · **API 명세서** [API-03-14](api.md#api-03-14--post-quotesquoteidagree)
+**화면 설계서** [C04](./screens.md#c04--제작-상담방) · **API 명세서** [API-03-14](api_V1.md#api-03-14--post-quotesquoteidagree)
 
 | 항목 | 내용 |
 |---|---|
@@ -447,7 +447,7 @@ PDF 본문 수정 금지
 
 ### F-QUO-003. 견적 변경·만료·재안내 (P0)
 
-**화면 설계서** [C04](./screens.md#c04--제작-상담방), [O06](./screens.md#o06--견적-등록) · **API 명세서** [API-03-12](api.md#api-03-12--post-production-jobsjobidquotes), [API-03-13](api.md#api-03-13--get-production-jobsjobidquotes)
+**화면 설계서** [C04](./screens.md#c04--제작-상담방), [O06](./screens.md#o06--견적-등록) · **API 명세서** [API-03-12](api_V1.md#api-03-12--post-production-jobsjobidquotes), [API-03-13](api_V1.md#api-03-13--get-production-jobsjobidquotes)
 
 | 항목 | 내용 |
 |---|---|
@@ -473,7 +473,7 @@ PDF 본문 수정 금지
 
 ## 2.4 결제
 
-**관련 문서** · [PRD · 3.3 견적 및 결제](./prd.md#33-견적-및-결제) · [업무 규칙 · 2.5 결제](./business-rules.md#25-결제) · [API 명세서 · 6. 결제 및 PG API](api.md#6-결제-및-pg-api) · [상세설계서 · 6. 결제 및 PG 연동](./detailed-design.md#6-결제-및-pg-연동) · [ERD · 7.2 견적 및 결제](./erd.md#72-견적-및-결제) · [시스템 아키텍처 · 6.1 제작 및 결제](./architecture.md#61-제작-및-결제)
+**관련 문서** · [PRD · 3.3 견적 및 결제](./prd_V1.md#33-견적-및-결제) · [업무 규칙 · 2.5 결제](./business-rules.md#25-결제) · [API 명세서 · 6. 결제 및 PG API](api_V1.md#6-결제-및-pg-api) · [상세설계서 · 6. 결제 및 PG 연동](./detailed-design_V1.md#6-결제-및-pg-연동) · [ERD · 7.2 견적 및 결제](./erd_V1.md#72-견적-및-결제) · [시스템 아키텍처 · 6.1 제작 및 결제](./architecture_V1.md#61-제작-및-결제)
 
 **구현할 기능**
 
@@ -491,7 +491,7 @@ PDF 본문 수정 금지
 
 ### F-PAY-001. 제작 주문 및 결제 (P0)
 
-**화면 설계서** [C06](./screens.md#c06--제작-결제) · **API 명세서** [API-04-01](api.md#api-04-01--post-quotesquoteidpayment-orders), [API-04-04](api.md#api-04-04--get-payment-ordersorderid)
+**화면 설계서** [C06](./screens.md#c06--제작-결제) · **API 명세서** [API-04-01](api_V1.md#api-04-01--post-quotesquoteidpayment-orders), [API-04-04](api_V1.md#api-04-04--get-payment-ordersorderid)
 
 | 항목 | 내용 |
 |---|---|
@@ -517,7 +517,7 @@ PG 미확정 중 변경·취소 금지. 확정 실패 후 유효 견적 내 재�
 
 ### F-PAY-002. 결제 검증·웹훅 (P0)
 
-**화면 설계서** [C06](./screens.md#c06--제작-결제), [C10](./screens.md#c10--토큰-결제), [O10](./screens.md#o10--결제-관리) · **API 명세서** [API-04-05](api.md#api-04-05--post-payment-ordersorderidconfirm), [API-04-06](api.md#api-04-06--post-webhooksportone), [API-04-09](api.md#api-04-09--post-adminpayment-ordersorderidreconcile)
+**화면 설계서** [C06](./screens.md#c06--제작-결제), [C10](./screens.md#c10--토큰-결제), [O10](./screens.md#o10--결제-관리) · **API 명세서** [API-04-05](api_V1.md#api-04-05--post-payment-ordersorderidconfirm), [API-04-06](api_V1.md#api-04-06--post-webhooksportone), [API-04-09](api_V1.md#api-04-09--post-adminpayment-ordersorderidreconcile)
 
 | 항목 | 내용 |
 |---|---|
@@ -544,7 +544,7 @@ PG 미확정 중 변경·취소 금지. 확정 실패 후 유효 견적 내 재�
 
 ### F-PAY-003. 최소 결제 조회 (P0)
 
-**화면 설계서** [C11](./screens.md#c11--결제-및-환불-내역), [O10](./screens.md#o10--결제-관리) · **API 명세서** [API-04-04](api.md#api-04-04--get-payment-ordersorderid), [API-04-07](api.md#api-04-07--get-payments), [API-04-08](api.md#api-04-08--get-paymentspaymentid)
+**화면 설계서** [C11](./screens.md#c11--결제-및-환불-내역), [O10](./screens.md#o10--결제-관리) · **API 명세서** [API-04-04](api_V1.md#api-04-04--get-payment-ordersorderid), [API-04-07](api_V1.md#api-04-07--get-payments), [API-04-08](api_V1.md#api-04-08--get-paymentspaymentid)
 
 | 항목 | 내용 |
 |---|---|
@@ -567,7 +567,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-PAY-004. 전체 결제·환불 내역 (P1)
 
-**화면 설계서** [C11](./screens.md#c11--결제-및-환불-내역) · **API 명세서** [API-04-07](api.md#api-04-07--get-payments)
+**화면 설계서** [C11](./screens.md#c11--결제-및-환불-내역) · **API 명세서** [API-04-07](api_V1.md#api-04-07--get-payments)
 
 | 항목 | 내용 |
 |---|---|
@@ -590,7 +590,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-PAY-005. 지연 결제 복구 (P0)
 
-**API 명세서** [API-04-05](api.md#api-04-05--post-payment-ordersorderidconfirm), [API-04-06](api.md#api-04-06--post-webhooksportone), [API-04-09](api.md#api-04-09--post-adminpayment-ordersorderidreconcile), [API-07-08](api.md#api-07-08--post-refund-itemsitemidretry)
+**API 명세서** [API-04-05](api_V1.md#api-04-05--post-payment-ordersorderidconfirm), [API-04-06](api_V1.md#api-04-06--post-webhooksportone), [API-04-09](api_V1.md#api-04-09--post-adminpayment-ordersorderidreconcile), [API-07-08](api_V1.md#api-07-08--post-refund-itemsitemidretry)
 
 | 항목 | 내용 |
 |---|---|
@@ -616,7 +616,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ## 2.5 RAG 생성·검수
 
-**관련 문서** · [PRD · 3.4 RAG 생성 및 검수](./prd.md#34-rag-생성-및-검수) · [업무 규칙 · 2.6 RAG 생성 및 검수](./business-rules.md#26-rag-생성-및-검수) · [API 명세서 · 7. RAG 생성·검수 API](api.md#7-rag-생성검수-api) · [상세설계서 · 7. RAG 생성 및 자동 테스트](./detailed-design.md#7-rag-생성-및-자동-테스트) · [시스템 아키텍처 · 7. RAG 시스템 구조](./architecture.md#7-rag-시스템-구조) · [ERD · 4.15 `knowledge_versions` — GEN](./erd.md#415-knowledge_versions--gen) · [보안 정책 · 8. PDF 및 RAG 보안](./security-policy.md#8-pdf-및-rag-보안)
+**관련 문서** · [PRD · 3.4 RAG 생성 및 검수](./prd_V1.md#34-rag-생성-및-검수) · [업무 규칙 · 2.6 RAG 생성 및 검수](./business-rules.md#26-rag-생성-및-검수) · [API 명세서 · 7. RAG 생성·검수 API](api_V1.md#7-rag-생성검수-api) · [상세설계서 · 7. RAG 생성 및 자동 테스트](./detailed-design_V1.md#7-rag-생성-및-자동-테스트) · [시스템 아키텍처 · 7. RAG 시스템 구조](./architecture_V1.md#7-rag-시스템-구조) · [ERD · 4.15 `knowledge_versions` — GEN](./erd_V1.md#415-knowledge_versions--gen) · [보안 정책 · 8. PDF 및 RAG 보안](./security-policy_V1.md#8-pdf-및-rag-보안)
 
 **구현할 기능**
 
@@ -640,7 +640,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-GEN-001. 생성 작업 등록·실행 (P0)
 
-**화면 설계서** [O03](./screens.md#o03--제작-작업-상세) · **API 명세서** [API-05-01](api.md#api-05-01--get-production-jobsjobidgeneration-runs)
+**화면 설계서** [O03](./screens.md#o03--제작-작업-상세) · **API 명세서** [API-05-01](api_V1.md#api-05-01--get-production-jobsjobidgeneration-runs)
 
 | 항목 | 내용 |
 |---|---|
@@ -729,7 +729,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-GEN-005. 자동 테스트 (P0)
 
-**화면 설계서** [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-03-08](api.md#api-03-08--put-submissionssubmissionidtest-questions), [API-05-03](api.md#api-05-03--get-production-jobsjobidtest-runs), [API-05-04](api.md#api-05-04--get-test-runsrunid), [API-05-06](api.md#api-05-06--post-production-jobsjobidtest-runs)
+**화면 설계서** [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-03-08](api_V1.md#api-03-08--put-submissionssubmissionidtest-questions), [API-05-03](api_V1.md#api-05-03--get-production-jobsjobidtest-runs), [API-05-04](api_V1.md#api-05-04--get-test-runsrunid), [API-05-06](api_V1.md#api-05-06--post-production-jobsjobidtest-runs)
 
 | 항목 | 내용 |
 |---|---|
@@ -755,7 +755,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-GEN-006. 설정 조정·재테스트 (P0)
 
-**화면 설계서** [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-05](api.md#api-05-05--put-production-jobsjobidcandidate-settings), [API-05-06](api.md#api-05-06--post-production-jobsjobidtest-runs)
+**화면 설계서** [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-05](api_V1.md#api-05-05--put-production-jobsjobidcandidate-settings), [API-05-06](api_V1.md#api-05-06--post-production-jobsjobidtest-runs)
 
 | 항목 | 내용 |
 |---|---|
@@ -781,7 +781,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-GEN-007. 실패 재시도 (P0)
 
-**화면 설계서** [O03](./screens.md#o03--제작-작업-상세), [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-02](api.md#api-05-02--post-production-jobsjobidgeneration-retry)
+**화면 설계서** [O03](./screens.md#o03--제작-작업-상세), [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-02](api_V1.md#api-05-02--post-production-jobsjobidgeneration-retry)
 
 | 항목 | 내용 |
 |---|---|
@@ -807,7 +807,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-GEN-008. 검수 채팅·근거 조회 (P0)
 
-**화면 설계서** [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-07](api.md#api-05-07--post-production-jobsjobidinspection-questions)
+**화면 설계서** [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-07](api_V1.md#api-05-07--post-production-jobsjobidinspection-questions)
 
 | 항목 | 내용 |
 |---|---|
@@ -830,7 +830,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-GEN-009. 결제 후 보완 (P0)
 
-**화면 설계서** [C05](./screens.md#c05--자료-제출재제출), [O03](./screens.md#o03--제작-작업-상세), [O05](./screens.md#o05--제출-자료-검토), [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-03-09](api.md#api-03-09--post-production-jobsjobidrevision-request), [API-03-10](api.md#api-03-10--post-production-jobsjobidpaid-revision-complete)
+**화면 설계서** [C05](./screens.md#c05--자료-제출재제출), [O03](./screens.md#o03--제작-작업-상세), [O05](./screens.md#o05--제출-자료-검토), [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-03-09](api_V1.md#api-03-09--post-production-jobsjobidrevision-request), [API-03-10](api_V1.md#api-03-10--post-production-jobsjobidpaid-revision-complete)
 
 | 항목 | 내용 |
 |---|---|
@@ -854,7 +854,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-GEN-010. 최초 최종 승인 (P0)
 
-**화면 설계서** [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-08](api.md#api-05-08--post-production-jobsjobidapprove)
+**화면 설계서** [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-08](api_V1.md#api-05-08--post-production-jobsjobidapprove)
 
 | 항목 | 내용 |
 |---|---|
@@ -880,7 +880,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-GEN-011. 제작 불가 판정 (P0)
 
-**화면 설계서** [O03](./screens.md#o03--제작-작업-상세), [O07](./screens.md#o07--생성자동-테스트검수), [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-05-09](api.md#api-05-09--post-production-jobsjobidimpossible), [API-05-10](api.md#api-05-10--post-production-jobsjobidimpossible-withdrawal)
+**화면 설계서** [O03](./screens.md#o03--제작-작업-상세), [O07](./screens.md#o07--생성자동-테스트검수), [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-05-09](api_V1.md#api-05-09--post-production-jobsjobidimpossible), [API-05-10](api_V1.md#api-05-10--post-production-jobsjobidimpossible-withdrawal)
 
 | 항목 | 내용 |
 |---|---|
@@ -904,7 +904,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ## 2.6 설치·질문
 
-**관련 문서** · [PRD · 3.5 설치 및 방문자 질문](./prd.md#35-설치-및-방문자-질문) · [업무 규칙 · 2.7 챗봇 설치 및 방문자 질문](./business-rules.md#27-챗봇-설치-및-방문자-질문) · [API 명세서 · 8. 챗봇 관리 및 위젯 API](api.md#8-챗봇-관리-및-위젯-api) · [상세설계서 · 9. 방문자 질문 및 멀티 턴](./detailed-design.md#9-방문자-질문-및-멀티-턴) · [시스템 아키텍처 · 8. 방문자 질문 처리 구조](./architecture.md#8-방문자-질문-처리-구조) · [보안 정책 · 6. 위젯 및 방문자 접근](./security-policy.md#6-위젯-및-방문자-접근) · [화면 설계서 · 7. 외부 사이트 방문자 위젯](./screens.md#7-외부-사이트-방문자-위젯)
+**관련 문서** · [PRD · 3.5 설치 및 방문자 질문](./prd_V1.md#35-설치-및-방문자-질문) · [업무 규칙 · 2.7 챗봇 설치 및 방문자 질문](./business-rules.md#27-챗봇-설치-및-방문자-질문) · [API 명세서 · 8. 챗봇 관리 및 위젯 API](api_V1.md#8-챗봇-관리-및-위젯-api) · [상세설계서 · 9. 방문자 질문 및 멀티 턴](./detailed-design_V1.md#9-방문자-질문-및-멀티-턴) · [시스템 아키텍처 · 8. 방문자 질문 처리 구조](./architecture_V1.md#8-방문자-질문-처리-구조) · [보안 정책 · 6. 위젯 및 방문자 접근](./security-policy_V1.md#6-위젯-및-방문자-접근) · [화면 설계서 · 7. 외부 사이트 방문자 위젯](./screens.md#7-외부-사이트-방문자-위젯)
 
 **구현할 기능**
 
@@ -928,7 +928,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-BOT-001. 챗봇 목록·상태 (P0)
 
-**화면 설계서** [C01](./screens.md#c01--내-챗봇), [C07](./screens.md#c07--챗봇-통합-관리) · **API 명세서** [API-06-01](api.md#api-06-01--get-bots), [API-06-02](api.md#api-06-02--get-botsbotid)
+**화면 설계서** [C01](./screens.md#c01--내-챗봇), [C07](./screens.md#c07--챗봇-통합-관리) · **API 명세서** [API-06-01](api_V1.md#api-06-01--get-bots), [API-06-02](api_V1.md#api-06-02--get-botsbotid)
 
 | 항목 | 내용 |
 |---|---|
@@ -951,7 +951,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-BOT-002. 설치 코드·안내 (P0)
 
-**화면 설계서** [C08](./screens.md#c08--설치-코드-및-도메인) · **API 명세서** [API-06-03](api.md#api-06-03--get-botsbotidinstallation)
+**화면 설계서** [C08](./screens.md#c08--설치-코드-및-도메인) · **API 명세서** [API-06-03](api_V1.md#api-06-03--get-botsbotidinstallation)
 
 | 항목 | 내용 |
 |---|---|
@@ -974,7 +974,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-BOT-003. 허용 도메인 관리 (P0)
 
-**화면 설계서** [C08](./screens.md#c08--설치-코드-및-도메인) · **API 명세서** [API-06-04](api.md#api-06-04--get-botsbotidorigins), [API-06-05](api.md#api-06-05--post-botsbotidorigins), [API-06-06](api.md#api-06-06--delete-botsbotidoriginsoriginid)
+**화면 설계서** [C08](./screens.md#c08--설치-코드-및-도메인) · **API 명세서** [API-06-04](api_V1.md#api-06-04--get-botsbotidorigins), [API-06-05](api_V1.md#api-06-05--post-botsbotidorigins), [API-06-06](api_V1.md#api-06-06--delete-botsbotidoriginsoriginid)
 
 | 항목 | 내용 |
 |---|---|
@@ -997,7 +997,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-BOT-004. 위젯 인증·요청 제한 (P0)
 
-**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-13](api.md#api-06-13--post-widgetpublicidsessions)
+**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-13](api_V1.md#api-06-13--post-widgetpublicidsessions)
 
 | 항목 | 내용 |
 |---|---|
@@ -1020,7 +1020,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-BOT-005. 자료 기반 답변 처리 (P0)
 
-**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-14](api.md#api-06-14--post-widgetpublicidquestions)
+**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-14](api_V1.md#api-06-14--post-widgetpublicidquestions)
 
 | 항목 | 내용 |
 |---|---|
@@ -1048,7 +1048,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-BOT-006. 활성화·비활성화 (P0)
 
-**화면 설계서** [C07](./screens.md#c07--챗봇-통합-관리) · **API 명세서** [API-06-07](api.md#api-06-07--put-botsbotidactivation)
+**화면 설계서** [C07](./screens.md#c07--챗봇-통합-관리) · **API 명세서** [API-06-07](api_V1.md#api-06-07--put-botsbotidactivation)
 
 | 항목 | 내용 |
 |---|---|
@@ -1072,7 +1072,7 @@ P0 확정; 소유권 검증, 상품·유형·일시·금액·상태·환불 가�
 
 ### F-BOT-007. 기본정보·디자인 수정 (P1)
 
-**화면 설계서** [C07](./screens.md#c07--챗봇-통합-관리), [C15](./screens.md#c15--챗봇-설정) · **API 명세서** [API-06-08](api.md#api-06-08--patch-botsbotidsettings)
+**화면 설계서** [C07](./screens.md#c07--챗봇-통합-관리), [C15](./screens.md#c15--챗봇-설정) · **API 명세서** [API-06-08](api_V1.md#api-06-08--patch-botsbotidsettings)
 
 | 항목 | 내용 |
 |---|---|
@@ -1095,7 +1095,7 @@ P2 캐시 무효화 공식 문의처는 연락처 텍스트 또는 절대 HTTP/H
 
 ### F-BOT-008. 제한형 멀티 턴 (P0)
 
-**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-14](api.md#api-06-14--post-widgetpublicidquestions)
+**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-14](api_V1.md#api-06-14--post-widgetpublicidquestions)
 
 | 항목 | 내용 |
 |---|---|
@@ -1120,7 +1120,7 @@ P0 연속 질문 평가: 맥락 유지·생략·주제 전환·불명확 안내�
 
 ### F-BOT-009. 임시 맥락 관리 (P0)
 
-**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-14](api.md#api-06-14--post-widgetpublicidquestions)
+**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-14](api_V1.md#api-06-14--post-widgetpublicidquestions)
 
 | 항목 | 내용 |
 |---|---|
@@ -1144,7 +1144,7 @@ P0 연속 질문 평가: 맥락 유지·생략·주제 전환·불명확 안내�
 
 ### F-BOT-010. 방문자 위젯 UI (P0)
 
-**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-11](api.md#api-06-11--get-widgetloaderjs-루트), [API-06-12](api.md#api-06-12--get-widgetpublicid-루트)
+**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-11](api_V1.md#api-06-11--get-widgetloaderjs-루트), [API-06-12](api_V1.md#api-06-12--get-widgetpublicid-루트)
 
 | 항목 | 내용 |
 |---|---|
@@ -1168,7 +1168,7 @@ P0 연속 질문 평가: 맥락 유지·생략·주제 전환·불명확 안내�
 
 ### F-BOT-011. 동시 AI 처리 제한 (P0)
 
-**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-14](api.md#api-06-14--post-widgetpublicidquestions)
+**화면 설계서** [V01](./screens.md#v01--외부-사이트-위젯) · **API 명세서** [API-06-14](api_V1.md#api-06-14--post-widgetpublicidquestions)
 
 | 항목 | 내용 |
 |---|---|
@@ -1191,7 +1191,7 @@ P0 연속 질문 평가: 맥락 유지·생략·주제 전환·불명확 안내�
 
 ## 2.7 PDF 교체
 
-**관련 문서** · [PRD · 3.6 유료 PDF 교체 (P1)](./prd.md#36-유료-pdf-교체-p1) · [업무 규칙 · 2.8 유료 PDF 교체](./business-rules.md#28-유료-pdf-교체) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design.md#12-위젯pdf-교체캐시) · [시스템 아키텍처 · 7.3 지식 버전 전환 (P1 교체)](./architecture.md#73-지식-버전-전환-p1-교체) · [ERD · 7.5 지식 버전·캐시](./erd.md#75-지식-버전캐시)
+**관련 문서** · [PRD · 3.6 유료 PDF 교체 (P1)](./prd_V1.md#36-유료-pdf-교체-p1) · [업무 규칙 · 2.8 유료 PDF 교체](./business-rules.md#28-유료-pdf-교체) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design_V1.md#12-위젯pdf-교체캐시) · [시스템 아키텍처 · 7.3 지식 버전 전환 (P1 교체)](./architecture_V1.md#73-지식-버전-전환-p1-교체) · [ERD · 7.5 지식 버전·캐시](./erd_V1.md#75-지식-버전캐시)
 
 **구현할 기능**
 
@@ -1207,7 +1207,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-REP-001. PDF 교체 신청 (P1)
 
-**화면 설계서** [C07](./screens.md#c07--챗봇-통합-관리), [C13](./screens.md#c13--pdf-교체-신청) · **API 명세서** [API-03-15](api.md#api-03-15--post-botsbotidreplacement-jobs)
+**화면 설계서** [C07](./screens.md#c07--챗봇-통합-관리), [C13](./screens.md#c13--pdf-교체-신청) · **API 명세서** [API-03-15](api_V1.md#api-03-15--post-botsbotidreplacement-jobs)
 
 | 항목 | 내용 |
 |---|---|
@@ -1231,7 +1231,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-REP-002. 교체 견적·결제·생성 (P1)
 
-**화면 설계서** [C13](./screens.md#c13--pdf-교체-신청) · **API 명세서** [API-04-01](api.md#api-04-01--post-quotesquoteidpayment-orders)
+**화면 설계서** [C13](./screens.md#c13--pdf-교체-신청) · **API 명세서** [API-04-01](api_V1.md#api-04-01--post-quotesquoteidpayment-orders)
 
 | 항목 | 내용 |
 |---|---|
@@ -1255,7 +1255,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-REP-003. 교체 승인·버전 전환 (P1)
 
-**화면 설계서** [C13](./screens.md#c13--pdf-교체-신청), [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-08](api.md#api-05-08--post-production-jobsjobidapprove)
+**화면 설계서** [C13](./screens.md#c13--pdf-교체-신청), [O07](./screens.md#o07--생성자동-테스트검수) · **API 명세서** [API-05-08](api_V1.md#api-05-08--post-production-jobsjobidapprove)
 
 | 항목 | 내용 |
 |---|---|
@@ -1281,7 +1281,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ## 2.8 토큰
 
-**관련 문서** · [PRD · 3.7 서비스 토큰](./prd.md#37-서비스-토큰) · [업무 규칙 · 2.9 서비스 토큰](./business-rules.md#29-서비스-토큰) · [API 명세서 · 9. 토큰 API](api.md#9-토큰-api) · [상세설계서 · 10. 토큰 및 동시성 제어](./detailed-design.md#10-토큰-및-동시성-제어) · [시스템 아키텍처 · 9.1 토큰 및 환불 구조](./architecture.md#91-토큰-및-환불-구조) · [ERD · 7.3 토큰 예약·확정](./erd.md#73-토큰-예약확정)
+**관련 문서** · [PRD · 3.7 서비스 토큰](./prd_V1.md#37-서비스-토큰) · [업무 규칙 · 2.9 서비스 토큰](./business-rules.md#29-서비스-토큰) · [API 명세서 · 9. 토큰 API](api_V1.md#9-토큰-api) · [상세설계서 · 10. 토큰 및 동시성 제어](./detailed-design_V1.md#10-토큰-및-동시성-제어) · [시스템 아키텍처 · 9.1 토큰 및 환불 구조](./architecture_V1.md#91-토큰-및-환불-구조) · [ERD · 7.3 토큰 예약·확정](./erd_V1.md#73-토큰-예약확정)
 
 **구현할 기능**
 
@@ -1321,7 +1321,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-TOK-002. 충전 (P0)
 
-**화면 설계서** [C10](./screens.md#c10--토큰-결제) · **API 명세서** [API-04-02](api.md#api-04-02--get-token-products), [API-04-03](api.md#api-04-03--post-botsbotidtoken-orders)
+**화면 설계서** [C10](./screens.md#c10--토큰-결제) · **API 명세서** [API-04-02](api_V1.md#api-04-02--get-token-products), [API-04-03](api_V1.md#api-04-03--post-botsbotidtoken-orders)
 
 | 항목 | 내용 |
 |---|---|
@@ -1345,7 +1345,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-TOK-003. 예약·확정·반환 (P0)
 
-**API 명세서** [API-06-14](api.md#api-06-14--post-widgetpublicidquestions)
+**API 명세서** [API-06-14](api_V1.md#api-06-14--post-widgetpublicidquestions)
 
 | 항목 | 내용 |
 |---|---|
@@ -1392,7 +1392,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-TOK-005. 잔액 및 거래 이력 (P0)
 
-**화면 설계서** [C09](./screens.md#c09--토큰-관리) · **API 명세서** [API-06-09](api.md#api-06-09--get-botsbotidwallet), [API-06-10](api.md#api-06-10--get-botsbotidtoken-ledger)
+**화면 설계서** [C09](./screens.md#c09--토큰-관리) · **API 명세서** [API-06-09](api_V1.md#api-06-09--get-botsbotidwallet), [API-06-10](api_V1.md#api-06-10--get-botsbotidtoken-ledger)
 
 | 항목 | 내용 |
 |---|---|
@@ -1438,7 +1438,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ## 2.9 환불
 
-**관련 문서** · [PRD · 3.8 환불](./prd.md#38-환불) · [업무 규칙 · 2.10 환불 및 정산](./business-rules.md#210-환불-및-정산) · [API 명세서 · 10. 환불 API](api.md#10-환불-api) · [상세설계서 · 11. 환불 및 정산](./detailed-design.md#11-환불-및-정산) · [ERD · 7.4 환불](./erd.md#74-환불) · [보안 정책 · 9. 결제·토큰·환불 보안](./security-policy.md#9-결제토큰환불-보안)
+**관련 문서** · [PRD · 3.8 환불](./prd_V1.md#38-환불) · [업무 규칙 · 2.10 환불 및 정산](./business-rules.md#210-환불-및-정산) · [API 명세서 · 10. 환불 API](api_V1.md#10-환불-api) · [상세설계서 · 11. 환불 및 정산](./detailed-design_V1.md#11-환불-및-정산) · [ERD · 7.4 환불](./erd_V1.md#74-환불) · [보안 정책 · 9. 결제·토큰·환불 보안](./security-policy_V1.md#9-결제토큰환불-보안)
 
 **구현할 기능**
 
@@ -1456,7 +1456,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-REF-001. 최초 제작 환불 신청 (P0)
 
-**화면 설계서** [C12](./screens.md#c12--환불-신청상세), [O08](./screens.md#o08--환불) · **API 명세서** [API-07-01](api.md#api-07-01--post-paymentspaymentidrefund-requests), [API-07-04](api.md#api-07-04--post-refund-requestsrefundidcancel)
+**화면 설계서** [C12](./screens.md#c12--환불-신청상세), [O08](./screens.md#o08--환불) · **API 명세서** [API-07-01](api_V1.md#api-07-01--post-paymentspaymentidrefund-requests), [API-07-04](api_V1.md#api-07-04--post-refund-requestsrefundidcancel)
 
 | 항목 | 내용 |
 |---|---|
@@ -1482,7 +1482,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-REF-002. 환불 승인·PG 처리 공통 (P0)
 
-**화면 설계서** [C12](./screens.md#c12--환불-신청상세), [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-07-02](api.md#api-07-02--get-refund-requests), [API-07-03](api.md#api-07-03--get-refund-requestsrefundid), [API-07-05](api.md#api-07-05--post-refund-requestsrefundidapprove), [API-07-06](api.md#api-07-06--post-refund-requestsrefundidreject), [API-07-07](api.md#api-07-07--post-refund-itemsitemidreconcile), [API-07-08](api.md#api-07-08--post-refund-itemsitemidretry)
+**화면 설계서** [C12](./screens.md#c12--환불-신청상세), [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-07-02](api_V1.md#api-07-02--get-refund-requests), [API-07-03](api_V1.md#api-07-03--get-refund-requestsrefundid), [API-07-05](api_V1.md#api-07-05--post-refund-requestsrefundidapprove), [API-07-06](api_V1.md#api-07-06--post-refund-requestsrefundidreject), [API-07-07](api_V1.md#api-07-07--post-refund-itemsitemidreconcile), [API-07-08](api_V1.md#api-07-08--post-refund-itemsitemidretry)
 
 | 항목 | 내용 |
 |---|---|
@@ -1510,7 +1510,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-REF-003. 최초 환불 및 예외 토큰 정산 (P0)
 
-**화면 설계서** [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-07-03](api.md#api-07-03--get-refund-requestsrefundid)
+**화면 설계서** [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-07-03](api_V1.md#api-07-03--get-refund-requestsrefundid)
 
 | 항목 | 내용 |
 |---|---|
@@ -1538,7 +1538,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-REF-004. 일반 토큰 환불 (P1)
 
-**화면 설계서** [C12](./screens.md#c12--환불-신청상세), [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-07-01](api.md#api-07-01--post-paymentspaymentidrefund-requests), [API-07-04](api.md#api-07-04--post-refund-requestsrefundidcancel)
+**화면 설계서** [C12](./screens.md#c12--환불-신청상세), [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-07-01](api_V1.md#api-07-01--post-paymentspaymentidrefund-requests), [API-07-04](api_V1.md#api-07-04--post-refund-requestsrefundidcancel)
 
 | 항목 | 내용 |
 |---|---|
@@ -1565,7 +1565,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-REF-005. 교체 환불 (P1)
 
-**화면 설계서** [C12](./screens.md#c12--환불-신청상세), [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-07-08](api.md#api-07-08--post-refund-itemsitemidretry)
+**화면 설계서** [C12](./screens.md#c12--환불-신청상세), [O08](./screens.md#o08--환불), [O09](./screens.md#o09--환불-상세) · **API 명세서** [API-07-08](api_V1.md#api-07-08--post-refund-itemsitemidretry)
 
 | 항목 | 내용 |
 |---|---|
@@ -1589,7 +1589,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ## 2.10 상담
 
-**관련 문서** · [PRD · 3.9 실시간 채팅](./prd.md#39-실시간-채팅) · [업무 규칙 · 2.11 실시간 채팅](./business-rules.md#211-실시간-채팅) · [API 명세서 · 11. 상담 REST API](api.md#11-상담-rest-api) · [API 명세서 · 12. WebSocket/STOMP 계약](api.md#12-websocketstomp-계약) · [상세설계서 · 5. 상담 및 담당자 관리](./detailed-design.md#5-상담-및-담당자-관리) · [화면 설계서 · 8. 공통 상담 화면 및 업무 카드](./screens.md#8-공통-상담-화면-및-업무-카드) · [보안 정책 · 7. 상담 WebSocket/STOMP](./security-policy.md#7-상담-websocketstomp) · [ERD · 7.1 최초 상담 담당자 / 인계](./erd.md#71-최초-상담-담당자--인계)
+**관련 문서** · [PRD · 3.9 실시간 채팅](./prd_V1.md#39-실시간-채팅) · [업무 규칙 · 2.11 실시간 채팅](./business-rules.md#211-실시간-채팅) · [API 명세서 · 11. 상담 REST API](api_V1.md#11-상담-rest-api) · [API 명세서 · 12. WebSocket/STOMP 계약](api_V1.md#12-websocketstomp-계약) · [상세설계서 · 5. 상담 및 담당자 관리](./detailed-design_V1.md#5-상담-및-담당자-관리) · [화면 설계서 · 8. 공통 상담 화면 및 업무 카드](./screens.md#8-공통-상담-화면-및-업무-카드) · [보안 정책 · 7. 상담 WebSocket/STOMP](./security-policy_V1.md#7-상담-websocketstomp) · [ERD · 7.1 최초 상담 담당자 / 인계](./erd_V1.md#71-최초-상담-담당자--인계)
 
 **구현할 기능**
 
@@ -1610,7 +1610,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-CHAT-001. 상담방 목록·입장 (P0)
 
-**화면 설계서** [C03](./screens.md#c03--상담-내역), [O04](./screens.md#o04--제작-문의-채팅방), [O13](./screens.md#o13--문의) · **API 명세서** [API-08-01](api.md#api-08-01--get-support-rooms), [API-08-02](api.md#api-08-02--get-support-roomsroomid)
+**화면 설계서** [C03](./screens.md#c03--상담-내역), [O04](./screens.md#o04--제작-문의-채팅방), [O13](./screens.md#o13--문의) · **API 명세서** [API-08-01](api_V1.md#api-08-01--get-support-rooms), [API-08-02](api_V1.md#api-08-02--get-support-roomsroomid)
 
 | 항목 | 내용 |
 |---|---|
@@ -1658,7 +1658,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-CHAT-003. 재접속 복구 (P0)
 
-**화면 설계서** [C04](./screens.md#c04--제작-상담방), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-08-03](api.md#api-08-03--get-support-roomsroomidmessages)
+**화면 설계서** [C04](./screens.md#c04--제작-상담방), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-08-03](api_V1.md#api-08-03--get-support-roomsroomidmessages)
 
 | 항목 | 내용 |
 |---|---|
@@ -1681,7 +1681,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-CHAT-004. 업무 카드 (P0)
 
-**화면 설계서** [C04](./screens.md#c04--제작-상담방), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-08-02](api.md#api-08-02--get-support-roomsroomid), [API-08-04](api.md#api-08-04--get-support-roomsroomidwork-events)
+**화면 설계서** [C04](./screens.md#c04--제작-상담방), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-08-02](api_V1.md#api-08-02--get-support-roomsroomid), [API-08-04](api_V1.md#api-08-04--get-support-roomsroomidwork-events)
 
 | 항목 | 내용 |
 |---|---|
@@ -1706,7 +1706,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-CHAT-005. 읽음·미확인 수 (P1)
 
-**화면 설계서** [C03](./screens.md#c03--상담-내역), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-08-10](api.md#api-08-10--put-support-roomsroomidread)
+**화면 설계서** [C03](./screens.md#c03--상담-내역), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-08-10](api_V1.md#api-08-10--put-support-roomsroomidread)
 
 | 항목 | 내용 |
 |---|---|
@@ -1729,7 +1729,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-CHAT-006. 이전 메시지·검색 (P1)
 
-**화면 설계서** [C03](./screens.md#c03--상담-내역), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-08-01](api.md#api-08-01--get-support-rooms), [API-08-03](api.md#api-08-03--get-support-roomsroomidmessages)
+**화면 설계서** [C03](./screens.md#c03--상담-내역), [O04](./screens.md#o04--제작-문의-채팅방) · **API 명세서** [API-08-01](api_V1.md#api-08-01--get-support-rooms), [API-08-03](api_V1.md#api-08-03--get-support-roomsroomidmessages)
 
 | 항목 | 내용 |
 |---|---|
@@ -1752,7 +1752,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-CHAT-007. 일반 문의 생성·종료 (P1)
 
-**화면 설계서** [C03](./screens.md#c03--상담-내역), [C14](./screens.md#c14--일반-문의), [O04](./screens.md#o04--제작-문의-채팅방), [O12](./screens.md#o12--일반-문의-채팅방) · **API 명세서** [API-08-08](api.md#api-08-08--post-support-roomsgeneral), [API-08-09](api.md#api-08-09--post-support-roomsroomidclose)
+**화면 설계서** [C03](./screens.md#c03--상담-내역), [C14](./screens.md#c14--일반-문의), [O04](./screens.md#o04--제작-문의-채팅방), [O12](./screens.md#o12--일반-문의-채팅방) · **API 명세서** [API-08-08](api_V1.md#api-08-08--post-support-roomsgeneral), [API-08-09](api_V1.md#api-08-09--post-support-roomsroomidclose)
 
 | 항목 | 내용 |
 |---|---|
@@ -1778,7 +1778,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-CHAT-008. 담당 운영자 이관 (P0)
 
-**API 명세서** [API-08-05](api.md#api-08-05--get-adminassignment-targets), [API-08-06](api.md#api-08-06--post-support-roomsroomidtransfer), [API-08-07](api.md#api-08-07--post-support-roomsroomidforce-transfer)
+**API 명세서** [API-08-05](api_V1.md#api-08-05--get-adminassignment-targets), [API-08-06](api_V1.md#api-08-06--post-support-roomsroomidtransfer), [API-08-07](api_V1.md#api-08-07--post-support-roomsroomidforce-transfer)
 
 | 항목 | 내용 |
 |---|---|
@@ -1802,7 +1802,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ## 2.11 알림
 
-**관련 문서** · [PRD · 3.10 알림 및 대시보드](./prd.md#310-알림-및-대시보드) · [업무 규칙 · 2.12 사이트 알림](./business-rules.md#212-사이트-알림) · [API 명세서 · 13. 알림 및 통계 API](api.md#13-알림-및-통계-api) · [상세설계서 · 13. 알림 및 통계](./detailed-design.md#13-알림-및-통계) · [ERD · 4.30 `notifications` — NOT](./erd.md#430-notifications--not)
+**관련 문서** · [PRD · 3.10 알림 및 대시보드](./prd_V1.md#310-알림-및-대시보드) · [업무 규칙 · 2.12 사이트 알림](./business-rules.md#212-사이트-알림) · [API 명세서 · 13. 알림 및 통계 API](api_V1.md#13-알림-및-통계-api) · [상세설계서 · 13. 알림 및 통계](./detailed-design_V1.md#13-알림-및-통계) · [ERD · 4.30 `notifications` — NOT](./erd_V1.md#430-notifications--not)
 
 **구현할 기능**
 
@@ -1839,7 +1839,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-NOT-002. 알림 목록·폴링 (P0)
 
-**API 명세서** [API-09-01](api.md#api-09-01--get-notifications), [API-09-02](api.md#api-09-02--get-notificationsunread-count), [API-09-03](api.md#api-09-03--post-notificationsacknowledge)
+**API 명세서** [API-09-01](api_V1.md#api-09-01--get-notifications), [API-09-02](api_V1.md#api-09-02--get-notificationsunread-count), [API-09-03](api_V1.md#api-09-03--post-notificationsacknowledge)
 
 | 항목 | 내용 |
 |---|---|
@@ -1863,7 +1863,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-NOT-003. 전체 알림·읽음·이동 (P1)
 
-**API 명세서** [API-09-04](api.md#api-09-04--put-notificationsidread), [API-09-05](api.md#api-09-05--put-notificationsread-all)
+**API 명세서** [API-09-04](api_V1.md#api-09-04--put-notificationsidread), [API-09-05](api_V1.md#api-09-05--put-notificationsread-all)
 
 | 항목 | 내용 |
 |---|---|
@@ -1886,7 +1886,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ## 2.12 통계
 
-**관련 문서** · [PRD · 3.10 알림 및 대시보드](./prd.md#310-알림-및-대시보드) · [업무 규칙 · 2.13 대시보드 및 통계](./business-rules.md#213-대시보드-및-통계) · [API 명세서 · 13. 알림 및 통계 API](api.md#13-알림-및-통계-api) · [상세설계서 · 13. 알림 및 통계](./detailed-design.md#13-알림-및-통계) · [ERD · 4.26 `question_outcomes` — STAT](./erd.md#426-question_outcomes--stat)
+**관련 문서** · [PRD · 3.10 알림 및 대시보드](./prd_V1.md#310-알림-및-대시보드) · [업무 규칙 · 2.13 대시보드 및 통계](./business-rules.md#213-대시보드-및-통계) · [API 명세서 · 13. 알림 및 통계 API](api_V1.md#13-알림-및-통계-api) · [상세설계서 · 13. 알림 및 통계](./detailed-design_V1.md#13-알림-및-통계) · [ERD · 4.26 `question_outcomes` — STAT](./erd_V1.md#426-question_outcomes--stat)
 
 **구현할 기능**
 
@@ -1903,7 +1903,7 @@ PDF 교체 신청 · 교체 견적·결제·생성 · 교체 승인·버전 전�
 
 ### F-STAT-001. 운영자 대기 업무 (P0)
 
-**화면 설계서** [O01](./screens.md#o01--대시보드), [O02](./screens.md#o02--제작) · **API 명세서** [API-09-06](api.md#api-09-06--get-admindashboardpending)
+**화면 설계서** [O01](./screens.md#o01--대시보드), [O02](./screens.md#o02--제작) · **API 명세서** [API-09-06](api_V1.md#api-09-06--get-admindashboardpending)
 
 | 항목 | 내용 |
 |---|---|
@@ -1927,7 +1927,7 @@ P0 기본 업무, 상세 통계 P1. 권한 검증.
 
 ### F-STAT-002. 질문 결과 기록 (P0)
 
-**API 명세서** [API-06-14](api.md#api-06-14--post-widgetpublicidquestions)
+**API 명세서** [API-06-14](api_V1.md#api-06-14--post-widgetpublicidquestions)
 
 | 항목 | 내용 |
 |---|---|
@@ -1950,7 +1950,7 @@ P0 기본 업무, 상세 통계 P1. 권한 검증.
 
 ### F-STAT-003. 클라이언트 대시보드 (P1)
 
-**화면 설계서** [C01](./screens.md#c01--내-챗봇), [C17](./screens.md#c17--내-챗봇--대시보드) · **API 명세서** [API-09-07](api.md#api-09-07--get-dashboard)
+**화면 설계서** [C01](./screens.md#c01--내-챗봇), [C17](./screens.md#c17--내-챗봇--대시보드) · **API 명세서** [API-09-07](api_V1.md#api-09-07--get-dashboard)
 
 | 항목 | 내용 |
 |---|---|
@@ -1973,7 +1973,7 @@ P0 기본 업무, 상세 통계 P1. 권한 검증.
 
 ### F-STAT-004. 운영자 대시보드 (P1)
 
-**화면 설계서** [O11](./screens.md#o11--운영-통계), [O14](./screens.md#o14--회원-목록), [O15](./screens.md#o15--챗봇-목록) · **API 명세서** [API-09-08](api.md#api-09-08--get-admindashboard), [API-09-09](api.md#api-09-09--get-adminmembers), [API-09-10](api.md#api-09-10--get-adminbots)
+**화면 설계서** [O11](./screens.md#o11--운영-통계), [O14](./screens.md#o14--회원-목록), [O15](./screens.md#o15--챗봇-목록) · **API 명세서** [API-09-08](api_V1.md#api-09-08--get-admindashboard), [API-09-09](api_V1.md#api-09-09--get-adminmembers), [API-09-10](api_V1.md#api-09-10--get-adminbots)
 
 | 항목 | 내용 |
 |---|---|
@@ -1996,7 +1996,7 @@ KST 오늘 시간별, 최근 7/30일 및 이번 달 일별(오늘 포함, 월 1�
 
 ## 2.13 캐시
 
-**관련 문서** · [PRD · 3.11 답변 캐싱 (P2, P0·P1 완료 후 여유 시)](./prd.md#311-답변-캐싱-p2-p0p1-완료-후-여유-시) · [업무 규칙 · 2.14 답변 캐시](./business-rules.md#214-답변-캐시) · [시스템 아키텍처 · 8.3 답변 캐시 (P2)](./architecture.md#83-답변-캐시-p2) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design.md#12-위젯pdf-교체캐시) · [ERD · 4.32 `answer_cache (P2)` — CACHE](./erd.md#432-answer_cache-p2--cache)
+**관련 문서** · [PRD · 3.11 답변 캐싱 (P2, P0·P1 완료 후 여유 시)](./prd_V1.md#311-답변-캐싱-p2-p0p1-완료-후-여유-시) · [업무 규칙 · 2.14 답변 캐시](./business-rules.md#214-답변-캐시) · [시스템 아키텍처 · 8.3 답변 캐시 (P2)](./architecture_V1.md#83-답변-캐시-p2) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design_V1.md#12-위젯pdf-교체캐시) · [ERD · 4.32 `answer_cache (P2)` — CACHE](./erd_V1.md#432-answer_cache-p2--cache)
 
 **구현할 기능**
 
@@ -2054,7 +2054,7 @@ KST 오늘 시간별, 최근 7/30일 및 이번 달 일별(오늘 포함, 월 1�
 
 ## 2.14 운영·품질
 
-**관련 문서** · [업무 규칙 · 2.16 운영 및 품질](./business-rules.md#216-운영-및-품질) · [상세설계서 · 17. 테스트 및 기능 추적](./detailed-design.md#17-테스트-및-기능-추적) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture.md#11-장애-대응-및-운영) · [개발 컨벤션 · 10. 테스트 및 CI](./conventions.md#10-테스트-및-ci)
+**관련 문서** · [업무 규칙 · 2.16 운영 및 품질](./business-rules.md#216-운영-및-품질) · [상세설계서 · 17. 테스트 및 기능 추적](./detailed-design_V1.md#17-테스트-및-기능-추적) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture_V1.md#11-장애-대응-및-운영) · [개발 컨벤션 · 10. 테스트 및 CI](./conventions_V1.md#10-테스트-및-ci)
 
 **구현할 기능**
 
