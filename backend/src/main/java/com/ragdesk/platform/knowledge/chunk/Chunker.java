@@ -10,9 +10,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 // PDF 페이지별 텍스트 → 검색용 청크 (#43)
-@Component //스프링이 Chunker를 만들어 두고 다른 곳
-//"ChunkProperties를 yml에서 채워서 빈으로 등록해 줘"
-@EnableConfigurationProperties(ChunkProperties.class)
+@Component
+@EnableConfigurationProperties(ChunkProperties.class) // rag.chunk 설정을 ChunkProperties 빈으로 등록
 public class Chunker {
     public List<ChunkDraft> split(List<PageText> pages, ChunkProperties config) {
         Joined joined = join(pages);
@@ -62,7 +61,8 @@ public class Chunker {
     }  // 글자 위치start~end, 그 구간의 제목
 
     private static final Pattern HEADING =
-        Pattern.compile("^[ \\t]*(제\\s*\\d+\\s*[장조]|Q\\d*\\.).*$",
+        // 제N조 뒤에 공백·(·줄 끝이 올 때만 제목 → 본문 줄 맨 앞의 "제3조에 따라"는 제외
+        Pattern.compile("^[ \\t]*(제\\s*\\d+\\s*[장조](?=[\\s(]|$)|Q\\d*\\.).*$",
             Pattern.MULTILINE);
     private static final Pattern LABEL = Pattern.compile("제\\s*\\d+\\s*[장조]");
 
