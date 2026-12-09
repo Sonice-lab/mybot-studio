@@ -16,4 +16,7 @@ public interface TokenWalletRepository extends JpaRepository<TokenWallet, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select w from TokenWallet w where w.botId = :botId")
     Optional<TokenWallet> findByBotIdForUpdate(@Param("botId") long botId);
+
+    // 화면 조회용 (잠금 없음)
+    Optional<TokenWallet> findByBotId(long botId);
 }
