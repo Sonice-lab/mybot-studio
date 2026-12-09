@@ -2,8 +2,7 @@ package com.ragdesk.platform.chatbot.widget;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
@@ -30,7 +29,9 @@ class WidgetSecurityChainTest {
     void 위젯_API_POST는_JWT와_CSRF_없이_보안_체인을_통과한다() throws Exception {
         mockMvc.perform(post("/api/v1/widget/any-public-id/sessions")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
-            .andExpect(status().isNotFound()); // 401(JWT)·403(CSRF)이 아니라 컨트롤러 없음
+            // 변경 후: 401·403이 아니라 컨트롤러 입력 검증(400)까지 도달 = JWT·CSRF 없이 보안 체인 통과
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 
     @Test

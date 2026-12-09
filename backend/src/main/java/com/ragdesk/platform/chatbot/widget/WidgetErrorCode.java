@@ -7,7 +7,8 @@ import org.springframework.http.HttpStatus;
 public enum WidgetErrorCode implements ErrorCode {
 
     WIDGET_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "위젯 연결 시간이 지났습니다. 다시 연결해 주세요."),
-    ORIGIN_NOT_ALLOWED(HttpStatus.FORBIDDEN, "이 사이트에서는 챗봇을 사용할 수 없습니다.");
+    ORIGIN_NOT_ALLOWED(HttpStatus.FORBIDDEN, "이 사이트에서는 챗봇을 사용할 수 없습니다."),
+    BOT_UNAVAILABLE(HttpStatus.CONFLICT, "지금은 챗봇을 사용할 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;
