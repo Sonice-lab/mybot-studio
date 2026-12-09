@@ -1,0 +1,35 @@
+/* P04 필수정보 입력 (#26) — 이 화면에서만 쓰는 스타일 */
+.profile-page {
+  max-width: 420px;
+  margin: 48px auto;
+  padding: 0 16px;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.profile-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profile-form__field input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.profile-form__field input[aria-invalid='true'] {
+  border-color: #c62828;
+}
+
+.profile-form__error {
+  margin: 0;
+  color: #c62828;
+}

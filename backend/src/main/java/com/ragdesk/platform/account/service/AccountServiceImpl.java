@@ -14,7 +14,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 // AccountService 계약 구현 (#26). 판단 기준은 항상 DB의 현재 회원 상태 (토큰 내용만 믿지 않음)
 @Service
@@ -81,5 +84,18 @@ class AccountServiceImpl implements AccountService {
     @Override
     public List<Long> findActiveAdminIds() {
         return memberRepository.findIdsByRoleAndStatus(Role.ADMIN, MemberStatus.ACTIVE);
+    }
+
+    @Override
+    public Map<Long, String> findAdminNames(Collection<Long> adminIds) {
+        Map<Long, String> names = new HashMap<>();
+
+        for (Member member : memberRepository.findAllById(adminIds)) {
+            if (member.getRole() == Role.ADMIN) {
+                names.put(member.getId(), member.getName());
+            }
+        }
+
+        return names;
     }
 }

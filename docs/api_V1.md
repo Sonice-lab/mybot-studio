@@ -1,0 +1,1576 @@
+# API 명세서 — 고객사별 맞춤 RAG 챗봇 판매·운영 플랫폼
+
+- 버전: v0.9 개정 검토본 / 2026-12-02
+- 기준: prd_고정.md, 개정 ERD·화면설계·기능명세·보안정책
+- 원본: 4단계_개정/api_명세서.md v0.8
+
+## 1. API 설계 원칙
+
+고정 PRD 우선. 기존 경로 유지. API ID는 이번 개정에서 부여한 문서 식별자이며 URL이 아니다. P0 우선, P1/P2 분리. 미결정 인증·PG 계약은 구현 확정으로 해석하지 않는다.
+
+## 2. 공통 요청·응답 계약
+
+**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy_V1.md#4-jwt-인증-및-http-보안) · [시스템 아키텍처 · 5. 인증 및 보안 구조](./architecture_V1.md#5-인증-및-보안-구조) · [개발 컨벤션 · 6. API 및 예외 처리 규칙](./conventions_V1.md#6-api-및-예외-처리-규칙)
+
+- REST 기본 경로 `/api/v1`; 아래 표는 상대 경로. OAuth, 정적 위젯, WS는 예외. JSON UTF-8, multipart는 PDF 제출만. camelCase. DB BIGINT ID는 JSON 문자열(정밀도 보존), 금액 KRW 정수, 토큰 정수, 시간 ISO 8601 UTC, 통계 날짜 Asia/Seoul. enum은 ERD §5. null은 명시적 부재, PATCH 미전달은 유지. 입력 DTO에 없는 권한/금액/소유자 필드는 거절.
+- 성공 `{"data":{...}}`; 목록 `{"data":{"items":[],"nextCursor":null}}`; 오류 `{"code":"QUOTE_EXPIRED","message":"견적 유효기간이 만료되었습니다.","requestId":"uuid"}`. 필드 오류는 선택 `fieldErrors:[{field,message}]`. 204, OAuth redirect, 파일, 웹훅, STOMP 예외. X-Request-Id 서버 생성/검증 후 응답. 200 조회/변경, 201 생성, 202 비동기 접수, 204 삭제/로그아웃. 표에서 별도 표시 없는 조회/변경은 200, 생성은 201.
+- 목록 cursor 불투명, limit 기본 30 최대 100, 정렬 createdAt,id 내림차순(메시지는 seq). 필터 변경 시 cursor 초기화. 통계 기간 today/7d/30d/month, KST 경계. 빈 목록 200.
+- 역할 C=CLIENT, O=ADMIN, M=로그인 양쪽, V=방문자, S=시스템. O*는 해당 제작 상담 담당자(미배정이면 최초 유효 조작 성공과 함께 지정). 비담당 조회 가능, 조작 불가. 환불 승인·일반 반려·PG 대조는 모든 활성 운영자(O)에게 허용한다. 제작 불가 판정 및 제작 업무 조작은 O*로 유지한다.
+- 관리 API는 JWT Stateless 인증. 보관·전달·갱신·폐기·CSRF/CORS 및 STOMP 인증 방식은 보안정책 회의 대기. 미완료 프로필은 필수정보 등록과 계정 확인·로그아웃만 허용하며 인증 보조 경로는 회의 후 확정. 타 고객 리소스는 404, 역할 위반 403, 담당 충돌 409. 운영자 사전 등록 issuer+sub, 등록/권한 변경 API 없음.
+- 업무별 UNIQUE 및 상태 검증으로 중복 반영 방지. 범용 Idempotency-Key 응답 재생 계약 제외. 식별 가능한 기존 결과만 반환하며 그 외 상태 충돌(409) 및 조회 안내. 외부 호출은 DB 락 밖, 커밋 후 이벤트.
+
+## 3. 전체 API 목록
+
+| API ID | Method | 경로 | 권한/범위 | 기능 |
+|---|---|---|---|---|
+| API-02-01 | GET | `/oauth2/authorization/google` (루트) | 공개 P0 | F-ACC-002 / F-ACC-004 |
+| API-02-02 | GET | `/login/oauth2/code/google` (루트) | 공개 P0 | F-ACC-002 / F-ACC-004 |
+| API-02-03 | GET | `/auth/csrf` | 미결정 | F-ACC-002 |
+| API-02-04 | GET | `/me` | M P0 | F-ACC-003 |
+| API-02-05 | PUT | `/me/profile` | C P0 | F-ACC-003 |
+| API-02-06 | POST | `/auth/logout` | M P0 | F-ACC-002 |
+| API-02-07 | PATCH | `/me/profile` | C P1 | F-ACC-005 |
+| API-02-08 | GET | `/me/withdrawal-eligibility` | C P1 | F-ACC-006 |
+| API-02-09 | POST | `/me/withdrawal` | C P1 | F-ACC-006 |
+| API-03-01 | POST | `/production-jobs` | C P0 | F-APP-001 |
+| API-03-02 | GET | `/production-jobs` | C/O P0 | F-APP-007 / F-APP-001 |
+| API-03-03 | GET | `/production-jobs/{jobId}` | C/O P0 | F-APP-007 |
+| API-03-04 | POST | `/production-jobs/{jobId}/submission-request` | O* P0 | F-APP-002 |
+| API-03-05 | POST | `/production-jobs/{jobId}/submissions` | C P0 | F-APP-003 / F-APP-005 |
+| API-03-06 | GET | `/production-jobs/{jobId}/submissions` | C/O P0 | F-APP-004 |
+| API-03-07 | GET | `/submissions/{submissionId}/file` | C/O P0 | F-APP-004 |
+| API-03-08 | PUT | `/submissions/{submissionId}/test-questions` | O* P0 | F-APP-004 / F-GEN-005 |
+| API-03-09 | POST | `/production-jobs/{jobId}/revision-request` | O* P0 | F-APP-005 / F-GEN-009 |
+| API-03-10 | POST | `/production-jobs/{jobId}/paid-revision-complete` | O* P0 | F-GEN-009 |
+| API-03-11 | POST | `/production-jobs/{jobId}/cancel` | C P0 | F-APP-006 |
+| API-03-12 | POST | `/production-jobs/{jobId}/quotes` | O* P0 | F-QUO-001 / F-QUO-003 |
+| API-03-13 | GET | `/production-jobs/{jobId}/quotes` | C/O P0 | F-QUO-003 |
+| API-03-14 | POST | `/quotes/{quoteId}/agree` | C P0 | F-QUO-002 |
+| API-03-15 | POST | `/bots/{botId}/replacement-jobs` | C P1 | F-REP-001 |
+| API-04-01 | POST | `/quotes/{quoteId}/payment-orders` | C P0 | F-PAY-001 / F-REP-002 |
+| API-04-02 | GET | `/token-products` | C P0 | F-TOK-002 |
+| API-04-03 | POST | `/bots/{botId}/token-orders` | C P0 | F-TOK-002 |
+| API-04-04 | GET | `/payment-orders/{orderId}` | C/O P0 | F-PAY-001 / F-PAY-003 |
+| API-04-05 | POST | `/payment-orders/{orderId}/confirm` | C P0 | F-PAY-002 / F-PAY-005 |
+| API-04-06 | POST | `/webhooks/portone` | S P0 | F-PAY-002 / F-PAY-005 |
+| API-04-07 | GET | `/payments` | C/O P0 | F-PAY-003 / F-PAY-004 |
+| API-04-08 | GET | `/payments/{paymentId}` | C/O P0 | F-PAY-003 |
+| API-04-09 | POST | `/admin/payment-orders/{orderId}/reconcile` | O P0 | F-PAY-002 / F-PAY-005 |
+| API-05-01 | GET | `/production-jobs/{jobId}/generation-runs` | O P0 | F-GEN-001 |
+| API-05-02 | POST | `/production-jobs/{jobId}/generation-retry` | O* P0 | F-GEN-007 |
+| API-05-03 | GET | `/production-jobs/{jobId}/test-runs` | O P0 | F-GEN-005 |
+| API-05-04 | GET | `/test-runs/{runId}` | O P0 | F-GEN-005 |
+| API-05-05 | PUT | `/production-jobs/{jobId}/candidate-settings` | O* P0 | F-GEN-006 |
+| API-05-06 | POST | `/production-jobs/{jobId}/test-runs` | O* P0 | F-GEN-005 / F-GEN-006 |
+| API-05-07 | POST | `/production-jobs/{jobId}/inspection-questions` | O* P0 | F-GEN-008 |
+| API-05-08 | POST | `/production-jobs/{jobId}/approve` | O* P0/P1 교체 | F-GEN-010 / F-REP-003 |
+| API-05-09 | POST | `/production-jobs/{jobId}/impossible` | O* P0 | F-GEN-011 |
+| API-05-10 | POST | `/production-jobs/{jobId}/impossible-withdrawal` | O* P0 | F-GEN-011 |
+| API-06-01 | GET | `/bots` | C P0 | F-BOT-001 |
+| API-06-02 | GET | `/bots/{botId}` | C P0 | F-BOT-001 |
+| API-06-03 | GET | `/bots/{botId}/installation` | C P0 | F-BOT-002 |
+| API-06-04 | GET | `/bots/{botId}/origins` | C P0 | F-BOT-003 |
+| API-06-05 | POST | `/bots/{botId}/origins` | C P0 | F-BOT-003 |
+| API-06-06 | DELETE | `/bots/{botId}/origins/{originId}` | C P0 | F-BOT-003 |
+| API-06-07 | PUT | `/bots/{botId}/activation` | C P0 | F-BOT-006 |
+| API-06-08 | PATCH | `/bots/{botId}/settings` | C P1 | F-BOT-007 |
+| API-06-09 | GET | `/bots/{botId}/wallet` | C P0 | F-TOK-005 |
+| API-06-10 | GET | `/bots/{botId}/token-ledger` | C P0 | F-TOK-005 |
+| API-06-11 | GET | `/widget/loader.js` (루트) | V P0 | F-BOT-010 |
+| API-06-12 | GET | `/widget/{publicId}` (루트) | V P0 | F-BOT-010 |
+| API-06-13 | POST | `/widget/{publicId}/sessions` | V P0 | F-BOT-004 |
+| API-06-14 | POST | `/widget/{publicId}/questions` | V P0 | F-BOT-005 / F-BOT-008 / F-BOT-009 / F-BOT-011 / F-TOK-003 / F-STAT-002 |
+| API-07-01 | POST | `/payments/{paymentId}/refund-requests` | C P0/P1 | F-REF-001 / F-REF-004 |
+| API-07-02 | GET | `/refund-requests` | C/O P0 | F-REF-002 |
+| API-07-03 | GET | `/refund-requests/{refundId}` | C/O P0 | F-REF-002 / F-REF-003 |
+| API-07-04 | POST | `/refund-requests/{refundId}/cancel` | C P0/P1 | F-REF-001 / F-REF-004 |
+| API-07-05 | POST | `/refund-requests/{refundId}/approve` | O P0 | F-REF-002 |
+| API-07-06 | POST | `/refund-requests/{refundId}/reject` | O P0 | F-REF-002 |
+| API-07-07 | POST | `/refund-items/{itemId}/reconcile` | O P0 | F-REF-002 |
+| API-07-08 | POST | `/refund-items/{itemId}/retry` | O P0 | F-REF-002 / F-REF-005 / F-PAY-005 |
+| API-08-01 | GET | `/support-rooms` | M P0 | F-CHAT-001 / F-CHAT-006 |
+| API-08-02 | GET | `/support-rooms/{roomId}` | M P0 | F-CHAT-001 / F-CHAT-004 |
+| API-08-03 | GET | `/support-rooms/{roomId}/messages` | M P0 | F-CHAT-003 / F-CHAT-006 |
+| API-08-04 | GET | `/support-rooms/{roomId}/work-events` | M P0 | F-CHAT-004 |
+| API-08-05 | GET | `/admin/assignment-targets` | O P0 | F-CHAT-008 |
+| API-08-06 | POST | `/support-rooms/{roomId}/transfer` | O* P0 | F-CHAT-008 |
+| API-08-07 | POST | `/support-rooms/{roomId}/force-transfer` | O P0 | F-CHAT-008 |
+| API-08-08 | POST | `/support-rooms/general` | C P1 | F-CHAT-007 |
+| API-08-09 | POST | `/support-rooms/{roomId}/close` | O* P1 | F-CHAT-007 |
+| API-08-10 | PUT | `/support-rooms/{roomId}/read` | M P1 | F-CHAT-005 |
+| API-09-01 | GET | `/notifications` | M P0 | F-NOT-002 |
+| API-09-02 | GET | `/notifications/unread-count` | M P0 | F-NOT-002 |
+| API-09-03 | POST | `/notifications/acknowledge` | M P0 | F-NOT-002 |
+| API-09-04 | PUT | `/notifications/{id}/read` | M P1 | F-NOT-003 |
+| API-09-05 | PUT | `/notifications/read-all` | M P1 | F-NOT-003 |
+| API-09-06 | GET | `/admin/dashboard/pending` | O P0 | F-STAT-001 |
+| API-09-07 | GET | `/dashboard` | C P1 | F-STAT-003 |
+| API-09-08 | GET | `/admin/dashboard` | O P1 | F-STAT-004 |
+| API-09-09 | GET | `/admin/members` | O P1 | F-STAT-004 |
+| API-09-10 | GET | `/admin/bots` | O P1 | F-STAT-004 |
+
+## 4. 계정 및 인증 API
+
+**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec.md#21-계정) · [업무 규칙 · 2.1 계정 및 탈퇴](./business-rules.md#21-계정-및-탈퇴) · [상세설계서 · 3. 인증·인가 및 회원 관리](./detailed-design_V1.md#3-인증인가-및-회원-관리)
+
+### API-02-01 — GET `/oauth2/authorization/google` (루트)
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | 공개 P0 |
+| 요청 | OAuth 시작 |
+| 응답 및 조건 | redirect |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0) / [F-ACC-004](./functional-spec.md#f-acc-004-운영자-로그인-p0) |
+| 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 · AC-32 · AC-62 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-02-02 — GET `/login/oauth2/code/google` (루트)
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | 공개 P0 |
+| 요청 | 프레임워크 callback |
+| 응답 및 조건 | 역할별 화면 redirect |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0) / [F-ACC-004](./functional-spec.md#f-acc-004-운영자-로그인-p0) |
+| 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 · AC-32 · AC-62 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-02-03 — GET `/auth/csrf`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | 미결정 |
+| 요청 | 기존 경로 후보; 유지 여부 미결정 |
+| 응답 및 조건 | 원본 계약: 기존 경로 후보; 유지 여부 미결정 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0) |
+| 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-02-04 — GET `/me`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | MemberView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-ACC-003](./functional-spec.md#f-acc-003-필수정보-및-워크스페이스-p0) |
+| 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 · AC-62 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-02-05 — PUT `/me/profile`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | email,name,phone |
+| 응답 및 조건 | MemberView; 최초 workspace 원자 생성 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-ACC-003](./functional-spec.md#f-acc-003-필수정보-및-워크스페이스-p0) |
+| 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 · AC-62 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-02-06 — POST `/auth/logout`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | 204, 인증 및 WS 접근 차단; 구현 미결정 |
+| 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
+| 기능 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0) |
+| 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-02-07 — PATCH `/me/profile`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P1 |
+| 요청 | email,name,phone 선택 |
+| 응답 및 조건 | MemberView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-ACC-005](./functional-spec.md#f-acc-005-회원정보-수정-p1) |
+| 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-02-08 — GET `/me/withdrawal-eligibility`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P1 |
+| 요청 | 없음 |
+| 응답 및 조건 | eligible,blockers,forfeitSummary |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-ACC-006](./functional-spec.md#f-acc-006-회원-탈퇴-p1) |
+| 업무 규칙·완료 기준 | BR-ACC-02 · BR-DATA-01 · AC-48 · AC-54 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-02-09 — POST `/me/withdrawal`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P1 |
+| 요청 | agreeForfeit |
+| 응답 및 조건 | 204 또는 409; 신청 접수 및 재검증, 완료 시 JWT/STOMP 차단 |
+| 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
+| 기능 | [F-ACC-006](./functional-spec.md#f-acc-006-회원-탈퇴-p1) |
+| 업무 규칙·완료 기준 | BR-ACC-02 · BR-DATA-01 · AC-48 · AC-54 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+- P0: 클라이언트와 운영자는 공통 Google OAuth/OIDC 로그인만 사용한다. 배포 담당자가 검증된 Google 발급자 및 고유 사용자 식별자(issuer + sub)로 운영자를 사전 등록하며, 신규 계정은 클라이언트(CLIENT) 권한만 부여한다. 이메일 일치로 권한을 부여하지 않고 운영자 등록·권한 변경 API는 제공하지 않는다. 일반 이메일·비밀번호 가입 및 로그인은 이번 개발 범위에서 제외한다. 클라이언트 이메일·이름·전화번호 필수, 최초 로그인 후 누락 정보 입력 및 완료 시 워크스페이스 중복 없이 생성.
+- P0: 클라이언트당 워크스페이스 하나, 워크스페이스당 여러 챗봇. 비회원은 서비스 소개·공통 로그인 화면 접근 가능.
+- P1: 회원정보 수정, 탈퇴 신청 및 서비스 이용 종료. 진행 중인 업무 및 환불 가능한 충전 건 처리 후 서비스 이용을 종료한다. 환불 불가 잔여 토큰은 포기 동의를 받는다. 모든 소유 챗봇을 강제 비활성화하고 설치 코드 이용 및 계정 접근을 차단한다. 기존 발급 JWT를 이용한 관리 API 및 STOMP 접근도 차단한다. 탈퇴 신청 전 확인창에 철회 불가를 안내하고 최종 확인 시에만 접수한다. 신청 후 철회할 수 없다. 접수 후 신규 제작·교체·충전을 제한하되 기존 서비스와 방문자 질문은 다른 이용 제한 조건에 따라 유지한다. 기존 업무·환불·로그인·마이페이지·문의·내역 조회는 완료 전까지 허용한다.
+- P3: 탈퇴 데이터 삭제·비식별화 자동화, 법정 보존 데이터 분리 자동화, 백업 복원 시 삭제 데이터 재처리 및 재가입 정책. 실제 개인정보 처리 의무는 개발 우선순위와 별개로 준수한다.
+- P3: 일반 회원가입·로그인, 이메일 인증 및 비밀번호 재설정 제외.
+
+## 5. 제작·자료·견적 API
+
+**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec.md#22-신청자료) · [상세설계서 · 4. 제작·자료 제출·견적](./detailed-design_V1.md#4-제작자료-제출견적) · [ERD · 4.8 `production_jobs` — APP/REP](./erd_V1.md#48-production_jobs--apprep) · [기능명세서 · 2.3 견적](./functional-spec.md#23-견적) · [업무 규칙 · 2.4 견적](./business-rules.md#24-견적) · [ERD · 4.11 `quotes` — QUO](./erd_V1.md#411-quotes--quo)
+
+### API-03-01 — POST `/production-jobs`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | {} |
+| 응답 및 조건 | JobView,roomId (자동 생성); 진행 INITIAL 존재 시 409 INITIAL_JOB_EXISTS |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-001](./functional-spec.md#f-app-001-제작-신청-p0) |
+| 업무 규칙·완료 기준 | BR-SUB-01 · AC-38 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-02 — GET `/production-jobs`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | status,kind,cursor,limit |
+| 응답 및 조건 | JobView 목록(소유/전체) |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-007](./functional-spec.md#f-app-007-운영자-제작-상세-p0) / [F-APP-001](./functional-spec.md#f-app-001-제작-신청-p0) |
+| 업무 규칙·완료 기준 | BR-APP-01 · AC-65 · BR-SUB-01 · AC-38 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-03 — GET `/production-jobs/{jobId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | JobDetail (역할별 필드) |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-007](./functional-spec.md#f-app-007-운영자-제작-상세-p0) |
+| 업무 규칙·완료 기준 | BR-APP-01 · AC-65 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-04 — POST `/production-jobs/{jobId}/submission-request`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | {} |
+| 응답 및 조건 | JobView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-002](./functional-spec.md#f-app-002-자료-제출-요청-p0) |
+| 업무 규칙·완료 기준 | BR-SUB-01 · AC-38 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-05 — POST `/production-jobs/{jobId}/submissions`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | multipart file,metadata |
+| 응답 및 조건 | SubmissionView,roomId |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-003](./functional-spec.md#f-app-003-자료-제출-p0) / [F-APP-005](./functional-spec.md#f-app-005-보완-요청재제출-p0) |
+| 업무 규칙·완료 기준 | BR-SUB-02 · BR-SUB-03 · BR-SUB-04 · AC-1 · AC-38 · AC-39 · BR-GEN-05 · AC-41 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-06 — GET `/production-jobs/{jobId}/submissions`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | cursor |
+| 응답 및 조건 | SubmissionView 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-004](./functional-spec.md#f-app-004-자료-조회검토-p0) |
+| 업무 규칙·완료 기준 | BR-SUB-03 · BR-OPS-02 · AC-39 · AC-68 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-07 — GET `/submissions/{submissionId}/file`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | url,expiresAt (5분; 소유/업무 검증) |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-004](./functional-spec.md#f-app-004-자료-조회검토-p0) |
+| 업무 규칙·완료 기준 | BR-SUB-03 · BR-OPS-02 · AC-39 · AC-68 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-08 — PUT `/submissions/{submissionId}/test-questions`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | questions[{id?,text,kind,expectedPages,enabled}] |
+| 응답 및 조건 | 질문 목록; 검토 중/결제 후 보완 검토 중/검수 중, 실행 중 제외 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-004](./functional-spec.md#f-app-004-자료-조회검토-p0) / [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) |
+| 업무 규칙·완료 기준 | BR-SUB-03 · BR-OPS-02 · AC-39 · AC-68 · BR-GEN-02 · AC-7 · AC-8 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-09 — POST `/production-jobs/{jobId}/revision-request`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | reason |
+| 응답 및 조건 | JobView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-005](./functional-spec.md#f-app-005-보완-요청재제출-p0) / [F-GEN-009](./functional-spec.md#f-gen-009-결제-후-보완-p0) |
+| 업무 규칙·완료 기준 | BR-SUB-03 · BR-GEN-05 · AC-39 · AC-41 · AC-67 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-10 — POST `/production-jobs/{jobId}/paid-revision-complete`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | submissionId |
+| 응답 및 조건 | runId,status (202); PAID_REVISION_REVIEW만 |
+| 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
+| 기능 | [F-GEN-009](./functional-spec.md#f-gen-009-결제-후-보완-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-05 · AC-41 · AC-67 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-11 — POST `/production-jobs/{jobId}/cancel`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | reason(선택) |
+| 응답 및 조건 | JobView; 결제 전만 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-APP-006](./functional-spec.md#f-app-006-신청-취소-p0) |
+| 업무 규칙·완료 기준 | BR-QTE-02 · BR-PAY-02 · AC-41 · AC-49 · AC-63 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-12 — POST `/production-jobs/{jobId}/quotes`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | submissionId,amount,reason |
+| 응답 및 조건 | QuoteView; 검토 완료/새 견적 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-QUO-001](./functional-spec.md#f-quo-001-견적-등록-p0) / [F-QUO-003](./functional-spec.md#f-quo-003-견적-변경만료재안내-p0) |
+| 업무 규칙·완료 기준 | BR-QTE-01 · AC-2 · AC-3 · BR-QTE-02 · BR-QTE-03 · BR-PAY-02 · AC-40 · AC-63 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-13 — GET `/production-jobs/{jobId}/quotes`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | QuoteView 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-QUO-003](./functional-spec.md#f-quo-003-견적-변경만료재안내-p0) |
+| 업무 규칙·완료 기준 | BR-QTE-02 · BR-QTE-03 · BR-PAY-02 · AC-3 · AC-40 · AC-63 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-14 — POST `/quotes/{quoteId}/agree`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | {} |
+| 응답 및 조건 | QuoteView; 최신 유효 견적만 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-QUO-002](./functional-spec.md#f-quo-002-견적-동의-p0) |
+| 업무 규칙·완료 기준 | BR-QTE-01 · BR-QTE-02 · AC-40 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-03-15 — POST `/bots/{botId}/replacement-jobs`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P1 |
+| 요청 | {} |
+| 응답 및 조건 | JobView,roomId; 기존 방 재사용 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-REP-001](./functional-spec.md#f-rep-001-pdf-교체-신청-p1) |
+| 업무 규칙·완료 기준 | BR-REP-01 · AC-43 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+- P0: 제작 신청 즉시 상담방 자동 생성. 1:1 상담 필수. 운영자 제출 요청 이후에만 전용 제출 페이지 접근 가능.
+- P0: 텍스트형 PDF 1개, 최대 20MB·100페이지, 실제 PDF 파일 형식 및 텍스트 추출 가능 여부 검사. 사이트명, 공식 연락처 또는 문의 링크, 테스트 질문 5개 이상을 함께 제출한다. OCR은 제외.
+- P0: 제출 완료 후 기존 채팅방으로 복귀한다. 운영자는 PDF 및 제출 정보를 조회하고 테스트 질문을 추가·수정할 수 있다. PDF 본문은 운영자가 직접 수정하지 않는다.
+- P0: 최초 제출 후 운영자 보완 요청이 있을 때만 재제출 가능. 보완 사유 직접 입력 및 재제출 버튼 제공. 횟수 제한 없음. 모든 제출본과 정보 이력 보존. 검토 완료 후 견적 등록. 결제 전 미확정 주문이 없는 경우 클라이언트 신청 취소 가능.
+- PDF 원본은 비공개 S3, DB에는 키·파일명·크기·쪽수·SHA-256·시각 등 메타데이터 저장.
+- P0: 진행 중 최초 제작은 워크스페이스당 한 건만 허용하며 기존 챗봇 관리는 가능하다. 발급 챗봇이 없으면 빈 목록을 안내한다. 최초 신청은 workspace 락 아래 INITIAL 비종료 작업 조회 후 bot/room/job 원자 생성. 진행 중이면 409 INITIAL_JOB_EXISTS 및 본인 기존 jobId 안내. COMPLETED/CANCELED/REFUNDED만 종료로 간주. 교체는 별도 bot 단위 제한.
+- 공식 문의처는 연락처 텍스트 또는 절대 HTTP/HTTPS URL 중 하나 이상 필수이며 프론트엔드·백엔드에서 검증한다. 전화번호·이메일은 텍스트로 입력하며 서버에서 URL을 호출하지 않는다.
+
+- P0: 운영자가 최종 금액과 산정 사유를 직접 등록한다. 고정 가격표는 추후 확정. 견적은 검토한 제출 버전과 연결한다.
+- P0: 채팅방 견적 카드 및 사이트 알림. 별도 견적 동의 후 결제 가능. 견적 유효기간 7일, 만료 시 업무 카드의 견적 재안내 요청 버튼으로 기존 상담 메시지 전송(별도 API·요청 상태 없음), 운영자가 새 견적 등록 후 클라이언트 재동의.
+- P0: 결제 전(진행 결제 없음) 견적 협의 및 자료 변경 시 기존 견적 무효화, 이력 보존, 최신 유효 견적만 결제 가능. 자료 변경 시 재검토 후 새 견적 등록. 새 견적은 다시 동의하도록 한다.
+
+
+## 6. 결제 및 PG API
+
+**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec.md#24-결제) · [업무 규칙 · 2.5 결제](./business-rules.md#25-결제) · [상세설계서 · 6. 결제 및 PG 연동](./detailed-design_V1.md#6-결제-및-pg-연동)
+
+### API-04-01 — POST `/quotes/{quoteId}/payment-orders`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | {} |
+| 응답 및 조건 | OrderView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-PAY-001](./functional-spec.md#f-pay-001-제작-주문-및-결제-p0) / [F-REP-002](./functional-spec.md#f-rep-002-교체-견적결제생성-p1) |
+| 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-3 · AC-4 · AC-63 · BR-REP-01 · BR-REP-02 · AC-26 · AC-43 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-04-02 — GET `/token-products`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | products[{code,quantity,amount,currency}] |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-TOK-002](./functional-spec.md#f-tok-002-충전-p0) |
+| 업무 규칙·완료 기준 | BR-TOK-03 · AC-24 · AC-51 · AC-52 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-04-03 — POST `/bots/{botId}/token-orders`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | productCode |
+| 응답 및 조건 | OrderView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-TOK-002](./functional-spec.md#f-tok-002-충전-p0) |
+| 업무 규칙·완료 기준 | BR-TOK-03 · AC-24 · AC-51 · AC-52 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-04-04 — GET `/payment-orders/{orderId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | OrderView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-PAY-001](./functional-spec.md#f-pay-001-제작-주문-및-결제-p0) / [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) |
+| 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-3 · AC-4 · AC-63 · BR-PAY-03 · AC-47 · AC-67 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-04-05 — POST `/payment-orders/{orderId}/confirm`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | {paymentToken?} |
+| 응답 및 조건 | OrderView (수동 승인 요청 또는 기존 결과 대조; 202 미확정; 정확한 공급자 필드 검증 조건) |
+| 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
+| 기능 | [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec.md#f-pay-005-지연-결제-복구-p0) |
+| 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-4 · AC-5 · AC-24 · AC-63 · AC-63b · BR-REF-03 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-04-06 — POST `/webhooks/portone`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | S P0 |
+| 요청 | 원문+서명 헤더 |
+| 응답 및 조건 | 2xx 수신/중복; 검증 실패 4xx, 일시 실패 5xx |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec.md#f-pay-005-지연-결제-복구-p0) |
+| 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-4 · AC-5 · AC-24 · AC-63 · AC-63b · BR-REF-03 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-04-07 — GET `/payments`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | cursor,limit; P1 kind,status,기간 |
+| 응답 및 조건 | PaymentView 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) / [F-PAY-004](./functional-spec.md#f-pay-004-전체-결제환불-내역-p1) |
+| 업무 규칙·완료 기준 | BR-PAY-03 · AC-47 · AC-67 · BR-PAY-01 · BR-PAY-02 · AC-29 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-04-08 — GET `/payments/{paymentId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | PaymentView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) |
+| 업무 규칙·완료 기준 | BR-PAY-03 · AC-47 · AC-67 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-04-09 — POST `/admin/payment-orders/{orderId}/reconcile`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | {} |
+| 응답 및 조건 | OrderView; 서버 조회만 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec.md#f-pay-005-지연-결제-복구-p0) |
+| 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-4 · AC-5 · AC-24 · AC-63 · AC-63b · BR-REF-03 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+- P0: 운영자가 최종 금액과 산정 사유를 직접 등록한다. 고정 가격표는 추후 확정. 견적은 검토한 제출 버전과 연결한다.
+- P0: 채팅방 견적 카드 및 사이트 알림. 별도 견적 동의 후 결제 가능. 견적 유효기간 7일, 만료 시 업무 카드의 견적 재안내 요청 버튼으로 기존 상담 메시지 전송(별도 API·요청 상태 없음), 운영자가 새 견적 등록 후 클라이언트 재동의.
+- P0: 결제 전(진행 결제 없음) 견적 협의 및 자료 변경 시 기존 견적 무효화, 이력 보존, 최신 유효 견적만 결제 가능. 자료 변경 시 재검토 후 새 견적 등록. 새 견적은 다시 동의하도록 한다.
+- P0: 포트원 V2 테스트 결제, 카드 및 간편결제 목표. 유효기간 내 실패 결제 재시도 가능. 서버에서 주문·금액·통화·완료 상태 확인, 검증된 웹훅과 콜백의 공통 확정 로직, 중복 처리 방지.
+- P0: 최초 제작·토큰 충전 결제. P1: PDF 교체 결제, 결제·환불 내역 조회. 환불 신청에 필요한 최소 결제 조회(상품·유형·일시·금액·상태·환불 가능 여부 및 신청 진입)는 P0에 포함한다.
+- P0: 유효 견적에 동의한 주문의 결제 유효시간은 초기 30분이다. PG 결과 확정 전 견적 변경·신청 취소를 제한한다. 포트원 V2 수동 승인(선택 PG 채널 기술 검증 조건)을 사용한다. 서버가 유효 주문을 잠금 내 검증하고 expires_at 이하 시각에 승인 처리를 확정·기록한 뒤 락 밖에서 승인 API를 호출한다. 해당 승인에 대한 PG 성공 및 거래 정보 일치 확인 시 정상 반영한다(웹훅 지연 무관). 유효한 승인 확정 기록 없이 승인된 지연 결제는 결제 기록만 남기고 제작·충전 미반영, LATE_PAID 및 LATE_PAYMENT 환불 요청을 중복 없이 등록하고 운영자에게 알린다. 활성 운영자 승인 후 전액 환불하며 반려·고객 취소 불가. 환불 완료 확인 전 동일 제작·교체 작업 및 동일 챗봇 충전의 해당 범위 신규 결제 차단. 다른 챗봇은 허용한다. UNKNOWN은 대조만, 확정 실패만 재시도. 미확정 주문은 시간만으로 종료하지 않는다. 환불 완료 후 유효 견적이면 재결제, 아니면 새 견적; 충전은 새 주문. PG 지원 미확인 또는 미지원 시 구현 보류 및 대체 정책 별도 승인.
+지연 결제 발생 시 고객에게 미반영 및 환불 대기 안내, 운영자에게 승인 필요 알림을 제공한다. 환불 완료 전 해당 결제 버튼을 제한하고 운영자 환불 상세에서 승인·대조·확정 실패 재시도를 제공하되 반려는 제공하지 않는다.
+- 웹훅 RECEIVED/PROCESSING/PROCESSED/FAILED 상태 분리, 미완료 재처리(재기동 PROCESSING 복구), 성공 반영과 처리 완료 동일 TX.
+- 결제 조회 productName은 주문 스냅샷을 제공한다.
+
+## 7. RAG 생성·검수 API
+
+**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec.md#25-rag-생성검수) · [업무 규칙 · 2.6 RAG 생성 및 검수](./business-rules.md#26-rag-생성-및-검수) · [상세설계서 · 7. RAG 생성 및 자동 테스트](./detailed-design_V1.md#7-rag-생성-및-자동-테스트)
+
+### API-05-01 — GET `/production-jobs/{jobId}/generation-runs`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | cursor |
+| 응답 및 조건 | GenerationRun 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-GEN-001](./functional-spec.md#f-gen-001-생성-작업-등록실행-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-03 · AC-5 · AC-11 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-02 — POST `/production-jobs/{jobId}/generation-retry`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | {chunkSize?,chunkOverlap?} |
+| 응답 및 조건 | runId,status (202) |
+| 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
+| 기능 | [F-GEN-007](./functional-spec.md#f-gen-007-실패-재시도-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-03 · AC-11 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-03 — GET `/production-jobs/{jobId}/test-runs`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | cursor |
+| 응답 및 조건 | TestRun 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-02 · AC-7 · AC-8 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-04 — GET `/test-runs/{runId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | TestRun,results |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-02 · AC-7 · AC-8 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-05 — PUT `/production-jobs/{jobId}/candidate-settings`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | retrievalSettings |
+| 응답 및 조건 | settingId; candidate_setting_id 갱신, 검수 후보만 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-GEN-006](./functional-spec.md#f-gen-006-설정-조정재테스트-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-03 · AC-9 · AC-42 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-06 — POST `/production-jobs/{jobId}/test-runs`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | {} |
+| 응답 및 조건 | runId,status (202) |
+| 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
+| 기능 | [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) / [F-GEN-006](./functional-spec.md#f-gen-006-설정-조정재테스트-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-02 · AC-7 · AC-8 · BR-GEN-03 · AC-9 · AC-42 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-07 — POST `/production-jobs/{jobId}/inspection-questions`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | question |
+| 응답 및 조건 | answer,outcome,sources[] |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-GEN-008](./functional-spec.md#f-gen-008-검수-채팅근거-조회-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-04 · AC-42 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-08 — POST `/production-jobs/{jobId}/approve`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0/P1 교체 |
+| 요청 | {manualInspectionConfirmed:true} |
+| 응답 및 조건 | JobView,botId,activeVersionId |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-GEN-010](./functional-spec.md#f-gen-010-최초-최종-승인-p0) / [F-REP-003](./functional-spec.md#f-rep-003-교체-승인버전-전환-p1) |
+| 업무 규칙·완료 기준 | BR-GEN-04 · AC-10 · AC-19 · AC-42 · BR-REP-02 · AC-26 · AC-43 · AC-44 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-09 — POST `/production-jobs/{jobId}/impossible`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | reason |
+| 응답 및 조건 | JobView,refundRequestId |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-GEN-011](./functional-spec.md#f-gen-011-제작-불가-판정-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-05 · BR-REF-06 · AC-64 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-05-10 — POST `/production-jobs/{jobId}/impossible-withdrawal`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | reason |
+| 응답 및 조건 | JobView; PG 시작 전만 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-GEN-011](./functional-spec.md#f-gen-011-제작-불가-판정-p0) |
+| 업무 규칙·완료 기준 | BR-GEN-05 · BR-REF-06 · AC-64 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+- P0: 결제 검증 후 자동 생성 작업 한 건 등록. PDF 페이지 보존 추출, 조항·번호 제목·Q/A 파싱, 길이 기반 대체 청킹, 제목 경로·페이지 메타데이터, 임베딩 및 키워드 색인.
+- P0: 의미 기반 코사인 검색(Dense) + 키워드 검색(Sparse, MySQL FULLTEXT ngram) + 가중 검색 순위 결합(RRF). 고객별 활성 지식 버전 격리. 임계값은 평가로 결정하고 운영자가 조정 가능.
+- P0: 자동 테스트는 아래 세 기준 모두 충족해야 통과. LLM 생성 호출 및 서비스 토큰 차감 없음(임베딩 API 호출은 가능).
+
+| 자동 테스트 | 통과 기준 |
+|---|---|
+| 고객 테스트 질문 | 활성 질문 중 80% 이상이 실제 검색 근거 판정 통과 및 상위 3개 청크의 예상 근거 페이지 포함 |
+| 범위 밖 질문(운영자가 제출 자료별 정확히 2개 지정) | 2개 모두 근거 부족(FALLBACK, 문의처 안내) 판정 |
+| 추출 실패 페이지 | 전체의 10% 이하 |
+
+- 추출 실패는 빈 텍스트 또는 추출 오류를 포함한다. 빈 페이지·이미지·스캔 페이지도 포함하며 텍스트 추출 가능한 표는 성공으로 본다. 분모는 전체 페이지이며 OCR은 제외한다.
+
+- P0: 자동 테스트 미통과 시 운영자 검색 설정 조정 및 재테스트. 청크 변경 시 재생성. 생성 실패 시 운영자 알림 및 수동 재시도. 작업·설정·테스트 이력 보존.
+- 사용자 시나리오 및 업무 규칙 [BR-GEN-02](./business-rules.md#26-rag-생성-및-검수) / 자동 테스트 판정 / 기능명세서 [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) / [`AC-7`](./prd_V1.md#ac-7): 운영자가 최신 제출 PDF의 각 활성 고객 테스트 질문에 기대 근거 페이지(1부터 시작, 복수 가능)를 지정한다. 실제 검색과 동일한 근거 판정 및 최종 상위 3개 청크 중 기대 페이지와 page_start~page_end가 하나라도 겹치면 해당 질문 PASS로 판정한다. 전체 활성 고객 질문 5개 이상, 기대 페이지 누락 시 테스트 준비 불가. 검색 통과율 80% 이상, 범위 밖 2/2 FALLBACK, 추출 실패율 10% 이하 모두 충족해야 한다. LLM 생성 및 서비스 토큰 차감 없음. 페이지 일치가 문장 정확성을 보장하지 않으므로 운영자 실제 답변 검수 필수.
+- 운영자가 최신 제출 자료 검토 시 활성 CUSTOMER 질문 5개 이상(기대 페이지 필수), OUTSIDE 질문 정확히 2개(기대 페이지 없음)를 지정. 견적 및 결제 후 보완 완료 전에 검증. 실제 검색 근거 판정과 기대 페이지 교집합으로 고객 질문 평가, 범위 밖은 근거 부족 판정 2/2. LLM 생성 및 서비스 토큰 차감 없음. 검색 오류는 통과 아님.
+- 테스트 결과 계약: test_results.question_id는 고객 질문 FK, 범위 밖 질문도 운영자 지정 질문 FK 사용. reason_code는 필수 판정 코드; 질문·기대 페이지 스냅샷과 검색 청크/페이지 증거를 보존한다.
+- 결제 후 재제출은 PAID_REVISION_REVIEW에서 담당자 검토 완료 후 기존 결제 유지, 새 생성 등록. generation-retry는 청킹 설정(길이/중첩) 선택 입력 허용, 실패 또는 검수/테스트 미통과 상태에서만, 최신 제출 기준 새 후보 생성. 진행 실행 중 중복 금지.
+- job 락 아래 테스트 실행 슬롯 1개, QUEUED/RUNNING/SUCCEEDED/FAILED(실행 상태), 품질 passed 별도. 질문 수정마다 submission.question_revision 증가, 실행 시 질문 전체 스냅샷과 revision 저장. 실행 중 수정 금지 또는 409, 재기동 시 미완료 실행 실패 처리 후 명시 재실행. 승인 시 최신 revision·지식·검색 설정·품질 통과 확인.
+- 생성 실패, 테스트 실행 실패, 품질 미통과를 구분하며 자동 반려하지 않는다. 재시작 시 미완료 생성·테스트 실행은 실패 처리하고 명시적으로 재시도한다.
+- P0: 운영자가 근거와 실제 검수 채팅을 확인한 뒤 최종 승인. 자동 테스트 통과 필수. 검수 채팅 비용은 플랫폼 부담, 클라이언트 토큰 차감 없음. 출처는 운영자 검수 화면에만 표시.
+- 후보 설정 포인터: production_jobs.candidate_setting_id는 동일 bot의 불변 bot_settings FK. 검수 설정 수정 시 새 revision과 후보 포인터를 같은 TX로 갱신한다. 운영 설정은 승인 전 변경하지 않는다. 승인 시 최신 제출·후보 지식 버전·후보 설정·최신 테스트 통과 및 담당 권한을 재검증하고 활성 포인터를 원자 변경한다. 질문/기대 페이지 변경 시 기존 테스트는 승인 근거로 사용하지 않는다.
+- 최종 승인 요청 manualInspectionConfirmed=true 필수, 담당자·후보·테스트 ID·시각 업무 이벤트 기록. 제작 불가 판정 회차 증가 및 jobId+회차 키 사용, 활성 요청 하나만 허용. 철회 후 새 판정 가능.
+- P0: 결제 후 보완 필요 시 기존 계약 범위 안에서 운영자 요청→클라이언트 재제출→추가 결제 없이 재생성. 결제 당시 견적 및 제출 자료를 기준으로 운영자가 계약 범위 초과 여부를 판단하고 사유를 기록하여 상담방으로 안내한다. 기존 계약 이행에 필요한 최종 승인 전 보완은 무료이며, 초과 요청은 별도 협의하고 임의 추가 청구하지 않는다. 별도 추가 결제 기능은 이번 범위에 포함하지 않는다.
+- 운영자가 플랫폼 귀책 제작 불가 사유를 기록하고 판정하면 제작 진행을 중단하고 환불 요청을 한 번 자동 등록하며 클라이언트에게 안내한다. 별도 운영자 승인 후에만 PG 환불을 실행한다. 최초 제작 P0, 교체 P1이며 교체 실패 시 기존 챗봇과 토큰을 유지한다.
+- 제작 불가 판정과 제작 업무 조작은 담당 운영자만 가능하다. 교체 실패 시 기존 챗봇 유지 원칙은 최초 제작 환불 정산에 포함되는 경우를 제외한다.
+- 제작 불가 자동 등록 환불은 클라이언트 임의 취소 및 운영자 일반 반려를 허용하지 않는다. PG 처리 시작 전 제작 가능성이 확인된 경우에만 운영자가 사유를 기록하여 판정을 철회하고 환불 요청을 종료한 뒤 제작을 재개한다. PG 처리 시작 후 철회 불가. PG 실패 시 제작 중단을 유지하고 대조·재처리한다. 교체 건은 기존 챗봇과 토큰을 유지한다.
+- P0: 승인 즉시 챗봇 활성화, 설치 코드 발급, 기본 토큰 100개 최초 1회 지급 및 사이트 알림. 재시작 시 중단 생성 작업 실패 처리 후 수동 재시도.
+
+## 8. 챗봇 관리 및 위젯 API
+
+**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec.md#26-설치질문) · [업무 규칙 · 2.7 챗봇 설치 및 방문자 질문](./business-rules.md#27-챗봇-설치-및-방문자-질문) · [상세설계서 · 9. 방문자 질문 및 멀티 턴](./detailed-design_V1.md#9-방문자-질문-및-멀티-턴)
+
+### API-06-01 — GET `/bots`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | cursor |
+| 응답 및 조건 | BotView 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-001](./functional-spec.md#f-bot-001-챗봇-목록상태-p0) |
+| 업무 규칙·완료 기준 | BR-APP-01 · AC-18 · AC-65 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-02 — GET `/bots/{botId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | BotView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-001](./functional-spec.md#f-bot-001-챗봇-목록상태-p0) |
+| 업무 규칙·완료 기준 | BR-APP-01 · AC-18 · AC-65 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-03 — GET `/bots/{botId}/installation`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | publicId,scriptCode,origins |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-002](./functional-spec.md#f-bot-002-설치-코드안내-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-01 · AC-18 · AC-34 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-04 — GET `/bots/{botId}/origins`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | origin 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-003](./functional-spec.md#f-bot-003-허용-도메인-관리-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-01 · BR-OPS-02 · AC-12 · AC-58 · AC-68 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-05 — POST `/bots/{botId}/origins`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | origin |
+| 응답 및 조건 | id,origin |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-003](./functional-spec.md#f-bot-003-허용-도메인-관리-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-01 · BR-OPS-02 · AC-12 · AC-58 · AC-68 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-06 — DELETE `/bots/{botId}/origins/{originId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | 204 |
+| 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
+| 기능 | [F-BOT-003](./functional-spec.md#f-bot-003-허용-도메인-관리-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-01 · BR-OPS-02 · AC-12 · AC-58 · AC-68 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-07 — PUT `/bots/{botId}/activation`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | active:boolean |
+| 응답 및 조건 | BotView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-006](./functional-spec.md#f-bot-006-활성화비활성화-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-04 · AC-52 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-08 — PATCH `/bots/{botId}/settings`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P1 |
+| 요청 | siteName,contactText,contactUrl,botName,color,welcomeMessage |
+| 응답 및 조건 | BotView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-007](./functional-spec.md#f-bot-007-기본정보디자인-수정-p1) |
+| 업무 규칙·완료 기준 | BR-BOT-07 · AC-25 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-11 — GET `/widget/loader.js` (루트)
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | V P0 |
+| 요청 | 정적 JS |
+| 응답 및 조건 | 원본 계약: 정적 JS |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-010](./functional-spec.md#f-bot-010-방문자-위젯-ui-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-06 · AC-66 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-12 — GET `/widget/{publicId}` (루트)
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | V P0 |
+| 요청 | iframe HTML, 동적 CSP frame-ancestors |
+| 응답 및 조건 | 원본 계약: iframe HTML, 동적 CSP frame-ancestors |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-010](./functional-spec.md#f-bot-010-방문자-위젯-ui-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-06 · AC-66 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-13 — POST `/widget/{publicId}/sessions`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | V P0 |
+| 요청 | parentOrigin |
+| 응답 및 조건 | token,expiresAt,publicSettings |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-004](./functional-spec.md#f-bot-004-위젯-인증요청-제한-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-01 · BR-BOT-02 · AC-12 · AC-18 · AC-33 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-14 — POST `/widget/{publicId}/questions`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | V P0 |
+| 요청 | Bearer + QuestionRequest |
+| 응답 및 조건 | QuestionResponse |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-BOT-005](./functional-spec.md#f-bot-005-자료-기반-답변-처리-p0) / [F-BOT-008](./functional-spec.md#f-bot-008-제한형-멀티-턴-p0) / [F-BOT-009](./functional-spec.md#f-bot-009-임시-맥락-관리-p0) / [F-BOT-011](./functional-spec.md#f-bot-011-동시-ai-처리-제한-p0) / [F-TOK-003](./functional-spec.md#f-tok-003-예약확정반환-p0) / [F-STAT-002](./functional-spec.md#f-stat-002-질문-결과-기록-p0) |
+| 업무 규칙·완료 기준 | BR-BOT-03 · BR-OPS-02 · AC-13 · AC-14 · AC-16 · AC-17 · AC-21 · AC-66 · AC-68 · BR-BOT-05 · AC-59 · AC-69 · AC-60 · BR-BOT-02 · AC-33 · AC-55 · AC-55a · BR-TOK-01 · BR-TOK-02 · BR-STAT-01 · AC-30 · AC-54 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+- P0: 방문자 위젯 열기·닫기, 환영 메시지, 질문 입력·전송, 응답 대기·답변·오류·토큰 부족 및 문의처 표시.
+- P0: 동일 웹페이지에는 챗봇 종류와 무관하게 최초 정상 초기화된 위젯 하나만 유지한다. 다른 페이지·사이트는 허용한다.
+- P0: 소유자에게 설치 코드 복사·설치 안내·개발자 전달 안내 제공. 공통 JS 로더 + 공개 ID + iframe. 공개 ID로 관리 API 접근 불가. 챗봇당 여러 허용 도메인, 클라이언트 직접 등록·수정·삭제. CSP frame-ancestors 등으로 허용 도메인 제한.
+- P0: 쿠키 없는 단기 위젯 인증 토큰, 질문 앞뒤 공백 제거 후 최대 500자(내부 공백·줄바꿈 포함), 빈 입력 및 초과 입력은 잘라내지 않고 거절하며 미차감. 프론트엔드·백엔드 동일 검증, 제한형 멀티 턴 기반. 위젯 분당 10회·IP 분당 30회, 토큰 발급 API도 IP 제한. 방문자 질문 원문 및 답변 이력은 서버 DB·로그에 저장하지 않는다(P2 제한적 캐시 예외).
+- P0: 활성 상태와 가용 토큰 확인, 활성 자료 버전 내 검색, 근거 부족 시 공식 문의처 안내. 유효 답변 생성 전 토큰 예약, 인용 ID 검증 성공 시 확정 차감, 실패 시 반환. 공식 문의처는 설정에서 조회. 외부 API 호출은 DB 트랜잭션 밖에서 수행.
+- P0: 클라이언트 직접 활성화·비활성화. 토큰 부족 또는 환불 상태 등 서비스 제한을 우회할 수 없다. 방문자에게 출처 표시하지 않음. 클라이언트 미리보기 미제공.
+- P1: 사이트명·공식 문의처·챗봇 이름·대표 색상·환영 메시지 수정 즉시 반영. 도메인 수정은 P0.
+
+- P0: 비로그인 제한형 멀티 턴. 최근 대화 맥락을 이용해 후속 질문을 독립적인 검색 질문으로 재구성(Query Rewriting)하고 기존 RAG를 재사용한다. 이전 대화는 의도 파악에만 활용하며 답변 근거는 현재 활성 지식 자료에서 검색한다. 정상 답변당 1토큰 정책 유지.
+- 최근 5개 문답을 React 메모리에 임시 보관하고 새로고침·새 대화 시작 시 초기화, 동일 페이지 위젯 접기/열기 시 유지한다. 정상 답변 및 근거 부족 안내만 포함하며 토큰 부족·오류·빈도 및 동시 처리 제한은 제외한다. 서버는 맥락 길이·형식을 제한하고 신뢰하지 않는 입력으로 처리한다. 방문자 계정·영구 대화 이력 테이블은 추가하지 않는다. 재구성 실패 대응은 기술 검증 후 확정한다.
+- 질문 시작 시 활성 지식 버전 및 답변 설정을 고정하고 신규 질문부터 변경을 적용한다. 응답 전달 실패 : 정상 답변과 차감 커밋 후 네트워크 전달 실패는 차감 유지. 동일 요청 재호출은 중복 차감 금지, 원문 미저장으로 답변 재생 불가. 생성 실패·예약 만료는 반환, 늦은 결과 확정 금지.
+- 질문 키는 botId+requestKey 범위, bot 잠금 아래 예약/결과 양쪽 조회 및 최종 결과 원자 기록. 원문 재생 없음.
+
+마이페이지에서 교체 신청 → 최초 제작 상담방 재사용 → 상담 및 자료 요청 → 전용 페이지 제출·복귀 → 검토·보완 → 새 견적·동의 → 별도 결제 → 자동 생성·테스트 → 운영자 승인 → 활성 지식 버전 전환.
+
+- 교체마다 추가 결제 필수. 운영자가 견적 산정. 동일 교체 계약 내 보완은 추가 결제 없음.
+- 누적 교체 횟수 제한 없음, 챗봇당 동시에 한 건만 진행. 최초 상담방은 재사용하되 작업·견적·결제 이력은 구분한다.
+- 교체 승인 전에는 기존 버전으로 답변(활성화·잔액 등 조건 충족 시). 승인 후 같은 공개 ID와 설치 코드에서 새 버전 사용. 기존 토큰 유지, 기본 토큰 추가 지급 없음.
+- 실패 시 기존 챗봇 유지, 보완 및 재제출 가능. 플랫폼 귀책으로 완료 불가 시 교체 결제 전액 환불. 이전 버전은 보존하며 복원 및 챗봇 삭제 기능은 P3.
+- 교체 승인 시 bot 락 아래 최신 운영 설정의 siteName/contactText/contactUrl/botName/color/welcomeMessage와 검수 후보 검색 설정을 병합하여 새 불변 setting revision 생성, 활성 지식과 함께 전환. 교체 제출의 사이트명·문의처는 검토 자료이며 최신 운영 표시값을 덮어쓰지 않는다. 최초 승인에는 제출값 사용. 검색 설정이 달라지면 재테스트 필수, 표시값만 변경되면 검색 테스트 유효. 질문 시작 스냅샷 유지.
+
+기존 RDS MySQL에 일치 기반 답변 캐시를 추가한다. 별도 DB 또는 Redis 불필요. 질문 원문 미저장, 질문 해시와 답변만 제한적 저장 허용. 최대 7일 보관, 자료·답변 관련 설정 변경 즉시 무효화. 챗봇 및 활성 지식 버전별 격리. 정상 캐시 답변도 1토큰 차감하며 권한·활성 상태·요청 제한·잔액 검사를 우회하지 않는다. 맥락에 독립적이고 개인정보가 없는 재사용 가능한 정상 답변만 캐싱한다. 새 대화의 독립적인 첫 질문 중 적합한 질문으로 제한한다. 맥락 의존 질문은 캐시 조회·저장 없이 RAG 처리한다. 재구성 질문 기반 및 의미 기반 캐싱은 P3. 개인정보 포함 답변 저장 방지, 해시 보호, 무효화 경합은 [상세설계서](./detailed-design_V1.md)에서 검토한다.
+
+## 9. 토큰 API
+
+**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec.md#28-토큰) · [업무 규칙 · 2.9 서비스 토큰](./business-rules.md#29-서비스-토큰) · [상세설계서 · 10. 토큰 및 동시성 제어](./detailed-design_V1.md#10-토큰-및-동시성-제어)
+
+### API-06-09 — GET `/bots/{botId}/wallet`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | WalletView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-TOK-005](./functional-spec.md#f-tok-005-잔액-및-거래-이력-p0) |
+| 업무 규칙·완료 기준 | BR-TOK-02 · AC-29 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-06-10 — GET `/bots/{botId}/token-ledger`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0 |
+| 요청 | cursor |
+| 응답 및 조건 | LedgerView 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-TOK-005](./functional-spec.md#f-tok-005-잔액-및-거래-이력-p0) |
+| 업무 규칙·완료 기준 | BR-TOK-02 · AC-29 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+- P0: 서비스 토큰은 AI 모델 과금 토큰과 별개. 정상 답변당 1개, 근거 부족·오류·검수·자동 테스트는 차감하지 않음. 기본 100개 먼저 사용, 이후 유료 충전 건 먼저 충전된 건부터 사용(FIFO). 챗봇별 지갑, 이동 불가, 유효기간 없음.
+- P0: 최초 제작 완료 후 충전 가능. 단일 상품 500개/10,000원은 임시 개발 기준. 클라이언트 수동 비활성 상태에서도 충전 가능. 충전 후 토큰 부족 제한은 자동 해제하되 이전 질문은 자동 재전송하지 않으며 방문자가 직접 재전송한다. 수동 비활성·환불 제한은 유지한다.
+- P0: 예약→확정/반환, 잔액 음수 방지, 1분마다 만료 예약 회수, 늦은 응답 중복 확정 금지. 충전·사용·반환·환불 이력 보존. 잔액 부족 시 공식 문의처 및 이용 불가 안내.
+- P1: 잔액 10개 이하 진입 및 0개 도달 시 각각 1회 사이트 알림, 충전으로 해당 기준 초과 시 재설정. 일별 사용량 조회. 운영자 직접 조정·자동 충전·구독 제외.
+충전 주문은 6장 참조.
+
+## 10. 환불 API
+
+**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec.md#29-환불) · [업무 규칙 · 2.10 환불 및 정산](./business-rules.md#210-환불-및-정산) · [상세설계서 · 11. 환불 및 정산](./detailed-design_V1.md#11-환불-및-정산)
+
+### API-07-01 — POST `/payments/{paymentId}/refund-requests`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0/P1 |
+| 요청 | reason |
+| 응답 및 조건 | RefundView; 유형 서버 결정; 정상 제작 완료 후 최초 제작비는 플랫폼 귀책 예외 심사만 허용 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-REF-001](./functional-spec.md#f-ref-001-최초-제작-환불-신청-p0) / [F-REF-004](./functional-spec.md#f-ref-004-일반-토큰-환불-p1) |
+| 업무 규칙·완료 기준 | BR-REF-01 · BR-REF-03 · BR-REF-06 · AC-47 · AC-64 · AC-47a · AC-64c · BR-REF-04 · AC-20 · AC-22 · AC-23b · AC-45 · AC-46 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-07-02 — GET `/refund-requests`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | cursor,status,kind |
+| 응답 및 조건 | RefundView 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-07-03 — GET `/refund-requests/{refundId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C/O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | RefundView,items |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) / [F-REF-003](./functional-spec.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0) |
+| 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c · BR-REF-02 · AC-22 · AC-47 · AC-23a |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-07-04 — POST `/refund-requests/{refundId}/cancel`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P0/P1 |
+| 요청 | {} |
+| 응답 및 조건 | RefundView; 승인 전 고객 신청 건만(미사용 토큰 및 제작 완료 후 플랫폼 귀책 예외 환불; 자동 등록 및 LATE_PAYMENT 제외) |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-REF-001](./functional-spec.md#f-ref-001-최초-제작-환불-신청-p0) / [F-REF-004](./functional-spec.md#f-ref-004-일반-토큰-환불-p1) |
+| 업무 규칙·완료 기준 | BR-REF-01 · BR-REF-03 · BR-REF-06 · AC-47 · AC-64 · AC-47a · AC-64c · BR-REF-04 · AC-20 · AC-22 · AC-23b · AC-45 · AC-46 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-07-05 — POST `/refund-requests/{refundId}/approve`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | {} |
+| 응답 및 조건 | RefundView (202); 승인만 기록, 실행은 정산 준비 후 별도 내부 선점; LATE_PAYMENT도 활성 운영자 승인 필수, 전액 환불 및 반려 불가 |
+| 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-07-06 — POST `/refund-requests/{refundId}/reject`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | reason |
+| 응답 및 조건 | RefundView; LATE_PAYMENT 반려 불가 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-07-07 — POST `/refund-items/{itemId}/reconcile`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | {} |
+| 응답 및 조건 | RefundItemView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-07-08 — POST `/refund-items/{itemId}/retry`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | {} |
+| 응답 및 조건 | RefundItemView (202); 최초 제작·교체 귀책 및 LATE_PAYMENT 확정 실패만; 일반 토큰 환불 제외 |
+| 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) / [F-REF-005](./functional-spec.md#f-ref-005-교체-환불-p1) / [F-PAY-005](./functional-spec.md#f-pay-005-지연-결제-복구-p0) |
+| 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c · BR-REF-01 · AC-44 · BR-PAY-02 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+환불은 최초 제작비 환불(수반 토큰 및 미완료 교체비 정산 포함), 교체비 환불, 일반 토큰 환불로 구분한다. 지연 결제 전액 환불은 별도의 거래 복구 절차이다. 정상 제작된 챗봇은 플랫폼 측 귀책으로 계약된 서비스 제공이 불가능한 경우를 제외하고 제작비를 환불하지 않는다.
+
+| 유형 | 조건 및 금액 | 우선순위 |
+|---|---|---|
+| 챗봇 생성 비용 · 최초 제작 | 플랫폼 귀책으로 완료 불가 또는 계약상 서비스 제공 불가: 전액 | P0 |
+| 토큰 구매 비용 · 예외 | 플랫폼 귀책 최초 제작 환불에 수반: 해당 챗봇 유료 충전 건별 잔여분 비례 | P0 |
+| 토큰 구매 비용 · 일반 | 전체 미사용 충전 건만 전액, 일부 사용 또는 미완료 예약 시 불가 | P1 |
+| 챗봇 생성 비용 · PDF 교체 | 플랫폼 귀책 완료 불가: 해당 추가 교체 결제만 전액, 최초 제작비·토큰 환불 없음, 기존 챗봇 및 토큰 유지 | P1 |
+| 최초 제작 환불에 수반되는 미완료 교체비 | 결제 완료·미완료 교체 비용의 미환불 전액 | P0 정산(교체 기능 P1) |
+| 지연 결제 | 혜택 미지급, 전액 환불 | P0 |
+
+- 마이페이지 결제 내역에서 사유 입력 후 신청, 운영자 승인·반려, 고객 신청 건(미사용 토큰 및 제작 완료 후 플랫폼 귀책 예외 환불)은 운영자 승인 전까지만 취소 가능(자동 등록 환불 및 지연 결제 제외). 별도 수수료 없음. 사이트 알림으로 결과 안내.
+- 일반 토큰 환불은 요청 즉시 대상 충전 건 잠금. 사용 또는 미완료 예약이 있으면 요청 제한. 승인 시 재검증. 충전 건당 성공 환불 중복 금지. 확정 실패 후 새 신청 가능. 반려·취소·PG 확정 실패 시 잠금 해제. 거래 결과 미확정 시 잠금 유지 및 PG 대조.
+- 일반 토큰 환불 실패 (P1): 일반 토큰 환불 확정 실패 시 lot 잠금 해제, 기존 요청 종료, 새 요청에서 미사용·미예약·미환불 재검증. 기존 실패 요청 retry 금지. 최초 제작·교체 귀책 환불의 실패 항목 재처리와 UNKNOWN 대조는 유지한다.
+- 최초 제작 환불 성공 시 챗봇 비활성화 및 기본 토큰 회수, 유료 잔여분 별도 충전 건별 환불. 비례액은 `내림(실결제액 × 잔여 수량 ÷ 최초 충전 수량)`을 적용하며 미환불 결제 잔액 이내. 예: 500개/10,000원 중 150개 사용 시 7,000원. 일반 환불은 같은 사례에서 불가.
+- 정상 최초 제작 완료 후 단순 변심·클라이언트 귀책은 최초 제작비 환불 불가. 플랫폼 귀책 문제로 계약상 서비스 제공 불가인 경우에만 예외적으로 기존 결제 상세에서 사유를 제출하고 운영자가 귀책을 검토하여 승인/반려한다(신규 일반 환불 기능 아님). 제작 완료 전 제작 불가 판정은 기존 자동 요청 및 별도 승인 유지. 예외 신청 접수부터 기존 최초 환불 차단·보류 규칙 적용, 반려 또는 운영자 승인 전 고객 취소 시 환불 차단만 해제하고 기존 운영 조건(수동 비활성화·토큰 잔액 등)을 유지하며 보류 업무를 재개한다. 승인 후 고객 취소 불가. 취소 후 환불 가능 조건을 재검증하여 신규 요청을 생성할 수 있다. 승인과 취소는 기존 잠금 순서 및 동일 환불 요청 행 잠금 아래 상태를 재검증하여 먼저 확정된 처리만 인정한다.
+- 최초 제작 환불 접수 즉시 신규 질문·충전·교체·일반 토큰 환불 및 기존 일반 환불 신규 승인/PG 선점 차단. 아직 PG 선점하지 않은 일반 환불은 기존 상태와 lot 잠금을 보존하여 보류한다. 이미 선점/UNKNOWN 거래는 결과 확정까지 대기하고 성공분 제외, 확정 실패 잔량 포함. 기존 예약·미확정 충전·교체 주문도 정리한다. 승인만으로 기존 요청을 종료하거나 잠금을 해제하지 않는다. 동일 payment의 미확정 환불이 있으면 새 PG 호출 금지.
+- 최초 환불 접수 시 진행 교체의 기존 상태를 보존하고 bot.refund_block으로 조작·승인·새 작업 선점을 차단한다. 이미 실행 중인 작업은 결과를 안전하게 기록하되 활성 전환 금지. 승인 후에도 종료 보류. 미확정 결제/환불 결과와 예약을 모두 정리한 뒤 최초 환불 PG 실행 시작 트랜잭션에서 미결제 교체 CANCELED, 결제 완료 미완료 교체 REFUNDING 및 비용 잔여 전액 포함(해당 환불 성공 시 REFUNDED), 보류 일반 요청 CANCELED(통합 사유) 및 잠금 이전, 정산 확정과 pg_started_at 기록을 원자 처리한다. 과거 정상 완료 교체 제외. PG 시작 전 제작 불가 판정의 적법한 철회 또는 고객 신청 건의 승인 전 취소·반려 시 환불 차단만 해제하고 기존 운영 조건을 유지하며 보류 작업 재개; 이미 확정된 외부 거래는 되돌리지 않는다.
+- 최초 환불 정산 대상은 최초 제작비 전액, 미환불 유료 잔여 토큰 비례액, 진행 중 결제 완료·미완료 교체 비용의 미환불 전액이다. 과거 정상 완료 교체 제외. 기존 예약·충전/교체 주문·진행 환불·지연 결제 취소 결과를 확정하고 성공 환불분 제외. PG 실행 시작 TX에서 미결제 교체 CANCELED, 결제 완료 미완료 교체 REFUNDING(해당 비용 환불 성공 시 REFUNDED), 과거 COMPLETED 유지. 신규 일반 환불만 차단하며 정산에 필요한 기존 PG 대조 및 지연 결제 운영자 승인 환불/확정 실패 재시도는 허용한다.
+- **확정:** PG 실행 시작은 외부 호출 시각이 아니라 `refund_requests.pg_started_at` 최초 기록 및 첫 실행 시도 선점이 커밋된 시점이다. 승인과 실행 시작을 분리한다. bot 및 관련 업무/결제/환불/지갑 행을 기존 잠금 순서로 잠그고 재검증한다. 철회가 먼저 커밋되면 실행 금지, 실행 시작이 먼저 커밋되면 철회 금지. 외부 호출은 커밋 후 수행하며 장애 시 기존 시도 대조·복구를 사용한다. 보류는 별도 종료 상태가 아니라 최초 환불 차단 조건으로 표현한다. 철회 시 원래 상태를 무조건 덮어쓰지 않고 대기 중 확정된 PG 결과 및 유효기간을 반영해 재개한다. 일반 환불 lot 잠금은 실행 시작 시 정산으로 이전하며 중간 가용화 금지.
+- 결제 건별 환불 결과와 시도 이력을 관리하고 성공 건은 재실행하지 않는다. 일반 토큰 환불을 제외한 확정 실패 건만 재처리하며 모든 대상 성공 후 완료한다.
+- PG 성공 확정 후 원장 및 잔액 반영, 중복 승인·취소 방지. 외부 호출 중 DB 락 유지 금지. 실제 상용 환불 정책의 법적 적합성 및 PG 부분 취소 지원은 별도 검증 필요.
+- 환불 승인·반려·PG 결과 대조는 모든 활성 운영자에게 허용한다. 제작 불가 자동 환불의 일반 반려 금지는 유지한다.
+- 업무별 멱등성 : 범용 멱등성 테이블 및 범용 응답 재생 보장 제외. 업무별 UNIQUE·상태 검증·트랜잭션으로 중복 반영 방지. 저장된 결과를 식별 가능한 업무만 기존 결과 반환, 그 외 상태 충돌 및 조회 안내.
+
+## 11. 상담 REST API
+
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec.md#210-상담) · [업무 규칙 · 2.11 실시간 채팅](./business-rules.md#211-실시간-채팅)
+
+### API-08-01 — GET `/support-rooms`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | cursor,type,status,limit; P1 search |
+| 응답 및 조건 | {items:RoomView[],nextCursor,hasMore}; 운영자 O13 유형별 limit=5, 최근 활동순 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-001](./functional-spec.md#f-chat-001-상담방-목록입장-p0) / [F-CHAT-006](./functional-spec.md#f-chat-006-이전-메시지검색-p1) |
+| 업무 규칙·완료 기준 | BR-CHAT-01 · AC-28 · BR-CHAT-03 · AC-50b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-08-02 — GET `/support-rooms/{roomId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | RoomView,currentCard |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-001](./functional-spec.md#f-chat-001-상담방-목록입장-p0) / [F-CHAT-004](./functional-spec.md#f-chat-004-업무-카드-p0) |
+| 업무 규칙·완료 기준 | BR-CHAT-01 · AC-28 · BR-CHAT-02 · AC-49 · AC-70 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-08-03 — GET `/support-rooms/{roomId}/messages`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | afterSeq(복구) 또는 beforeSeq(P1 이전),limit |
+| 응답 및 조건 | messages,hasMore |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-003](./functional-spec.md#f-chat-003-재접속-복구-p0) / [F-CHAT-006](./functional-spec.md#f-chat-006-이전-메시지검색-p1) |
+| 업무 규칙·완료 기준 | BR-CHAT-03 · AC-49 · AC-50a · AC-50b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-08-04 — GET `/support-rooms/{roomId}/work-events`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | cursor |
+| 응답 및 조건 | 역할별 업무 이력 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-004](./functional-spec.md#f-chat-004-업무-카드-p0) |
+| 업무 규칙·완료 기준 | BR-CHAT-02 · AC-49 · AC-70 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+#### 업무 카드 이력 조회 규칙
+
+- `GET /support-rooms/{roomId}/work-events`는 기존 상담방 접근 권한을 먼저 확인합니다. 접근할 수 없는 상담방은 `404 RESOURCE_NOT_FOUND`를 반환하며, 이 확인은 `cursor` 검증보다 먼저 수행합니다.
+- 요청자 역할은 서버 인증 정보를 기준으로 판단합니다.
+- 고객과 운영자에게 반환하는 초기 이력 유형은 `SUBMISSION_REQUESTED`, `SUBMISSION_RECEIVED`, `REVISION_REQUESTED`, `JOB_CANCELED`, `QUOTE_REGISTERED`입니다.
+- 공통 항목은 `id`, `jobId`, `type`, `fromStatus`, `toStatus`, `createdAt`입니다. `id`와 `jobId`는 문자열입니다. `fromStatus`와 `toStatus`는 항상 응답에 포함하며, 저장값이 없으면 `null`입니다.
+- 고객 응답에는 `REVISION_REQUESTED`의 `reason`만 값이 있을 때 포함합니다. 운영자 응답에는 `actorId`와 저장된 `reason`을 각각 값이 있을 때 포함합니다. 값이 없으면 항목 자체를 생략합니다.
+- `detail`과 `event_key`는 응답에서 제외합니다. `detail`의 공개 항목은 이벤트별 계약 확정 후 추가합니다.
+- 공개 범위를 먼저 적용한 뒤 `createdAt DESC, id DESC` 순서로 페이지를 분할합니다. 페이지 크기는 30건이며 `limit` 요청 값은 받지 않습니다. 첫 페이지에서는 `cursor`를 생략하고, 다음 페이지에서는 직전 응답의 불투명한 `nextCursor`를 `cursor`로 전달합니다. 다음 페이지가 없으면 `nextCursor`는 `null`입니다.
+- `cursor`는 발급한 상담방과 요청자 역할에 묶입니다. 형식이 잘못되었거나 다른 상담방 또는 다른 역할에서 발급된 `cursor`는 `400 VALIDATION_FAILED`를 반환합니다.
+- 접근 가능한 상담방에 표시할 이력이 없으면 `200 OK`와 `{"data":{"items":[],"nextCursor":null}}`를 반환합니다.
+- 이력은 읽기 전용으로 표시합니다. 카드 버튼의 활성 여부는 현재 업무 상태와 요청자 권한을 반영한 `allowedActions`를 기준으로 판단합니다.
+
+보완 요청에 대한 고객 응답 예시입니다.
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "120",
+        "jobId": "45",
+        "type": "REVISION_REQUESTED",
+        "fromStatus": "REVIEWING",
+        "toStatus": "REVISION_REQUIRED",
+        "reason": "고객 문의처를 추가해 주세요.",
+        "createdAt": "2026-12-08T03:30:00Z"
+      }
+    ],
+    "nextCursor": null
+  }
+}
+```
+
+### API-08-05 — GET `/admin/assignment-targets`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | 활성 운영자 id,name 목록 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-008](./functional-spec.md#f-chat-008-담당-운영자-이관-p0) |
+| 업무 규칙·완료 기준 | BR-CHAT-01 · AC-70 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-08-06 — POST `/support-rooms/{roomId}/transfer`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P0 |
+| 요청 | targetAdminId,reason |
+| 응답 및 조건 | RoomView; 현재 담당자만 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-008](./functional-spec.md#f-chat-008-담당-운영자-이관-p0) |
+| 업무 규칙·완료 기준 | BR-CHAT-01 · AC-70 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-08-07 — POST `/support-rooms/{roomId}/force-transfer`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | targetAdminId,reason(필수) |
+| 응답 및 조건 | RoomView; 예외 복구 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-008](./functional-spec.md#f-chat-008-담당-운영자-이관-p0) |
+| 업무 규칙·완료 기준 | BR-CHAT-01 · AC-70 |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-08-08 — POST `/support-rooms/general`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P1 |
+| 요청 | {} |
+| 응답 및 조건 | RoomView |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-007](./functional-spec.md#f-chat-007-일반-문의-생성종료-p1) |
+| 업무 규칙·완료 기준 | BR-CHAT-02 · AC-50b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-08-09 — POST `/support-rooms/{roomId}/close`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O* P1 |
+| 요청 | {} |
+| 응답 및 조건 | RoomView; 일반 문의 현재 담당자만 |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-007](./functional-spec.md#f-chat-007-일반-문의-생성종료-p1) |
+| 업무 규칙·완료 기준 | BR-CHAT-02 · AC-50b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-08-10 — PUT `/support-rooms/{roomId}/read`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P1 |
+| 요청 | lastReadSeq |
+| 응답 및 조건 | readState |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-CHAT-005](./functional-spec.md#f-chat-005-읽음미확인-수-p1) |
+| 업무 규칙·완료 기준 | BR-CHAT-03 · AC-50b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+- P0: 제작 상담방 자동 생성, PDF 교체 시 재사용. 제작·일반 상담 모두 최초 메시지 전송 또는 업무 조작 성공 시 담당 운영자 한 명만 배정한다. 비담당 운영자는 해당 상담방 및 제작 업무 조회만 가능하며 송신·업무 조작은 차단한다(환불 권한 및 강제 이관 예외). 정상 이관은 현재 담당자만 다른 활성 운영자에게 수행한다. 제작 종료 후에도 담당자와 클라이언트의 텍스트 송수신은 허용한다. 소유 클라이언트와 운영자는 조회·구독 가능, 송신은 담당자와 소유자만 가능(미배정 최초 처리 예외). 메시지 DB 저장 후 전송, 재접속 시 누락 조회 및 ID 중복 제거.
+- 강제 인계 (P0): 정상 인계는 현재 담당자만 수행한다. 장기 부재·비활성 등 예외에는 활성 운영자가 강제 인계할 수 있다. 사유 필수, 이전/신규 담당자·실행자·시각·강제 여부 감사 기록, 상담방 잠금 후 재검증. 자동 해제 금지. 담당자의 해당 상담방 마지막 성공 메시지 전송 또는 업무 카드 조작 이후 24시간 이상 경과하거나 담당 계정이 비활성인 경우에만 활성 운영자가 사유를 입력하여 강제 인계할 수 있다. 최초 배정·인계 시 기준 시각을 초기화하고 조회·읽음·로그인·실패·중복 재전송은 갱신하지 않는다. 상담방 잠금 후 서버 Clock으로 재검증하며 자동 인계는 없다.
+- 공개 읽음 커서 (P1): 담당 운영자가 읽은 위치만 클라이언트 공개 읽음 커서에 반영하며, 인계 전후 공개 커서는 감소하지 않는다. 신규 담당자의 개인 미읽음은 별도로 유지한다.
+- 위젯 응답 contactText/contactUrl nullable, 결제 조회 productName(주문 스냅샷) 제공. 공유 READ_CHANGED에는 clientVisibleReadSeq(담당 운영자가 읽은 위치) 및 operatorVisibleReadSeq(고객이 읽은 위치) 중 변경된 공개 커서만 전달, 운영자 개인 위치는 본인 REST만.
+- P0: 채팅방 목록, 텍스트 메시지만 지원, 수정·삭제 불가. 업무 카드(제출·보완·견적·동의·결제 등)는 이력 보존, 현재 유효 카드만 조작 가능. 업무 처리는 REST, 결과 전달은 STOMP 권장.
+- P1: 일반 문의방 별도 생성 및 종료, 제작 상담방은 유지. 읽음 여부·실시간 미확인 수, 최근 30개 조회 후 이전 메시지 추가 로딩, 운영자 고객명·사이트명·신청번호 검색. 온라인 상태 표시 제외.
+- P1: 클라이언트당 열린 일반 문의방 한 개만 허용하며 동시 생성도 방지한다. 기존 열린 방으로 이동하고 종료 후 새 방을 생성할 수 있다. 기간 제한 없음, 담당 운영자만 종료 가능, 제작 상담방에는 영향 없음.
+
+## 12. WebSocket/STOMP 계약
+
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec.md#210-상담) · [상세설계서 · 5. 상담 및 담당자 관리](./detailed-design_V1.md#5-상담-및-담당자-관리)
+
+
+
+- WSS `/ws`, JWT 인증 및 Origin 검증; CONNECT 전달 방식·CSRF 세부 정책 미결정. SUBSCRIBE `/topic/rooms/{roomId}` (소유/운영자), `/user/queue/chat-acks`, `/user/queue/chat-errors` (본인만). SEND `/app/rooms/{roomId}/messages`만 허용, 브로커 직접 SEND 금지. P1 읽음은 REST 후 이벤트. 인증 만료·폐기 및 탈퇴 완료 후 송수신 차단; 연결 폐기·재검증 방식은 회의 후 확정.
+- SEND body `{"clientMessageId":"uuid","text":"안녕하세요"}`. senderId/role은 Principal. 텍스트 2000자, 20회/분/회원, 프레임 16KiB 초기 제안. HTML 실행 금지. room 락→담당 검증/최초 지정→seq 할당→메시지 저장/담당 이력→커밋→발행. 동일 room/sender/clientMessageId는 기존 ack, 신규 변경 권한은 재검증. 다른 운영자 동시 전송은 ROOM_ASSIGNED_TO_OTHER.
+- 공통 이벤트 `{type,eventId,roomId,occurredAt,payload}`. MESSAGE_CREATED payload `{id,seq,senderId,senderRole,text,createdAt,clientMessageId}`; ASSIGNMENT_CHANGED `{assignedAdmin:{id,name}}`; WORK_CHANGED `{jobId}`; ROOM_CLOSED `{}`; READ_CHANGED(P1)는 공유 토픽에 개인 읽음 위치를 싣지 않고 공개 커서 변경 시 `{clientVisibleReadSeq?,operatorVisibleReadSeq?}` 중 변경된 공개 커서만 발행한다. 개인 읽음은 본인 REST 응답으로 확인한다. 업무 변경 이벤트에는 권한별 조작 데이터 넣지 않고 REST room/job 재조회. ACK `{clientMessageId,messageId,seq}`; ERROR `{clientMessageId,code,message,requestId}`. 오류는 개인 큐, 연결 자체 오류는 STOMP ERROR.
+- 재연결: 먼저 구독하고 이벤트 버퍼링→REST room 및 afterSeq 조회(페이지 끝까지)→seq 중복 제거/정렬→버퍼 적용. seq는 문자열 정수 비교. 누락/업무 이벤트 역순 시 REST 재조회. 커밋 후 발행 실패 가능, REST 복구가 기준; 내구성 브로커 보장 없음. heartbeat 10초/재접속 지수 backoff 최대 30초 제안.
+
+운영자 문의 목록은 공통 createdAt 정렬의 예외이다. 문의 목록은 제작/일반 각각 5개씩 독립 서버 페이지네이션(이전/다음 커서, 현재 페이지 표시)을 적용한다. 최근 메시지 시각 내림차순, 메시지 없는 방은 생성 시각, 동률은 방 ID 내림차순. 유형별 커서 이력 및 필터를 분리하고 채팅방 복귀 시 유지한다. 목록 실시간 이벤트 또는 재진입 시 첫 페이지 갱신, 이전 페이지는 현재 목록을 유지하고 새로고침 안내; 메시지·읽음 상태는 표시된 방만 갱신하며 중복 제거한다. 채팅방 내부 메시지 페이지네이션과 별개다. 커서는 type/status/search 및 lastActivityAt,id를 포함하여 검증한다. 기존 클라이언트 목록 기본 limit는 유지한다. 목록 갱신은 30초 폴링 및 방 복귀 시 재조회, 구독 중인 방 이벤트로 보조한다.
+
+관련 기능: F-CHAT-002, F-CHAT-003, F-CHAT-005, F-CHAT-008. 이벤트별 payload는 위 계약 적용.
+
+## 13. 알림 및 통계 API
+
+**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec.md#211-알림) · [업무 규칙 · 2.12 사이트 알림](./business-rules.md#212-사이트-알림) · [상세설계서 · 13. 알림 및 통계](./detailed-design_V1.md#13-알림-및-통계) · [기능명세서 · 2.12 통계](./functional-spec.md#212-통계) · [업무 규칙 · 2.13 대시보드 및 통계](./business-rules.md#213-대시보드-및-통계)
+
+### API-09-01 — GET `/notifications`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | cursor |
+| 응답 및 조건 | items,unreadCount |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-NOT-002](./functional-spec.md#f-not-002-알림-목록폴링-p0) |
+| 업무 규칙·완료 기준 | BR-NOT-01 · AC-57 · AC-57a |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-02 — GET `/notifications/unread-count`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | count (30초 폴링) |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-NOT-002](./functional-spec.md#f-not-002-알림-목록폴링-p0) |
+| 업무 규칙·완료 기준 | BR-NOT-01 · AC-57 · AC-57a |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-03 — POST `/notifications/acknowledge`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | ids:[string] |
+| 응답 및 조건 | 204; 실제 열람한 본인 알림만 |
+| 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
+| 기능 | [F-NOT-002](./functional-spec.md#f-not-002-알림-목록폴링-p0) |
+| 업무 규칙·완료 기준 | BR-NOT-01 · AC-57 · AC-57a |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-04 — PUT `/notifications/{id}/read`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P1 |
+| 요청 | {} |
+| 응답 및 조건 | 204 |
+| 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
+| 기능 | [F-NOT-003](./functional-spec.md#f-not-003-전체-알림읽음이동-p1) |
+| 업무 규칙·완료 기준 | BR-NOT-01 · AC-51 · AC-57b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-05 — PUT `/notifications/read-all`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P1 |
+| 요청 | {} |
+| 응답 및 조건 | 204 |
+| 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
+| 기능 | [F-NOT-003](./functional-spec.md#f-not-003-전체-알림읽음이동-p1) |
+| 업무 규칙·완료 기준 | BR-NOT-01 · AC-51 · AC-57b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-06 — GET `/admin/dashboard/pending`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | counts,workItems |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-STAT-001](./functional-spec.md#f-stat-001-운영자-대기-업무-p0) |
+| 업무 규칙·완료 기준 | BR-APP-01 · AC-57 · AC-65 · AC-57a |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-07 — GET `/dashboard`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | C P1 |
+| 요청 | botId(선택),period |
+| 응답 및 조건 | bots,ongoingJobs,dailyUsage,outcomes |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-STAT-003](./functional-spec.md#f-stat-003-클라이언트-대시보드-p1) |
+| 업무 규칙·완료 기준 | BR-STAT-01 · BR-STAT-02 · AC-29 · AC-30 · AC-57b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-08 — GET `/admin/dashboard`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P1 |
+| 요청 | period,granularity(day/week/month) |
+| 응답 및 조건 | members,bots,payments,refunds,top10,outcomes,usageSeries[{startDate,tokens}] |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
+| 업무 규칙·완료 기준 | BR-STAT-01 · BR-STAT-02 · AC-29 · AC-30 · AC-57b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-09 — GET `/admin/members`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P1 |
+| 요청 | cursor,limit |
+| 응답 및 조건 | items[{id,name,status}],nextCursor,hasMore |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
+| 업무 규칙·완료 기준 | BR-STAT-01 · BR-STAT-02 · AC-29 · AC-30 · AC-57b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### API-09-10 — GET `/admin/bots`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P1 |
+| 요청 | cursor,limit |
+| 응답 및 조건 | items[{id,name,status,workspaceId,usedTokens}],nextCursor,hasMore |
+| 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
+| 기능 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
+| 업무 규칙·완료 기준 | BR-STAT-01 · BR-STAT-02 · AC-29 · AC-30 · AC-57b |
+
+공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
+
+### 공통 처리 계약
+
+사이트 알림만 지원. 이메일 발송·SMTP·재시도 제외. 회원 이메일 정보는 유지.
+
+| 수신자 | 발생 조건 |
+|---|---|
+| 운영자 | 신규 제작·교체 신청, 자료 제출 완료, 생성 실패, 자동 테스트 미통과, 환불 신청 |
+| 클라이언트 | 자료 제출·보완 요청, 견적 안내·만료, 결제 완료, 제작·교체 완료, 토큰 부족 기준 도달, 환불 결과 |
+
+- P0: 핵심 업무 알림, 공통 헤더 아이콘·미확인 개수·목록, 30초 REST 폴링. P1: 전체 알림 항목, 개별·전체 읽음, 관련 화면 이동. 채팅 미확인 수는 실시간 별도 처리. P0 핵심 알림: 최초 제작 신청, 자료 요청·제출·보완, 견적 안내, 결제 완료, 생성 실패·자동 테스트 미통과, 제작 완료, 최초 환불 신청·결과. 나머지 알림은 P1.
+- 알림 확인 처리 (P0): 알림 목록을 실제 열람하면 화면에 조회된 본인 알림만 확인 처리한다. 백그라운드 폴링은 확인 처리하지 않는다. P1 개별·전체 읽음 및 이동 유지. 지연 결제 운영자 알림도 P0이다.
+- P0: 클라이언트 챗봇 관리 목록, 운영자 처리 대기 업무 현황 및 제작 작업 목록·상세(자료·견적·결제·생성·검수·이력 조회), 결제 상세 및 대기 업무 클릭 시 필터 목록 이동. P1: 클라이언트 전체 챗봇·진행 작업, 개별 챗봇 잔액·예약량·일별 사용량·답변 결과 분포(최근 30일). 운영자 회원·챗봇 현황, 결제·환불 통계, 토큰 사용량 상위 10개, 오늘/최근 7일/최근 30일/이번 달 선택.
+
+운영자 사이드 메뉴는 대시보드(O01), 환불(O08), 문의(O13), 제작(O02) 4개만 노출한다. [화면설계서](./screens.md) 기준 O03/O05/O06/O07은 선택한 제작 작업 내부 화면, O04/O12는 문의 상세 채팅방, O09는 환불 상세, O10/O11은 대시보드 하위 화면이다. O12 일반 문의 채팅 및 O11 상세 통계는 P1. O13 제작 문의는 P0, 일반 문의 영역은 P1. 기존 상담 업무 카드와 제작 상세 양쪽에서 동일 권한·상태 검증으로 업무 조작 가능하며 기존 API를 재사용한다.
+
+문의 목록은 제작/일반 각각 5개씩 독립 서버 페이지네이션(이전/다음 커서, 현재 페이지 표시)을 적용한다. 최근 메시지 시각 내림차순, 메시지 없는 방은 생성 시각, 동률은 방 ID 내림차순. 유형별 커서 이력 및 필터를 분리하고 채팅방 복귀 시 유지한다. 목록 실시간 이벤트 또는 재진입 시 첫 페이지 갱신, 이전 페이지는 현재 목록을 유지하고 새로고침 안내; 메시지·읽음 상태는 표시된 방만 갱신하며 중복 제거한다. 채팅방 내부 메시지 페이지네이션과 별개다.
+
+대시보드 기본 대기 업무 및 제작/문의/환불/결제 상세 이동은 P0, 회원·챗봇 목록과 토큰/응답 상세 통계 및 일별·주별·월별 차트는 P1(추가 조회 계약). Recharts 유지. KST 기준 달력 일/월 및 월요일 시작 주, 사용량은 확정 차감 원장 기준. 카드 선택 시 해당 필터의 상세 화면으로 이동한다.
+
+- P1: 오늘은 시간별, 최근 7일·30일 및 이번 달은 일별 집계한다. KST 기준 오늘 포함, 이번 달은 1일부터 현재까지이다.
+- P0: 질문 결과 기록. 외부 사이트 방문자용 질문 API에서 허용 도메인·위젯 인증·입력 형식(앞뒤 공백 제거 후 내부 공백 포함 500자 이하)·운영 가능 상태·빈도 및 동시 처리 제한을 통과한 요청만 집계한다. 수동 비활성·승인 전·환불 제한, 인증 실패, 잘못된 입력, 제한 초과, 검수·자동 테스트는 제외한다. 토큰 부족은 운영 가능 상태의 예외로 집계한다. 요청당 최종 결과 하나(ANSWERED 정상 답변 및 유효 캐시, FALLBACK 근거·맥락 부족, INSUFFICIENT_TOKEN 토큰 부족, ERROR 처리 오류·타임아웃)를 기록한다. 정상 답변만 1토큰 차감한다. 챗봇 ID·결과·시각을 저장하고 원문은 저장하지 않는다. 거절 요청은 필요 시 운영 로그에 분리한다.
+- P1: 네 결과 유형을 양쪽 대시보드에 표시하며 합계는 집계 대상 건수와 일치한다. 날짜 기준 KST, 집계 시각 표시.
+
+## 14. 공통 DTO 명세
+
+원본 DTO 필드와 세부 조건을 보존한다. 앞 장의 고정 PRD 정책이 상충 문구보다 우선한다.
+
+### 14.1 도메인 1
+
+MemberView: id,role,status,email,name,phone,workspaceId(nullable). 연락 이메일은 로그인 식별자와 별개. 소개 화면은 정적, 일반 가입 P3 제외.
+
+### 14.2 도메인 2
+
+JobView: id,kind,botId,roomId,status,displayStatus,assignedAdminId,createdAt,updatedAt. JobDetail 추가: latestSubmission,latestQuote,pendingOrder,allowedActions,workEvents(페이지), 운영자 전용 생성/검수 요약. displayStatus는 업무 규칙 상태 전이 조합 계산, 결제 확인 우선. allowedActions는 서버 권한/상태에서 계산하며 보안 검증 대체 아님. 제출 metadata JSON: siteName,contactText,contactUrl,testQuestions:[string]. PDF 1개 20MB/100쪽, 텍스트 추출 가능, 질문 5개 이상. 재제출은 동일 POST, 이전 버전 보존. SubmissionView: id,jobId,version,fileName,sizeBytes,pageCount,siteName,contactText,contactUrl,testQuestions:[{id,text,kind,expectedPages,enabled}],createdAt. QuoteView: id,jobId,submissionId,amount,currency,reason,status,expiresAt,agreedAt. 7일, 새 견적은 이전 무효화, 진행 결제 중 변경/취소 금지. 견적 만료 카드의 재안내 요청 버튼은 12장의 기존 STOMP SEND 계약으로 일반 텍스트 메시지(견적 재안내를 요청합니다.)를 전송한다. 별도 API 및 요청 상태는 없으며 새 견적 등록과 재동의는 기존 계약을 사용한다. 결제 후 계약 내 보완은 revision-request + submissions 재사용, 기존 결제 유지; 초과 별도 협의. PDF 업로드/파싱 실패 시 DB 상태 미변경 및 고아 파일 정리.
+
+### 14.3 도메인 3
+
+OrderView: id,botId,quoteId,kind,amount,currency,pgPaymentId,status,expiresAt,tokenQuantity,paymentId(nullable),pgCheckout(공개 설정만). PaymentView: id,orderId,botId,kind,productName,amount,currency,paidAt,status,refundedAmount,refundEligible,refundIneligibleReason. 상품 500/10000 임시, 서버 가격 고정. 주문 30분, PG 미확정이면 UNKNOWN/PENDING 유지, 시간만으로 실패 처리 금지. 서버 조회 금액·통화·거래 ID·상태 일치 확인 후 결제/생성 또는 충전 원장 원자 반영. 콜백·웹훅·대조 동일 서비스, 중복/역순 방어. 늦은 성공 업무 정책 확정, PG SDK 필드·서명·수동 승인·결과 대조·취소 지원은 외부 연동 기술 검증 필요. 환불 접수 전 진행 충전은 대조 완료 후 정산 대상으로 포함한다.
+
+### 14.4 도메인 4
+
+GenerationRun: id,versionId,status,startedAt,finishedAt,errorCode. TestRun: id,versionId,settingId,status,searchPassRate,outOfScopePassed,extractionFailureRate,passed,results[{questionId,passed,reasonCode,reason,expectedPages,matchedPages}]. sources: chunkId,page,title,excerpt (운영자 검수 전용). 자동 생성/추출/임베딩/검색/자동 테스트는 내부 서비스, 외부 실행 API 없음. 최신 후보·설정 자동 테스트 통과 필수(검색 80% 이상, 범위 밖 2/2, 추출 실패 10% 이하). 검수/자동 테스트 서비스 토큰 미차감. 최초 승인 기본 100 한 번, 교체 승인 기존 코드/잔액 유지. retrievalSettings 정확한 필드/범위는 검색 평가 후 상세설계 확정.
+
+### 14.5 도메인 5
+
+BotView: id,botName,siteName,lifecycle,manualActive,refundBlocked,serviceAvailable,displayStatus,activeVersionId,wallet,ongoingJobId. WalletView: available(실제 사용 가능),reserved,refundLocked,basicAvailable,paidAvailable; ERD wallet.available은 잠금 포함이므로 API에서 차감 계산. LedgerView: id,type,quantity,lotId,createdAt. 토큰 충전 대상은 발급 완료·환불 차단 아닌 봇, 수동 비활성/부족 가능. 원장 수정 API 없음. 설치 코드 최초 승인 이후만. origin 정확한 scheme/host/port, wildcard 금지. 위젯 iframe 부모 origin은 postMessage origin/source 및 CSP로 검증; 요청 body만으로 인증하지 않으며 비브라우저 위조 방지 한계 명시. 토큰 10분, 발급 IP 10/min, 질문 위젯 토큰 10/min·IP 30/min. 질문 앞뒤 공백 제거 후 내부 공백·줄바꿈 포함 500자 이하, 빈 입력·초과 거절. 요청 `{requestKey:"uuid",question:"배송 기간은?",context:[]}`; P0 context 최근 5쌍 `{question,answer}`, 각 답변 최대 4000자 제안, 전체 body 64KiB 제안. 서버 원문 저장/로그 금지. 응답 `{outcome:"ANSWERED",answer:"...",chargedTokens:1,contactText:null,contactUrl:null}`; FALLBACK/INSUFFICIENT_TOKEN/ERROR는 200 업무 결과, 0 차감, 문의처 또는 안전 안내. 사전 인증/상태/입력/빈도/동시 제한은 HTTP 오류 및 집계 제외. 부족 우선 검사→동시 슬롯(초기 10)→원자 예약 재검사; 부족이면 집계 1건. 개별 AI 30초, 전체 요청 60초, 예약 90초, 1분 회수. 동일 requestKey 재호출은 원문 미저장으로 답변 재생 불가: 409 QUESTION_ALREADY_PROCESSED/IN_PROGRESS, 재차감 금지. P2 캐시 적중도 1 차감, 별도 관리 API 없음. 방문자 출처 미노출.
+
+### 14.6 도메인 6
+
+RefundView: id,botId,kind,status,reason,requestedAt,estimatedAmount,finalAmount(nullable),pgStartedAt(nullable),settlementHold,items,allowedActions. RefundItemView: id,paymentId,amount,status; 운영자에게만 PG 시도 이력/오류. 최초 제작 귀책 전액+유료 잔여 비례 내림, 기본 현금 환불 없음. 접수 즉시 신규 질문·충전·교체·일반 환불 차단, 기존 예약 및 접수 전 미확정 충전 주문을 모두 정리하고 성공 충전분까지 포함한 뒤 금액 확정 및 PG 실행. 최초 환불 정산 대상은 최초 제작비 전액, 미환불 유료 잔여 토큰 비례액, 진행 중 결제 완료·미완료 교체 비용의 미환불 전액이다. 과거 정상 완료 교체 제외. 기존 예약·충전/교체 주문·진행 환불·지연 결제 취소 결과를 확정하고 성공 환불분 제외. PG 실행 시작 TX에서 미결제 교체 CANCELED, 결제 완료 미완료 교체 REFUNDING(해당 비용 환불 성공 시 REFUNDED), 과거 COMPLETED 유지. 신규 일반 환불만 차단하며 정산에 필요한 기존 PG 대조 및 지연 결제 운영자 승인 환불/확정 실패 재시도는 허용한다. 일반 토큰 미사용 묶음 전체만(P1), 잠금 및 재검증. 교체 귀책 해당 결제만(P1). 자동 제작 불가 환불은 일반 취소/반려 불가, 판정 철회 별도. 성공 항목 재실행 금지, UNKNOWN은 대조만 수행. 최초 제작·교체 귀책 및 LATE_PAYMENT 확정 실패 항목만 재시도; 일반 토큰 환불 확정 실패는 잠금 해제 후 새 신청 필요. 전 항목 성공 후 완료. 금액은 서버 산정. PG 호출 전 PROCESSING 커밋.
+
+### 14.7 도메인 7
+
+RoomView: id,type,status,lastActivityAt,assignedAdmin:{id,name}|null,canSend,canTransfer,canForceTransfer,lastAdminActionAt,forceTransferAvailableAt,activeJobId,lastMessage,lastSeq,unreadCount(P1). currentCard: jobId,displayStatus,quoteSummary,allowedActions[]; 역할별 계산, 비담당은 안내만. 입력란 위 고정, 과거 이력 별도, 일반 문의 카드 없음. 종료 제작방은 텍스트 허용, 업무 조작 금지. 일반 문의 CLOSED 읽기 전용. 공개 읽음 커서는 인계 후 감소하지 않는다. 강제 인계는 활성 운영자, 예외 사유 필수 및 감사 기록.
+
+
+
+### 14.8 도메인 8
+
+NotificationView: id,type,message,resourceType,resourceId,createdAt,readAt(P0). title은 두지 않고 프론트가 type으로 제목을 표시한다; message는 DB summary. P0 핵심 이벤트 및 P1 추가 이벤트는 업무 규칙 알림 정책. 이메일 없음. P0 목록 열람 시 실제 표시된 본인 알림 ID만 확인 처리한다. GET 및 폴링은 변경하지 않는다. 통계 네 결과 ANSWERED/FALLBACK/INSUFFICIENT_TOKEN/ERROR, 일별 사용량 원장 기준, 질문 원문 없음. 내 챗봇 내부 대시보드, 토큰 결제 독립 메뉴. 운영자 TOP10 기간 사용량. 집계 API는 내부 데이터 조회만.
+
+## 15. 오류 코드
+
+| HTTP | code | 의미 |
+|---|---|---|
+| 400 | VALIDATION_FAILED, INVALID_ORIGIN, INVALID_PDF | 입력/파일 오류 |
+| 401 | UNAUTHENTICATED, WIDGET_TOKEN_EXPIRED | 인증 필요 |
+| 403 | FORBIDDEN, CSRF_INVALID(적용 미결정), ORIGIN_NOT_ALLOWED, PROFILE_REQUIRED | 권한/보안 |
+| 404 | RESOURCE_NOT_FOUND | 없음 또는 타 고객 |
+| 409 | INVALID_STATE, ROOM_ASSIGNED_TO_OTHER, ROOM_CLOSED | 업무/담당 충돌 |
+| 409 | QUOTE_EXPIRED, QUOTE_INVALIDATED, PAYMENT_PENDING, ORDER_EXPIRED | 견적/결제 충돌 |
+| 409 | BOT_UNAVAILABLE, REFUND_BLOCKED, REFUND_NOT_ELIGIBLE, RESERVATION_PENDING | 운영/환불 충돌 |
+| 409 | TEST_NOT_PASSED, REPLACEMENT_IN_PROGRESS, IDEMPOTENCY_CONFLICT | 검수/중복 |
+| 409 | QUESTION_ALREADY_PROCESSED, QUESTION_IN_PROGRESS | 질문 재호출 |
+| 413 | PAYLOAD_TOO_LARGE | 파일/프레임/본문 초과 |
+| 429 | RATE_LIMITED, AI_CONCURRENCY_LIMIT | 사전 제한, Retry-After 가능 |
+| 500 | INTERNAL_ERROR | 내부 오류, 세부 노출 금지 |
+| 503 | SERVICE_UNAVAILABLE | 일시 장애 |
+
+PG 금액 불일치 등은 내부 대조 기록 및 안전한 오류로 처리, 결제 성공 표시 금지. 방문자 처리 시작 후 AI 오류는 ERROR 업무 결과로 구분. 모든 오류 코드의 상세 메시지는 프론트 번역 가능, 서버 code 기준 분기.
+
+| HTTP | code | 의미 |
+|---|---|---|
+| 409 | INITIAL_JOB_EXISTS | 본인 기존 jobId 안내; 오류 추가 필드 위치는 구현 전 검토 |
+
+## 16. 기능·화면·업무 규칙 추적
+
+**관련 문서** · [PRD · 5. 완료 기준](./prd_V1.md#5-완료-기준) · [상세설계서 · 17. 테스트 및 기능 추적](./detailed-design_V1.md#17-테스트-및-기능-추적) · [ERD · 11. 기능 추적 및 검증](./erd_V1.md#11-기능-추적-및-검증)
+
+| 기능 그룹 | API 절 | 화면 | 핵심 테스트 |
+|---|---|---|---|
+| ACC | 2 | P01/P02/P04/C16 | OAuth 역할/소유/프로필 |
+| APP/QUO/REP | 3,5 | C02~06/C13/O02~07 | 제출 버전/견적 만료/교체 |
+| PAY | 4 | C06/C10/C11/O10 | 중복 웹훅/금액/UNKNOWN |
+| GEN | 5 | O07 | 자동 테스트/승인/재시도 |
+| BOT/TOK/CACHE | 6 | C01/C07~10/C15/V01 | 도메인/경합/버전/원장 |
+| REF | 7 | C12/O08~09 | 예약/부분 실패/재시도 |
+| CHAT | 8 | C03/C04/C14/O04 | 담당 경합 AC70/인계/복구 |
+| NOT/STAT | 9 | N01/C17/O01/O11 | 소유권/집계/폴링 |
+| OPS | 전 절 | 공통 | CI/보안/부하/보존; 별도 공개 관리 API 없음 |
+
+P0 먼저 구현, P1/P2는 기능 플래그/미등록 경로로 분리. 내부 생성·스케줄러·원장·캐시·삭제 작업은 외부 조작 API 미제공. 계약 테스트: 성공/실패/타 고객/비담당/상태 경합/재전송/재연결, MySQL 통합 및 PG sandbox 검증. OpenAPI 기계 판독 YAML과 DTO 실제 코드 생성은 후속 구현 단계에서 동기화; 본 문서는 Markdown 계약 초안이며 실행 검증 없음.
+
+개별 API의 F·BR·AC는 개정 기능명세에서 연결한 초안이며 전수 검증 전이다. 기존 화면 그룹 매핑은 유지하되 개별 화면 연결은 후속 검증한다.
+
+## 17. 미결정 사항 및 기술 검증
+
+### 미확정 및 검증 항목
+
+- 멀티 턴 최근 5쌍·React 임시 저장·초기화 방식은 확정. 연속 질문 품질, 재구성 실패 대응, 추가 AI 비용·전체 응답 지연 및 작업량 검증 필요. 기존 자동 검색 테스트 유지, P0 연속 질문 평가 필수.
+- C-01 확정 (2026-12-07, #12): 답변 `claude-haiku-5-5`(Anthropic), 임베딩 `voyage-4`(Voyage AI). 근거·데이터 정책은 [PRD 9장](./prd_V1.md#9-미확정-사항-및-기술-검증-항목).
+- **C-04 확정 (2026-12-08, #23):** EC2는 t4g.small(2 vCPU·2GiB, 서울, Ubuntu 24.04 LTS Arm64, CPU 크레딧 standard, `-Xmx1g` + 스왑 2GB)로 시작한다. M2(12/12) 직후와 기본 기능 완성 후(12/21~22) 두 차례 측정해 부족하면 4GiB로 한 단계 상향할 수 있다.
+- 실제 AI 비용·한도(C-02, PoC 1차 확인), Spring Boot 등 정확한 호환 버전, EC2 성능 측정(C-04 상향 판단).
+- 포트원 실제 PG 채널, 카드/간편결제 및 부분 취소 검증, 상용 환불·개인정보 법적 적합성. 임시 상품 가격은 확정 판매가가 아님.
+- 결제 유효시간 30분, 예약 정리 및 항목별 환불 정책은 확정. 늦은 PG 성공, 실제 부분 취소 복구, 법정 보존 및 캐시 개인정보 검증은 남음.
+- 운영자 사전 등록, 담당자 종료·읽음 기준, [ERD](./erd_V1.md) 및 [API 명세서](./api_V1.md) 계약은 승인됨. 실제 구현 검증은 남음.
+- 일정 및 담당자별 작업량, P1 착수 시점 팀 승인 필요.
+- 기존 [기술 스택 문서](./tech-stack_V1.md)의 이메일·인증·환불·교체·캐시 관련 설명 및 AC 참조 개정 필요. 원본 파일은 변경하지 않음.
+- C-01(AI 제공자·모델)과 C-04(EC2 사양)는 위와 같이 확정. C-02~C-03, C-05~C-16 미확정: 비용·한도·한국어 품질, 기술 버전, PG 수동 승인 지원, PG 채널·결제수단, 부분 환불·복구, 제작 가격, 토큰 판매가, 근거 임계값, 질문 재구성 실패, JWT 세부 정책, 질문 키 보존 기간, 개인정보·법률, 캐시 개인정보·경합, 일정. 기술 검증 또는 팀 승인 후 확정한다.
+- 업무 카드 이력(API-08-04): `work_events.event_key`의 이벤트별 생성·중복 처리 규칙(동일 조작 재시도는 중복 이력 없음, 별개 재제출은 각각 기록)과 기존 `(job_id, id)` 인덱스에서 `createdAt DESC, id DESC` 페이지 분할 쿼리의 실행 계획 확인이 남음. 상세는 [ERD 12장](./erd_V1.md#12-미결정-사항-및-기술-검증).
+
+
+JWT 8개 회의 항목 미결정. /auth/csrf 유지 여부 및 신규 발급·갱신 경로 미결정. PG 실제 필드, context/body 상한, 오류 부가 필드 위치 및 개별 성공 상태는 구현 전 검토. 도메인 수정은 기존 POST/DELETE 조합의 적합성 및 별도 수정 API 필요 여부 검토(신규 경로 미확정).
+
+## 18. 변경 이력
+
+v0.9: 인터뷰 9개 A 반영, 기존 경로 보존, API ID 및 상세 계약 추가, PRD 확정 정책 통합. OpenAPI 별도 작성.
+
+v1 (2026-12-08): API-08-04에 업무 카드 이력 조회 규칙(공개 유형·역할별 필드·30건 커서 페이지·커서 오류 400·빈 목록 응답) 추가. 설계 문서 수정 제안 반영, dev 코드(`WorkEventQueryService`, `SupportRoomWorkEventsTest`) 대조. 17장에 C-04 확정(EC2 t4g.small, #23)을 PRD 9장과 같게 반영.
+
+## 부록. JWT 인증 API 계약
+
+C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. REST 기본 경로는 기존 `/api/v1`을 따른다.
+
+- **API-02-02** · 기존 Google OAuth 콜백 성공 시 현재 인증을 생성하고 Refresh 쿠키를 설정한다. 기존 역할별 화면으로 리다이렉트한다. 리다이렉트 URL에는 토큰을 넣지 않는다.
+- **API-02-10** · `POST /auth/refresh` (전체 경로 `/api/v1/auth/refresh`). 브라우저는 로그인 직후 최초 발급, 페이지 새로고침 후 인증 복원 및 이후 갱신에 이 경로를 사용한다. 요청 본문 없이 Refresh 쿠키와 적용되는 CSRF 증명을 전송한다. 유효하면 `200`, `{"data":{"accessToken":"…","expiresIn":1800}}`과 회전된 Refresh 쿠키를 반환한다. `expiresIn`은 초 단위이며 절대 인증 만료가 먼저 도래하면 그에 맞춰 줄인다. 누락·만료·폐기·불일치는 공통 형식 `401`이며 CSRF 실패는 `403`이다. 토큰 발급 응답은 `Cache-Control: no-store`를 적용한다. 프로필 미완료 계정에서도 갱신을 허용하며 발급 후 기존 접근 제한을 적용한다.
+- **API-02-06** · 기존 `POST /auth/logout`은 해당 요청과 일치하는 현재 인증을 폐기하고 Refresh 쿠키를 만료시킨다. 정상 응답은 기존 `204`다. 쿠키로 인증하는 요청에는 CSRF 방어를 적용한다.
+- 관리 HTTP 요청과 `/ws`의 STOMP CONNECT 프레임은 `Authorization: Bearer <accessToken>`을 사용한다. 폐기되거나 만료된 인증의 연결은 종료하며, 새 Access Token으로 재연결할 수 있다. 기존 화면·목적지·권한·누락 조회 계약을 따른다.
+
+[JWT 적용 기준](./security-policy_V1.md#부록-jwt-인증-적용-기준)

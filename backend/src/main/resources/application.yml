@@ -18,9 +18,38 @@ spring:
       max-request-size: 25MB
   flyway:
     locations: classpath:db/migration
+  # 구글 로그인 (provider는 스프링 기본 등록값 사용, redirect-uri는 기본 {baseUrl}/login/oauth2/code/google)
+  # scope: openid → ID 토큰(OidcUser), email → email·email_verified (이름은 프로필 입력에서 받음)
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:}         # 환경 변수에서만 받음
+            client-secret: ${GOOGLE_CLIENT_SECRET:} # 환경 변수에서만 받음, 채널 평문 공유 금지
+            scope: openid,email
+
 
 management:
   endpoints:
     web:
       exposure:
         include: health # actuator는 health만 노출
+
+# 로그인·JWT (docs/security-policy.md 부록 JWT 인증 적용 기준)
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET:}      # 환경 변수에서만 받음. 없으면 빈 값 → 시작 실패
+    jwt-issuer: ragdesk             # 토큰을 누가 발급했는지 (검증 때 비교)
+    access-token-ttl: 30m           # Access Token 최대 30분
+    refresh-absolute-ttl: 7d        # 최초 로그인부터 7일, 갱신해도 연장 안 함
+    cookie-secure: true             # Refresh 쿠키를 HTTPS에서만 전송
+  widget:
+    token-secret: ${app.auth.jwt-secret}  # JWT_SECRET을 함께 씀 (코드에서 위젯 전용 키로 파생)
+    token-ttl: 10m                  # 위젯 토큰 10분 (security-policy 74행)
+
+# 청킹 (#43). 지식 버전의 chunk_config에 그대로 기록
+rag:
+  chunk:
+    size: 800 #청크 최대글자 수
+    overlap: 100 #앞 청크와 겹치는 글자수
