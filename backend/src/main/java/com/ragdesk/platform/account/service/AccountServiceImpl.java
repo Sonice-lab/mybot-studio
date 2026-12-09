@@ -86,7 +86,6 @@ class AccountServiceImpl implements AccountService {
         return memberRepository.findIdsByRoleAndStatus(Role.ADMIN, MemberStatus.ACTIVE);
     }
 
-    // TODO - Support 용
     @Override
     public Map<Long, String> findAdminNames(Collection<Long> adminIds) {
         Map<Long, String> names = new HashMap<>();

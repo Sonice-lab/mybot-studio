@@ -10,7 +10,6 @@ import com.ragdesk.platform.support.entity.SupportRoomType;
 import com.ragdesk.platform.support.service.SupportRoomService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
 @RestController

@@ -184,7 +184,7 @@ public class SupportRoomService {
             ));
 
         List<Long> adminIds = rooms.stream()
-            .map(SupportRoom::getAssignAdminId)
+            .map(SupportRoom::getAssignedAdminId)
             .filter(id -> id != null)
             .distinct()
             .toList();
@@ -205,7 +205,7 @@ public class SupportRoomService {
         SupportMessage lastMessage,
         Map<Long, String> adminNames
     ) {
-        Long assignedAdminId = room.getAssignAdminId();
+        Long assignedAdminId = room.getAssignedAdminId();
         SupportRoomResponse.AssignedAdmin assignedAdmin = assignedAdminId == null
             ? null
             : new SupportRoomResponse.AssignedAdmin(
