@@ -34,9 +34,9 @@ public class SupportRoom {
     private SupportRoomStatus status;
 
     @Column(name = "assigned_admin_id")
-    private Long assignAdminId; // 담당 운영자
+    private Long assignedAdminId; // 담당 운영자
     @Column(name = "assigned_at")
-    private Instant assignAt; // 담당자 배정 시각
+    private Instant assignedAt; // 담당자 배정 시각
     @Column(name = "last_admin_action_at")
     private  Instant lastAdminActionAt; // 담당자 마지막 활성화 시각 -> 이관 기준
 
@@ -86,8 +86,8 @@ public class SupportRoom {
     }
 
     public void assignAdmin(Long adminId, Instant now) {
-        this.assignAdminId = adminId;
-        this.assignAt = now;
+        this.assignedAdminId = adminId;
+        this.assignedAt = now;
     }
 
     public long recordMessage(Instant now, boolean sentByAdmin) {
@@ -103,5 +103,10 @@ public class SupportRoom {
         }
 
         return seq;
+    }
+
+    // 조작 시각 갱신 메서드
+    public void recordAdminAction(Instant now) {
+        this.lastAdminActionAt = now;
     }
 }

@@ -163,7 +163,6 @@ class AccountServiceImplTest {
             .isSorted();
     }
 
-    // TODO - support 용
     @Test
     void findAdminNamesReturnsActiveAndDisabledAdminsButExcludesNonAdmins() {
         Long activeAdmin = insertMember("name-admin-active", Role.ADMIN, "ACTIVE");

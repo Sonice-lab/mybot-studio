@@ -1,8 +1,5 @@
 package com.ragdesk.platform.application.service;
 
-// #34 ↔ #57 질문 수정 연동 계약 (규격: 이수현, #34 댓글 합의)
-// 호출 순서: findForQuestionEdit → claimForAction(actor, roomId) → 작업 잠금·수정 조건 재검증 → 질문 수정 → increaseQuestionRevision
-// 모두 #57의 같은 쓰기 트랜잭션 안에서 호출
 public interface SubmissionQuestionEditService {
 
     // 최신 제출본이면서 작업이 REVIEWING·PAID_REVISION_REVIEW·INSPECTION 중 하나일 때만 반환

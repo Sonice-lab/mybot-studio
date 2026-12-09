@@ -1,10 +1,13 @@
 package com.ragdesk.platform.support.service;
 
 import com.ragdesk.platform.account.service.AccountService;
+import com.ragdesk.platform.application.dto.WorkEventView;
+import com.ragdesk.platform.application.service.WorkEventQueryService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.support.dto.SupportRoomResponse;
 import com.ragdesk.platform.support.entity.SupportMessage;
 import com.ragdesk.platform.support.entity.SupportRoom;
@@ -38,6 +41,7 @@ public class SupportRoomService {
     private final SupportRoomMessageRepository supportRoomMessageRepository;
     private final AccountService accountService;
     private final Clock clock;
+    private final WorkEventQueryService workEventQueryService;
 
     // A. 제작 상담 채팅방 개설
     @Transactional
@@ -78,11 +82,20 @@ public class SupportRoomService {
         return new SupportRoomResponse.MessageListDto(messages, hasMore);
     }
 
+    // D. 상담방 접근 권한 확인 후 역할별 업무 카드 이력 조회
+    public CursorPage<WorkEventView> getRoomWorkEvents(
+        Long roomId, LoginUser loginUser, String cursor
+    ) {
+        findAccessibleRoom(roomId, loginUser);
+        return workEventQueryService.findByRoom(roomId, loginUser.role(), cursor);
+    }
+
+    // D-1. 상담방 접근 권한 검증
     public void requireRoomAccess(Long roomId, LoginUser loginUser) {
         findAccessibleRoom(roomId, loginUser);
     }
 
-    // D. 접근 가능한 채팅방 조회를 위한 사용자 역할 확인
+    // D-2. 사용자 역할과 워크스페이스에 따른 접근 범위 확인
     private SupportRoom findAccessibleRoom(Long roomId, LoginUser loginUser) {
         if (loginUser.role() == Role.ADMIN) {
             accountService.requireActiveAdmin(loginUser);
@@ -93,7 +106,7 @@ public class SupportRoomService {
         return findAccessibleRoom(roomId, workspaceId, false);
     }
 
-    // D-1. 접근 가능한 채팅방 조회
+    // D-3. 접근 가능한 상담방 조회
     private SupportRoom findAccessibleRoom(Long roomId, Long workspaceId, boolean canReadAsAdmin) {
         SupportRoom room = supportRoomRepository.findById(roomId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
@@ -150,6 +163,7 @@ public class SupportRoomService {
         return new SupportRoomResponse.RoomListDto(items, nextCursor, hasMore);
     }
 
+    // E-1. 상담방별 마지막 메시지와 담당자 정보 조회
     private List<SupportRoomResponse.RoomView> toRoomViews(
         List<SupportRoom> rooms, LoginUser loginUser
     ) {
@@ -170,7 +184,7 @@ public class SupportRoomService {
             ));
 
         List<Long> adminIds = rooms.stream()
-            .map(SupportRoom::getAssignAdminId)
+            .map(SupportRoom::getAssignedAdminId)
             .filter(id -> id != null)
             .distinct()
             .toList();
@@ -184,13 +198,14 @@ public class SupportRoomService {
             .toList();
     }
 
+    // E-2. 상담방 응답 및 메시지 전송 가능 여부 구성
     private SupportRoomResponse.RoomView toRoomView(
         SupportRoom room,
         LoginUser loginUser,
         SupportMessage lastMessage,
         Map<Long, String> adminNames
     ) {
-        Long assignedAdminId = room.getAssignAdminId();
+        Long assignedAdminId = room.getAssignedAdminId();
         SupportRoomResponse.AssignedAdmin assignedAdmin = assignedAdminId == null
             ? null
             : new SupportRoomResponse.AssignedAdmin(
@@ -219,12 +234,14 @@ public class SupportRoomService {
 
     private record RoomCursor(Instant lastActivityAt, long id) {}
 
+    // E-3. 마지막 상담방과 조회 조건을 포함한 커서 생성
     private String encodeRoomCursor(SupportRoom lastRoom, String filters) {
         String value = lastRoom.getLastActivityAt() + "|" + lastRoom.getId() + "|" + filters;
         return Base64.getUrlEncoder().withoutPadding()
             .encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
+    // E-4. 상담방 커서 해석 및 조회 조건 검증
     private RoomCursor decodeRoomCursor(String cursor, String filters) {
         try {
             String value = new String(

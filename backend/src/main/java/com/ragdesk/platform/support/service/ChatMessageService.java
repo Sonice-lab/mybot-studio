@@ -70,7 +70,7 @@ public class ChatMessageService {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
 
-        Long assignedAdminId = room.getAssignAdminId();
+        Long assignedAdminId = room.getAssignedAdminId();
         if (admin && assignedAdminId != null && !senderId.equals(assignedAdminId)) {
             throw new BusinessException(SupportErrorCode.ROOM_ASSIGNED_TO_OTHER);
         }
