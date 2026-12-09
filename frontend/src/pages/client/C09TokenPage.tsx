@@ -20,11 +20,11 @@ type PageState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | {
-  status: 'ready';
-  wallet: WalletView;
-  items: LedgerView[];
-  nextCursor: string | null;
-};
+      status: 'ready';
+      wallet: WalletView;
+      items: LedgerView[];
+      nextCursor: string | null;
+    };
 
 function toMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -62,7 +62,8 @@ export function C09TokenPage() {
           });
         }
       } catch (error) {
-        if (!cancelled) setState({ status: 'error', message: toMessage(error) });
+        if (!cancelled)
+          setState({ status: 'error', message: toMessage(error) });
       }
     })();
     return () => {
@@ -84,10 +85,10 @@ export function C09TokenPage() {
       setState((prev) =>
         prev.status === 'ready'
           ? {
-            ...prev,
-            items: [...prev.items, ...page.items],
-            nextCursor: page.nextCursor,
-          }
+              ...prev,
+              items: [...prev.items, ...page.items],
+              nextCursor: page.nextCursor,
+            }
           : prev,
       );
       setMore('idle');
@@ -144,13 +145,43 @@ export function C09TokenPage() {
           ) : (
             <table>
               <thead>
-              <tr>
-                <th scope="col">일시</th>
-                <th scope="col">내용</th>
-                <th scope="col">수량</th>
-              </tr>
+                <tr>
+                  <th scope="col">일시</th>
+                  <th scope="col">내용</th>
+                  <th scope="col">수량</th>
+                </tr>
               </thead>
               <tbody>
-              {state.items.map((item) => (
-                <tr key={item.id}>
-                  <td>{formatDateTime(item.createdAt)}
+                {state.items.map((item) => (
+                  <tr key={item.id}>
+                    <td>{formatDateTime(item.createdAt)}</td>
+                    <td>{ledgerLabel(item.type)}</td>
+                    <td>{ledgerQuantity(item)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {state.nextCursor && (
+            <p>
+              <button
+                type="button"
+                className="button"
+                disabled={more === 'loading'}
+                onClick={() => void loadMore()}
+              >
+                {more === 'loading' ? '불러오는 중…' : '더 보기'}
+              </button>
+            </p>
+          )}
+          {more === 'error' && (
+            <p role="alert">
+              이력을 더 불러오지 못했습니다. 다시 시도해 주세요.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
