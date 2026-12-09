@@ -1,8 +1,5 @@
-package com.ragdesk.platform.chatbot.controller;
+package com.ragdesk.platform.chatbot.widget;
 
-import com.ragdesk.platform.chatbot.dto.WidgetSessionRequest;
-import com.ragdesk.platform.chatbot.dto.WidgetSessionView;
-import com.ragdesk.platform.chatbot.widget.WidgetSessionService;
 import com.ragdesk.platform.global.response.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
