@@ -1,4 +1,4 @@
-package com.ragdesk.platform.chatbot.dto;
+package com.ragdesk.platform.chatbot.widget;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

@@ -1,4 +1,4 @@
-package com.ragdesk.platform.chatbot.controller;
+package com.ragdesk.platform.chatbot.widget;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -9,9 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ragdesk.platform.chatbot.dto.PublicSettings;
-import com.ragdesk.platform.chatbot.dto.WidgetSessionView;
-import com.ragdesk.platform.chatbot.widget.WidgetErrorCode;
-import com.ragdesk.platform.chatbot.widget.WidgetSessionService;
 import com.ragdesk.platform.global.config.SecurityConfig;
 import com.ragdesk.platform.global.error.BusinessException;
 import java.time.Instant;
