@@ -5,6 +5,9 @@
 app:
   auth:
     jwt-secret: test-only-jwt-secret-not-for-any-real-environment
+  token:
+    recovery:
+      enabled: false   # 테스트 중 1분마다 끼어들지 않게. 회수는 테스트가 직접 호출
 
 spring:
   security:

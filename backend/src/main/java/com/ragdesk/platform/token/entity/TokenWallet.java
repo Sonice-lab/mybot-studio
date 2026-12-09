@@ -59,4 +59,35 @@ public class TokenWallet {
         updatedAt = now;
     }
 
+    // 예약: 가용 -1, 예약 +1 (#29). 가용이 없으면 서비스가 먼저 걸러야 함
+    public void reserveOne(Instant now) {
+        if (available < 1) {
+            throw new IllegalStateException("가용 토큰이 없습니다: wallet " + id);
+        }
+        available -= 1;
+        reserved += 1;
+        updatedAt = now;
+    }
+
+    // 확정: 예약 -1 (사용 수량은 묶음에만 기록)
+    public void confirmOne(Instant now) {
+        requireReserved();
+        reserved -= 1;
+        updatedAt = now;
+    }
+
+    // 반환: 예약 -1, 가용 +1
+    public void returnOne(Instant now) {
+        requireReserved();
+        reserved -= 1;
+        available += 1;
+        updatedAt = now;
+    }
+
+    private void requireReserved() {
+        if (reserved < 1) {
+            throw new IllegalStateException("예약 중인 토큰이 없습니다: wallet " + id);
+        }
+    }
+
 }

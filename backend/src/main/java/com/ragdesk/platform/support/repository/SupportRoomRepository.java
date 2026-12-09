@@ -38,13 +38,6 @@ public interface SupportRoomRepository extends JpaRepository<SupportRoom, Long> 
         Pageable pageable
     );
 
-    @Query("""
-    select room.assignAdminId
-    from SupportRoom room
-    where room.id = :roomId
-    """)
-    Optional<Long> findAssignedAdminId(@Param("roomId") Long roomId);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select room from SupportRoom room where room.id = :roomId")
     Optional<SupportRoom> findByIdForUpdate(@Param("roomId") Long roomId);

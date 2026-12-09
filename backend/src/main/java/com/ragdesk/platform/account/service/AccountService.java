@@ -39,7 +39,6 @@ public interface AccountService {
     // 운영자 전원 알림용 (#24 recordOnceForActiveAdmins, #92). 읽기만 하며 잠그지 않음
     List<Long> findActiveAdminIds();
 
-    // TODO - support 용으로 추가.
     // 요청된 운영자 ID를 표시 이름에 매핑한다. 비활성 운영자도 포함한다.
     // 존재하지 않는 회원과 고객은 제외하며, 등록된 이름이 없으면 값은 null이다.
     Map<Long, String> findAdminNames(Collection<Long> adminIds);

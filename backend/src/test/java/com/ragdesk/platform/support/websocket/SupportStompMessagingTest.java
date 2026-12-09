@@ -2,13 +2,20 @@ package com.ragdesk.platform.support.websocket;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 
 import com.jayway.jsonpath.JsonPath;
 import com.ragdesk.platform.TestcontainersConfiguration;
-import com.ragdesk.platform.global.auth.DevLoginFilter;
+import com.ragdesk.platform.account.auth.AccessTokenIssuer;
+import com.ragdesk.platform.account.auth.LoginSessionService;
+import com.ragdesk.platform.account.repository.MemberAuthSessionRepository;
+import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.support.service.ChatMessageService;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -29,6 +36,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.messaging.Message;
@@ -66,10 +74,22 @@ class SupportStompMessagingTest {
     private JdbcTemplate jdbc;
 
     @Autowired
+    private LoginSessionService loginSessionService;
+
+    @Autowired
+    private MemberAuthSessionRepository sessionRepository;
+
+    @Autowired
+    private AccessTokenIssuer accessTokenIssuer;
+
+    @Autowired
     private TransactionTemplate transactionTemplate;
 
     @MockitoSpyBean
     private StompAccessInterceptor stompAccessInterceptor;
+
+    @MockitoSpyBean
+    private ChatMessageService chatMessageService;
 
     private Fixture fixture;
     private WebSocketStompClient client;
@@ -133,6 +153,10 @@ class SupportStompMessagingTest {
                     jdbc.update(
                         "DELETE FROM workspaces WHERE id IN (?, ?)",
                         fixture.ownerWorkspaceId(), fixture.otherWorkspaceId()
+                    );
+                    jdbc.update(
+                        "DELETE FROM member_auth_sessions WHERE member_id IN (?, ?, ?)",
+                        fixture.ownerId(), fixture.otherCustomerId(), fixture.adminId()
                     );
                     jdbc.update(
                         "DELETE FROM members WHERE id IN (?, ?, ?)",
@@ -202,8 +226,30 @@ class SupportStompMessagingTest {
     }
 
     @Test
+    void returnsCorrelatedErrorWhenMessagePersistenceFails() throws Exception {
+        connectAs(fixture.ownerId());
+
+        BlockingQueue<String> errors = subscribe("/user/queue/chat-errors");
+        BlockingQueue<String> acks = subscribe("/user/queue/chat-acks");
+        String clientMessageId = UUID.randomUUID().toString();
+
+        doThrow(new DataAccessResourceFailureException("test database failure"))
+            .when(chatMessageService).send(anyLong(), any(), anyString(), anyString());
+
+        sendMessage(clientMessageId, "저장에 실패하는 메시지");
+
+        String error = receive(errors, "저장 실패 응답");
+        assertThat(readString(error, "$.clientMessageId")).isEqualTo(clientMessageId);
+        assertThat(readString(error, "$.code")).isEqualTo("INTERNAL_ERROR");
+        assertThat(readString(error, "$.message")).isEqualTo(CommonErrorCode.INTERNAL_ERROR.message());
+        assertThat(readString(error, "$.requestId")).isNotBlank();
+        assertThat(acks.poll(1, TimeUnit.SECONDS)).isNull();
+        assertThat(session.isConnected()).isTrue();
+    }
+
+    @Test
     void assignsFirstAdminAndPublishesAssignmentAndMessageEvents() throws Exception {
-        connectAs(fixture.adminId(), "ADMIN");
+        connectAs(fixture.adminId(), Role.ADMIN);
 
         BlockingQueue<String> roomEvents = subscribe("/topic/rooms/" + fixture.roomId());
         BlockingQueue<String> acks = subscribe("/user/queue/chat-acks");
@@ -324,17 +370,23 @@ class SupportStompMessagingTest {
     }
 
     private void connectAs(long memberId) throws Exception {
-        connectAs(memberId, "CLIENT");
+        connectAs(memberId, Role.CLIENT);
     }
 
-    private void connectAs(long memberId, String role) throws Exception {
-        var headers = new WebSocketHttpHeaders();
-        headers.set(DevLoginFilter.USER_ID_HEADER, Long.toString(memberId));
-        headers.set(DevLoginFilter.ROLE_HEADER, role);
+    private void connectAs(long memberId, Role role) throws Exception {
+        loginSessionService.start(memberId);
+        var loginSession = sessionRepository.findById(memberId).orElseThrow();
+        String token = accessTokenIssuer.issue(
+            memberId, role, loginSession.getSessionId(), loginSession.getExpiresAt()
+        ).accessToken();
+
+        var connectHeaders = new StompHeaders();
+        connectHeaders.set("Authorization", "Bearer " + token);
 
         session = client.connectAsync(
             "ws://localhost:" + port + "/ws",
-            headers,
+            new WebSocketHttpHeaders(),
+            connectHeaders,
             new StompSessionHandlerAdapter() {}
         ).get(10, TimeUnit.SECONDS);
     }

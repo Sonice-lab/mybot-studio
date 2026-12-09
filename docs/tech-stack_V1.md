@@ -13,7 +13,7 @@
 
 ## 1. 한눈에 보기
 
-**관련 문서** · [PRD · 7. 기술 스택 및 개발 일정](./prd.md#7-기술-스택-및-개발-일정) · [시스템 아키텍처 · 3. 기술 스택](./architecture.md#3-기술-스택)
+**관련 문서** · [PRD · 7. 기술 스택 및 개발 일정](./prd_V1.md#7-기술-스택-및-개발-일정) · [시스템 아키텍처 · 3. 기술 스택](./architecture_V1.md#3-기술-스택)
 
 | 영역 | 기술 |
 |---|---|
@@ -22,7 +22,7 @@
 | DB | 로컬 **MySQL 8.4 (Docker)** / 테스트 **MySQL 8.4 (Testcontainers)** / 배포 **RDS MySQL 8.4** |
 | 파일 저장 | **AWS S3** (PDF 원본). DB에는 **S3 키(주소값)만** 저장 |
 | 배포 | AWS EC2 1대 (Docker Compose: Nginx + app), HTTPS (Let's Encrypt) |
-| CI/CD | GitHub Actions (PR마다 빌드·테스트 / `v*` 태그 또는 수동 실행으로 배포) |
+| CI/CD | GitHub Actions (PR마다 빌드·테스트 / `v*` 태그 푸시 시 이미지 빌드·배포, 수동 실행은 GHCR의 기존 이미지 태그를 재배포) |
 | 협업 | GitHub Projects(칸반), 이슈, PR, Discussions(업무일지), Wiki |
 
 ### 확정된 기술 결정
@@ -115,7 +115,7 @@
 
 ### 3.3 보안
 
-**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy.md#4-jwt-인증-및-http-보안) · [시스템 아키텍처 · 5. 인증 및 보안 구조](./architecture.md#5-인증-및-보안-구조) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions.md#12-보안-및-배포-규칙)
+**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy_V1.md#4-jwt-인증-및-http-보안) · [시스템 아키텍처 · 5. 인증 및 보안 구조](./architecture_V1.md#5-인증-및-보안-구조) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions_V1.md#12-보안-및-배포-규칙)
 
 | 항목 | 방식 |
 |---|---|
@@ -126,7 +126,7 @@
 | 위젯 방문자 식별 | 위젯이 열릴 때 서버가 **짧은 수명의 위젯 토큰** 발급 → 요청 헤더로 전송. iframe은 서드파티 쿠키가 막히므로 쿠키를 쓰지 않음 |
 | 위젯 토큰의 한계 | 토큰은 누구나 새로 받을 수 있어, 토큰당 제한은 새 토큰으로 우회됩니다. **실질적인 방어는 IP 제한**이며, 토큰 발급 요청에도 IP 제한을 겁니다. 외부인이 클라이언트 토큰을 소진시키는 위험은 IP 제한으로 줄이고, 완전히 막지는 못한다는 점을 한계로 기록합니다 |
 | 공개 챗봇 ID | 위젯 조회·질문에만 사용. 관리 API는 로그인(JWT) 필수 (AC-18) |
-| 비밀값 (CI/CD) | GitHub Secrets: EC2 SSH 키, GHCR 인증 |
+| 비밀값 (CI/CD) | GitHub Secrets: `EC2_HOST`, `EC2_SSH_KEY`. GitHub Actions는 `GITHUB_TOKEN`으로 GHCR에 로그인해 이미지를 푸시함. EC2가 로그인 없이 이미지를 받으려면 GHCR 패키지가 공개 상태여야 함 (**공개 설정 확인: 미확인**, 첫 배포 후 패키지 설정에서 확인) |
 | 비밀값 (운영) | EC2의 `.env` (권한 600, 커밋 금지): AI API 키, 포트원 시크릿, 구글 OAuth 시크릿, JWT 비밀 키, RDS 비밀번호 |
 | 저장소 | `.env.example`(키 이름만) 커밋 |
 | 로그 마스킹 | 비밀번호, 결제 키, 위젯 토큰, JWT·OAuth 토큰을 로그에 남기지 않음 |
@@ -146,7 +146,7 @@
 
 ## 4. 데이터베이스
 
-**관련 문서** · [ERD · 10. Flyway 및 마이그레이션](./erd.md#10-flyway-및-마이그레이션) · [개발 컨벤션 · 7. DB 및 개발 환경](./conventions.md#7-db-및-개발-환경)
+**관련 문서** · [ERD · 10. Flyway 및 마이그레이션](./erd_V1.md#10-flyway-및-마이그레이션) · [개발 컨벤션 · 7. DB 및 개발 환경](./conventions_V1.md#7-db-및-개발-환경)
 
 ### 4.1 환경별 DB
 
@@ -202,7 +202,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 
 ## 5. 파일 저장 (S3)과 base64 미사용 설계
 
-**관련 문서** · [시스템 아키텍처 · 7.1 파일 및 검색 구성](./architecture.md#71-파일-및-검색-구성) · [상세설계서 · 8. 검색 및 답변 생성 알고리즘](./detailed-design.md#8-검색-및-답변-생성-알고리즘)
+**관련 문서** · [시스템 아키텍처 · 7.1 파일 및 검색 구성](./architecture_V1.md#71-파일-및-검색-구성) · [상세설계서 · 8. 검색 및 답변 생성 알고리즘](./detailed-design_V1.md#8-검색-및-답변-생성-알고리즘)
 
 ### 5.1 원칙
 
@@ -282,7 +282,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 
 ## 6. 프론트엔드
 
-**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [상세설계서 · 15. 프론트엔드 상세 구현](./detailed-design.md#15-프론트엔드-상세-구현) · [개발 컨벤션 · 5. 프론트엔드 개발 규칙](./conventions.md#5-프론트엔드-개발-규칙)
+**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [상세설계서 · 15. 프론트엔드 상세 구현](./detailed-design_V1.md#15-프론트엔드-상세-구현) · [개발 컨벤션 · 5. 프론트엔드 개발 규칙](./conventions_V1.md#5-프론트엔드-개발-규칙)
 
 | 항목 | 기술 | 비고 |
 |---|---|---|
@@ -304,10 +304,10 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 | 항목 | 후보 | 확인할 것 |
 |---|---|---|
 | AI 모델 — 답변 | **확정(#12):** Anthropic `claude-haiku-5-5` | 키 `AI_API_KEY`. API 데이터는 학습 미사용·30일 내 삭제 |
-| AI 모델 — 임베딩 | **확정(#12):** Voyage AI `voyage-4` (Claude는 임베딩 API가 없어 Anthropic 권장 업체 사용) | 임베딩용 키 이름은 실제 구현 PR에서 `infra/.env.example`에 추가. 기본값이 학습 사용이라 실제 고객 자료 전 opt-out (데이터 정책은 [PRD 9장](./prd.md#9-미확정-사항-및-기술-검증-항목)) |
+| AI 모델 — 임베딩 | **확정(#12):** Voyage AI `voyage-4` (Claude는 임베딩 API가 없어 Anthropic 권장 업체 사용) | 임베딩용 키 이름은 실제 구현 PR에서 `infra/.env.example`에 추가. 기본값이 학습 사용이라 실제 고객 자료 전 opt-out (데이터 정책은 [PRD 9장](./prd_V1.md#9-미확정-사항-및-기술-검증-항목)) |
 | PG | 포트원 V2 테스트 모드 | 웹훅 수신에 HTTPS 공개 주소 필요 → **첫 주에 도메인·HTTPS 배포를 먼저 열어 둠**. 로컬에서는 Fake 웹훅 호출(테스트 코드·HTTP 파일)로 대신함 |
-| 로그인 | 구글 OAuth (Google Cloud 콘솔의 OAuth 클라이언트) | 개발용·운영용 클라이언트와 리디렉션 주소를 나눠 등록 |
-| 도메인·인증서 | 도메인 1개 + Let's Encrypt(certbot) | PG 웹훅, STOMP(wss), 외부 사이트 위젯에 HTTPS 필요 |
+| 로그인 | 구글 OAuth (Google Cloud 콘솔의 OAuth 클라이언트) | 현재 로컬(`localhost`)·운영(`mybot-studio.duckdns.org`) 리디렉션 주소를 같은 클라이언트에 등록한 상태. **운영용 클라이언트 분리 여부: 미확인** |
+| 도메인·인증서 | **확정(#23):** `mybot-studio.duckdns.org`(DuckDNS 무료) + 테스트 고객사 하위 주소 `shop-a`·`shop-b`·`shop-c`, Let's Encrypt(certbot) 인증서 1장에 주소 4개 | PG 웹훅, STOMP(wss), 외부 사이트 위젯에 HTTPS 필요 |
 
 ---
 
@@ -330,23 +330,25 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 
 ## 9. 배포·운영
 
-**관련 문서** · [시스템 아키텍처 · 10. 개발 및 배포 환경](./architecture.md#10-개발-및-배포-환경) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions.md#12-보안-및-배포-규칙)
+**관련 문서** · [시스템 아키텍처 · 10. 개발 및 배포 환경](./architecture_V1.md#10-개발-및-배포-환경) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions_V1.md#12-보안-및-배포-규칙)
 
 | 항목 | 기술 |
 |---|---|
-| 실행 환경 | EC2 1대 (2GB 이상), Docker Compose (Nginx + app) |
-| DB | RDS MySQL 8.4 (Compose에서 MySQL 컨테이너 제외) |
+| 실행 환경 | EC2 1대 **t4g.small** (2 vCPU·2GiB, 서울, Ubuntu 24.04 LTS Arm64, CPU 크레딧 standard, `-Xmx1g` + 스왑 2GB), Docker Compose (Nginx + app). 측정 후 4GiB 상향 가능 (C-04) |
+| DB | RDS MySQL 8.4 db.t4g.micro, 단일 AZ (Compose에서 MySQL 컨테이너 제외), 연결은 `sslMode=REQUIRED` |
 | 파일 | S3 (EC2 IAM 역할로 접근) |
-| 이미지 | 백엔드 이미지 1개, 프론트는 멀티 스테이지 빌드로 Nginx 이미지에 정적 파일 포함 |
-| 이미지 저장소 | GHCR (GitHub Container Registry), 태그별 보관 |
+| 이미지 | GitHub Actions에서 JAR·React 정적 파일을 빌드한 뒤 이미지에 복사 (app 이미지 1개, Nginx 이미지 1개), `linux/arm64`·`linux/amd64` 두 가지 |
+| 이미지 저장소 | GHCR (GitHub Container Registry), 태그별 보관. 푸시는 `GITHUB_TOKEN`, EC2 다운로드는 패키지 공개 설정 필요 (공개 여부 미확인) |
 | CI | GitHub Actions: PR마다 백엔드 빌드·테스트, 프론트 빌드 |
-| CD | `v*` 태그 또는 수동 실행 → 이미지 빌드·푸시 → SSH로 EC2에서 `docker compose pull && up -d` |
+| CD | **`v*` 태그 푸시:** 이미지 빌드·GHCR 푸시 → SSH로 EC2에서 `docker compose pull && up -d` → `/api/health` 확인. **수동 실행(`workflow_dispatch`):** 빌드·푸시를 건너뛰고, GHCR에 **이미 올라가 있는** 이미지 태그를 배포(롤백·재배포용). 정식 태그는 main 커밋만 배포, 머지 전 시험은 `-rc` 태그 |
 | main 보호 | GitHub Ruleset: PR로만 병합, force push 금지, CI 통과 필수 |
-| 롤백 | 이전 이미지 태그로 재실행 |
-| 백업 | RDS 자동 백업 |
-| HTTPS | Nginx + Let's Encrypt (certbot) |
+| 롤백 | 수동 실행으로 이전 이미지 태그를 배포. **전제: 그 태그가 GHCR에 있어야 함** (없으면 태그 푸시로 새로 빌드). 헬스체크 실패 시 이전 태그로 자동 복귀 |
+| 백업 | RDS 자동 백업 7일 |
+| HTTPS | Nginx + Let's Encrypt (certbot). 첫 발급은 Nginx 기동 전, 이후 갱신은 Nginx를 켠 채 진행. 응답 보호 헤더는 HSTS만 일괄 적용 (위젯 CSP는 챗봇별) |
+| Nginx 경로 | `/api`·`/ws`·`/oauth2/`·`/login/oauth2/`는 Spring으로, 그 외는 React(SPA). 요청 본문 25MB. 앱은 `127.0.0.1:8080`에만 연결 |
+| 프록시 헤더 | `application-prod.yml`에 `server.forward-headers-strategy: framework` (OAuth 리디렉션 주소를 https로 생성). Nginx는 `X-Forwarded-For`를 실제 접속 IP로 덮어씀 |
 | WebSocket | Nginx `/ws`에 `Upgrade`·`Connection` 헤더와 긴 `proxy_read_timeout` 설정 |
-| 로그 | Docker 로그 크기 제한 (`max-size`, `max-file`) |
+| 로그 | Docker 로그 크기 제한 (`max-size`, `max-file`, 10MB × 5개) |
 | 코드 형식 | Spotless(Java), pre-commit 훅 |
 | 설정 분리 | `local` / `test` / `prod` 프로파일 |
 
@@ -378,7 +380,7 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 
 ## 11. 기술 결정 기록
 
-1~6은 2026-12-01 피드백 검토, 7~9는 2026-12-02 결정 변경입니다. 번복된 결정은 지우지 않고 표시합니다.
+1~6은 2026-12-01 피드백 검토, 7~9는 2026-12-02 결정 변경, 10은 2026-12-08 #23 배포 결정입니다. 번복된 결정은 지우지 않고 표시합니다.
 
 | # | 피드백 | 결정 | 보완 |
 |---|---|---|---|
@@ -391,3 +393,4 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 | 7 | 뼈대 PR(#10) 리뷰: 로컬·테스트 DB를 MySQL 8.4 하나로 통일하자 (1번 재검토) | **채택 (2026-12-02).** H2 삭제. 로컬은 Docker Compose MySQL(`local`), 테스트는 Testcontainers MySQL | Flyway `db/migration` 한 곳, Docker Desktop 필수 (§4) |
 | 8 | PRD v0.4가 이메일 발송을 제외하고 구글 로그인을 넣었다 | **채택 (2026-12-02).** 메일(SMTP) 삭제, 구글 OAuth 사용 | 알림은 사이트 알림만 (AC-2, 27, §3.2) |
 | 9 | 구글 OAuth와 함께 쓸 인증 방식 | **채택 (2026-12-02).** 세션 대신 Spring Security + JWT | 토큰 저장 위치, CSRF, 로컬 `.env` 읽는 방법은 로그인 담당자가 결정 (§3.3) |
+| 10 | #23 배포 설계 (12/7 회의 제안) | **채택 (2026-12-08).** EC2 t4g.small(측정 후 4GiB 상향), DuckDNS 도메인, arm64·amd64 이미지, `-rc` 태그 시험 배포, 헬스체크 실패 시 자동 복귀 | §7, §9. 상세 절차는 배포 가이드(`docs/deploy.md`) |
