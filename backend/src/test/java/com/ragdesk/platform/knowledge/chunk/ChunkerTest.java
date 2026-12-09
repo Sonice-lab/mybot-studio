@@ -1,6 +1,7 @@
 package com.ragdesk.platform.knowledge.chunk;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ragdesk.platform.knowledge.pdf.PageText;
 import java.util.List;
@@ -106,6 +107,23 @@ class ChunkerTest {
     @Test
     void 모든_페이지가_실패하면_빈_목록() {
         assertThat(chunker.split(List.of(failed(1), failed(2)), big)).isEmpty();
+    }
+
+    @Test
+    void 줄_맨_앞의_제N조에_따라는_제목이_아니라_본문이다() {
+        List<ChunkDraft> chunks = chunker.split(List.of(
+            page(1, "제1조(목적) 이 약관은 서비스 조건을 정한다.\n제3조에 따라 환불한다.\n제2조 정의")), big);
+
+        assertThat(chunks).extracting(ChunkDraft::headingPath).containsExactly("제1조", "제2조");
+        assertThat(chunks.get(0).content()).contains("제3조에 따라 환불한다.");
+    }
+
+    @Test
+    void 겹침이_크기보다_작지_않으면_설정_오류() {
+        assertThatThrownBy(() -> new ChunkProperties(100, 100)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ChunkProperties(100, 150)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ChunkProperties(0, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ChunkProperties(100, -1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
