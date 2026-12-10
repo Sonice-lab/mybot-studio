@@ -3,6 +3,7 @@ package com.ragdesk.platform.knowledge.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -42,6 +43,10 @@ class GenerationDispatcherTest {
     // 진짜 Worker를 그대로 쓰되, 불렸는지 확인할 수 있게 감쌈
     @MockitoSpyBean
     private GenerationWorker generationWorker;
+
+    // 진짜 배달원을 쓰되, 필요한 테스트에서만 "벨 듣기"를 꺼서 신호를 놓친 상황을 만듦
+    @MockitoSpyBean
+    private GenerationDispatcher generationDispatcher;
 
     private TransactionTemplate transaction;
     private Long memberId;
@@ -119,6 +124,21 @@ class GenerationDispatcherTest {
 
         verify(generationWorker, after(1000).never()).run(any());
         assertThat(query("SELECT status FROM production_jobs WHERE id = ?", jobId)).isEqualTo("PAID");
+    }
+
+    @Test
+    void 신호를_놓쳐도_재확인하면_대기_중인_실행이_돌아간다() throws InterruptedException {
+        doNothing().when(generationDispatcher).onQueued(any());   // 벨이 울려도 못 들음
+        runId = transaction.execute(status -> generationService.enqueueGeneration(jobId, botId, submissionId));
+
+        verify(generationWorker, after(500).never()).run(any());
+        assertThat(query("SELECT status FROM generation_runs WHERE id = ?", runId)).isEqualTo("QUEUED");
+
+        generationDispatcher.resubmitQueued();   // 1분 재확인 스케줄러가 하는 일
+
+        waitUntilRunEnds();
+        assertThat(query("SELECT error_code FROM generation_runs WHERE id = ?", runId))
+                .isEqualTo(GenerationWorker.EXTRACTOR_NOT_READY);
     }
 
     // 백그라운드 스레드가 끝낼 때까지 최대 10초 기다림

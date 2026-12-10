@@ -3,6 +3,7 @@ package com.ragdesk.platform.knowledge.repository;
 import com.ragdesk.platform.knowledge.entity.GenerationRun;
 import com.ragdesk.platform.knowledge.entity.GenerationRunStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface GenerationRunRepository extends JpaRepository<GenerationRun, Long> {
@@ -32,6 +34,10 @@ public interface GenerationRunRepository extends JpaRepository<GenerationRun, Lo
         """)
     int claim(@Param("id") Long id, @Param("now") Instant now,
               @Param("queued") GenerationRunStatus queued, @Param("running") GenerationRunStatus running);
+
+    // 상태별 실행 번호를 오래된 순으로 (1분 재확인 스케줄러가 QUEUED를 찾을 때)
+    @Query("select g.id from GenerationRun g where g.status = :status order by g.id")
+    List<Long> findIdsByStatus(@Param("status") GenerationRunStatus status, Pageable pageable);
 
     // SELECT ... FOR UPDATE: 종료 처리 중 다른 트랜잭션(재기동 복구 등)이 같은 실행을 바꾸지 못하게
     @Lock(LockModeType.PESSIMISTIC_WRITE)
