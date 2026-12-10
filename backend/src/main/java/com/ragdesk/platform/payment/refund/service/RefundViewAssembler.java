@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 // RefundRequest + 항목 → RefundView. allowedActions는 보는 사람에 따라 다름
 @Component
@@ -24,8 +26,25 @@ public class RefundViewAssembler {
         this.itemRepository = itemRepository;
     }
 
+    // 상세용: 요청 1건 → 항목 조회 1번
     public RefundView toView(RefundRequest request, Viewer viewer) {
-        List<RefundItem> items = itemRepository.findByRefundIdOrderByIdAsc(request.getId());
+        return build(request, itemRepository.findByRefundIdOrderByIdAsc(request.getId()), viewer);
+    }
+
+    // 목록용: 요청 N건의 항목을 한 번에 읽어 요청별로 나눔 → 항목 조회 1번 (N+1 방지)
+    public List<RefundView> toViews(List<RefundRequest> requests, Viewer viewer) {
+        if (requests.isEmpty()) {
+            return List.of(); // 빈 IN ()은 DB에 따라 오류 → 아예 부르지 않음
+        }
+        List<Long> ids = requests.stream().map(RefundRequest::getId).toList();
+        Map<Long, List<RefundItem>> itemsByRefund = itemRepository.findByRefundIdInOrderByIdAsc(ids).stream()
+            .collect(Collectors.groupingBy(RefundItem::getRefundId));
+        return requests.stream()
+            .map(r -> build(r, itemsByRefund.getOrDefault(r.getId(), List.of()), viewer))
+            .toList();
+    }
+
+    private RefundView build(RefundRequest request, List<RefundItem> items, Viewer viewer) {
         long estimated = items.stream().mapToLong(RefundItem::getAmount).sum();
         Long finalAmount = request.getStatus() == RefundStatus.COMPLETED
             ? items.stream().filter(i -> i.getStatus() == RefundExecutionStatus.SUCCEEDED)

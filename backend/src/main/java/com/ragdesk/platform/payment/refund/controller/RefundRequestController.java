@@ -2,8 +2,11 @@ package com.ragdesk.platform.payment.refund.controller;
 
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.response.ApiResponse;
+import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.payment.refund.dto.RefundView;
 import com.ragdesk.platform.payment.refund.dto.RejectRefundRequest;
+import com.ragdesk.platform.payment.refund.entity.RefundKind;
+import com.ragdesk.platform.payment.refund.entity.RefundStatus;
 import com.ragdesk.platform.payment.refund.service.RefundRequestService;
 import com.ragdesk.platform.payment.refund.service.RefundReviewService;
 import jakarta.validation.Valid;
@@ -22,6 +25,15 @@ public class RefundRequestController {
     public RefundRequestController(RefundRequestService requestService, RefundReviewService reviewService) {
         this.requestService = requestService;
         this.reviewService = reviewService;
+    }
+
+    // API-07-02. cursor 없으면 첫 페이지, status·kind는 선택
+    @GetMapping
+    public ApiResponse<CursorPage<RefundView>> list(@AuthenticationPrincipal LoginUser loginUser,
+                                                    @RequestParam(name = "cursor", required = false) String cursor,
+                                                    @RequestParam(name = "status", required = false) RefundStatus status,
+                                                    @RequestParam(name = "kind", required = false) RefundKind kind) {
+        return ApiResponse.of(requestService.list(loginUser, cursor, status, kind));
     }
 
     // API-07-03. 고객·운영자 공용, 보는 사람에 따라 allowedActions가 다름

@@ -9,6 +9,7 @@ import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.global.error.ErrorCode;
+import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.payment.refund.dto.RefundView;
 import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.entity.RefundRequest;
@@ -17,6 +18,8 @@ import com.ragdesk.platform.payment.refund.repository.RefundRequestRepository;
 import com.ragdesk.platform.token.TokenTestFixture;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -127,6 +130,46 @@ class RefundRequestServiceTest {
         expectError(() -> service.cancel(otherClient, id), CommonErrorCode.RESOURCE_NOT_FOUND);
         assertThat(requestRepository.findById(id).orElseThrow().getStatus()).isEqualTo(RefundStatus.REQUESTED);
         assertThat(refundBlock()).isTrue();
+    }
+
+    @Test
+    void 운영자_목록은_최신순_30건이고_다음_커서로_이어서_본다() {
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < 31; i++) {
+            ids.add(newRequest()); // 방금 만든 31건이 DB에서 가장 큰 id들
+        }
+
+        CursorPage<RefundView> first = service.list(admin, null, null, null);
+        assertThat(first.items()).hasSize(30);
+        assertThat(first.items().getFirst().id()).isEqualTo(String.valueOf(ids.getLast())); // 가장 최근
+        assertThat(first.nextCursor()).isNotNull();
+
+        CursorPage<RefundView> second = service.list(admin, first.nextCursor(), null, null);
+        assertThat(second.items().getFirst().id()).isEqualTo(String.valueOf(ids.getFirst())); // 31번째 = 가장 오래된 것
+    }
+
+    @Test
+    void 상태로_거르면_그_상태만_나온다() {
+        long requested = newRequest();
+        long approved = newRequest();
+        reviewService.approve(admin, approved);
+
+        CursorPage<RefundView> page = service.list(admin, null, RefundStatus.APPROVED, null);
+
+        assertThat(page.items()).extracting(RefundView::id)
+            .contains(String.valueOf(approved))
+            .doesNotContain(String.valueOf(requested));
+        assertThat(page.items()).allMatch(v -> v.status() == RefundStatus.APPROVED);
+    }
+
+    @Test
+    void 잘못된_커서는_400() {
+        expectError(() -> service.list(admin, "not-a-cursor!", null, null), CommonErrorCode.VALIDATION_FAILED);
+    }
+
+    @Test
+    void 고객_목록은_아직_막혀_있다() {
+        expectError(() -> service.list(client, null, null, null), CommonErrorCode.FORBIDDEN);
     }
 
     private long newRequest() {
