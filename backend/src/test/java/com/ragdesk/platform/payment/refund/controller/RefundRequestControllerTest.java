@@ -1,0 +1,66 @@
+package com.ragdesk.platform.payment.refund.controller;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.ragdesk.platform.global.config.SecurityConfig;
+import com.ragdesk.platform.payment.refund.dto.RefundView;
+import com.ragdesk.platform.payment.refund.entity.RefundKind;
+import com.ragdesk.platform.payment.refund.entity.RefundStatus;
+import com.ragdesk.platform.payment.refund.service.RefundReviewService;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
+@WebMvcTest(RefundRequestController.class)
+@Import(SecurityConfig.class)
+@ActiveProfiles("test")
+class RefundRequestControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private RefundReviewService reviewService;
+
+    @Test
+    void approveReturns202WithView() throws Exception {
+        given(reviewService.approve(any(), anyLong())).willReturn(view(RefundStatus.APPROVED));
+
+        mockMvc.perform(post("/api/v1/refund-requests/9/approve").with(csrf())
+                .header("X-Dev-User-Id", "3").header("X-Dev-Role", "ADMIN"))
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.data.id").value("9"))
+            .andExpect(jsonPath("$.data.status").value("APPROVED"));
+    }
+
+    @Test
+    void rejectNeedsReason() throws Exception {
+        mockMvc.perform(post("/api/v1/refund-requests/9/reject").with(csrf())
+                .header("X-Dev-User-Id", "3").header("X-Dev-Role", "ADMIN")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" \"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        verifyNoInteractions(reviewService);
+    }
+
+    private static RefundView view(RefundStatus status) {
+        return new RefundView("9", "7", RefundKind.INITIAL, status, "플랫폼 오류",
+            Instant.parse("2026-12-10T03:00:00Z"), 0, null, null, false, List.of(), List.of());
+    }
+}

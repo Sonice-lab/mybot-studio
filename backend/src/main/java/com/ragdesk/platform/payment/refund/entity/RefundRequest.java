@@ -18,7 +18,6 @@ import java.time.Instant;
 
 // refund_requests — 환불 요청 1건 (#31). 중복 방지: UK(request_key)
 // 다른 모듈(chatbot·application·account)은 연관 대신 ID로 참조 (팀 규칙)
-// 상태 변경 메서드는 승인·반려·취소·실행 커밋에서 추가
 @Entity
 @Table(name = "refund_requests")
 @Getter
@@ -86,5 +85,38 @@ public class RefundRequest {
         request.createdAt = now;
         request.updatedAt = now;
         return request;
+    }
+
+    public boolean isRequested() {
+        return status == RefundStatus.REQUESTED;
+    }
+
+    // 반려 가능: 고객 신청 건만 (자동 등록·지연 결제는 반려 불가, P1 #69 규칙을 미리 막아 둠)
+    public boolean isRejectable() {
+        return isRequested() && !autoCreated && kind != RefundKind.LATE_PAYMENT;
+    }
+
+    // 승인만 기록. PG 실행은 별도 (상세설계 11장 "approve only")
+    public void approve(long approverId, Instant now) {
+        requireStatus(RefundStatus.REQUESTED);
+        this.status = RefundStatus.APPROVED;
+        this.approverId = approverId;
+        this.approvedAt = now;
+        this.updatedAt = now;
+    }
+
+    public void reject(Instant now) {
+        if (!isRejectable()) {
+            throw new IllegalStateException("반려할 수 없는 환불 요청: " + id + " " + status);
+        }
+        this.status = RefundStatus.REJECTED;
+        this.updatedAt = now;
+    }
+
+    // 서비스가 먼저 확인하고 BusinessException을 던짐. 여기는 잘못 부른 코드를 잡는 마지막 안전장치
+    private void requireStatus(RefundStatus expected) {
+        if (status != expected) {
+            throw new IllegalStateException("환불 요청 " + id + "의 상태가 " + status + " (기대: " + expected + ")");
+        }
     }
 }

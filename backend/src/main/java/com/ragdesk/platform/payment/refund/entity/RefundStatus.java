@@ -12,5 +12,10 @@ public enum RefundStatus {
     COMPLETED,
     REJECTED,
     CANCELED,
-    WITHDRAWN    // P1 #69: 제작 불가 판정 철회
+    WITHDRAWN;   // P1 #69: 제작 불가 판정 철회
+
+    // 이 상태면 챗봇 환불 차단을 유지할 필요가 없음 (끝났지만 챗봇은 그대로 운영)
+    public boolean releasesBlock() {
+        return this == REJECTED || this == CANCELED || this == WITHDRAWN;
+    }
 }
