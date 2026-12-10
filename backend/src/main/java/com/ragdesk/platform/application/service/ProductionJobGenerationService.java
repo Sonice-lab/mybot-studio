@@ -1,0 +1,51 @@
+package com.ragdesk.platform.application.service;
+
+import com.ragdesk.platform.application.entity.ProductionJob;
+import com.ragdesk.platform.application.entity.ProductionJobStatus;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.LockModeType;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(propagation = Propagation.MANDATORY)
+public class ProductionJobGenerationService {
+
+    private final EntityManager entityManager;
+
+    public ProductionJobGenerationService(EntityManager entityManager) {
+        this.entityManager = entityManager;
+    }
+
+    public void markGenerating(Long jobId) {
+        transition(jobId, ProductionJobStatus.GENERATING);
+    }
+
+    public void markTesting(Long jobId) {
+        transition(jobId, ProductionJobStatus.TESTING);
+    }
+
+    public void markGenerationFailed(Long jobId) {
+        transition(jobId, ProductionJobStatus.GENERATION_FAILED);
+    }
+
+    private void transition(Long jobId, ProductionJobStatus target) {
+        ProductionJob job = entityManager.find(ProductionJob.class, jobId);
+        if (job == null) {
+            throw new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND);
+        }
+
+        try {
+            entityManager.refresh(job, LockModeType.PESSIMISTIC_WRITE);
+        } catch (EntityNotFoundException exception) {
+            throw new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND);
+        }
+
+        JobTransitionPolicy.requireGenerationTransition(job.getStatus(), target);
+        job.changeStatus(target);
+    }
+}
