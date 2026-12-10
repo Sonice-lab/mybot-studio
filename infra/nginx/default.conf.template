@@ -98,7 +98,19 @@ server {
     location /actuator/ {
         return 404;
     }
+    # 위젯 로더(/widget/loader.js)와 iframe 화면(/widget/{publicId}) — Spring이 챗봇별 CSP를 붙여 응답 (#30)
+    # ⚠️ X-Frame-Options·CSP를 여기서 추가하지 않음 (고객 사이트 iframe이 막힘)
+    # ⚠️ 끝에 / 를 붙여야 /widget-assets/ 가 이 규칙에 걸리지 않음
+    location /widget/ {
+        proxy_pass http://app:8080;
+    }
 
+    # 위젯 화면 정적 파일 (프론트 빌드의 widget-assets/, #50) — 운영 Spring은 이 파일을 서빙하지 않으므로 Nginx가 직접
+    # 고정 파일 이름이라 캐시는 짧게
+    location /widget-assets/ {
+        expires 5m;
+        try_files $uri =404;
+    }
     # React 빌드 파일 (파일 이름에 해시가 붙어 있어 오래 캐시해도 됨)
     location /assets/ {
         expires 1y;
