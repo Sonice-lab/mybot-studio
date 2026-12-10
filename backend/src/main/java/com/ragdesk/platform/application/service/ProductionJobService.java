@@ -9,6 +9,10 @@ import com.ragdesk.platform.application.repository.WorkEventRepository;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.notification.service.NotificationService;
+import com.ragdesk.platform.notification.service.NotificationTarget;
+import com.ragdesk.platform.notification.service.NotificationTargetType;
+import com.ragdesk.platform.notification.service.NotificationType;
 import com.ragdesk.platform.support.service.SupportRoomService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +28,7 @@ public class ProductionJobService {
     private final SupportRoomService supportRoomService;
     private final ProductionJobRepository productionJobRepository;
     private final WorkEventRepository workEventRepository;
+    private final NotificationService notificationService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Long apply(LoginUser loginUser) {
@@ -39,7 +44,16 @@ public class ProductionJobService {
         ProductionJob job = productionJobRepository.save(
             ProductionJob.createInitial(botId, roomId));
 
-        workEventRepository.save(WorkEvent.jobApplied(job.getId(), loginUser.id()));
-        return job.getId();
+        Long jobId = job.getId();
+        workEventRepository.save(WorkEvent.jobApplied(jobId, loginUser.id()));
+
+        notificationService.recordOnceForActiveAdmins(
+            "job-applied:" + jobId,
+            NotificationType.PRODUCTION_REQUESTED,
+            new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, jobId),
+            "새로운 제작 신청이 접수되었습니다."
+        );
+
+        return jobId;
     }
 }
