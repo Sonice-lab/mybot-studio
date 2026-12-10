@@ -2,7 +2,7 @@
 # 실제 주소·비밀번호를 이 파일에 쓰지 않습니다
 spring:
   datasource:
-    url: ${DB_URL}
+    url: jdbc:mysql://rollback-test.invalid:3306/mybot
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   flyway:
