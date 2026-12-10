@@ -1,9 +1,11 @@
 package com.ragdesk.platform.application.service;
 
 import com.ragdesk.platform.account.service.AccountService;
+import com.ragdesk.platform.application.dto.JobView;
 import com.ragdesk.platform.application.entity.ProductionJob;
 import com.ragdesk.platform.application.entity.WorkEvent;
 import com.ragdesk.platform.application.error.ApplicationErrorCode;
+import com.ragdesk.platform.application.error.InitialJobExistsException;
 import com.ragdesk.platform.application.repository.ProductionJobRepository;
 import com.ragdesk.platform.application.repository.WorkEventRepository;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
@@ -31,13 +33,13 @@ public class ProductionJobService {
     private final NotificationService notificationService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public Long apply(LoginUser loginUser) {
+    public JobView apply(LoginUser loginUser) {
         Long workspaceId = accountService.requireWorkspace(loginUser);
         accountService.lockWorkspace(workspaceId);
 
-        if (productionJobRepository.findActiveInitialJobId(workspaceId).isPresent()) {
-            throw new BusinessException(ApplicationErrorCode.INITIAL_JOB_EXISTS);
-        }
+        productionJobRepository.findActiveInitialJob(workspaceId).ifPresent(existing -> {
+            throw new InitialJobExistsException(existing.getId(), existing.getRoomId());
+        });
 
         Long botId = chatbotService.createCandidateBot(workspaceId);
         Long roomId = supportRoomService.createProductionRoom(workspaceId, botId);
@@ -54,6 +56,6 @@ public class ProductionJobService {
             "새로운 제작 신청이 접수되었습니다."
         );
 
-        return jobId;
+        return JobView.fromInitialApplication(job);
     }
 }

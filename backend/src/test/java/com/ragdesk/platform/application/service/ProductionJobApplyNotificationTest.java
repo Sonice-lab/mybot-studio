@@ -114,7 +114,7 @@ class ProductionJobApplyNotificationTest {
 
     @Test
     void 제작_신청이_성공하면_활성_운영자별로_알림을_한_건씩_저장한다() {
-        Long jobId = productionJobService.apply(customer());
+        Long jobId = Long.valueOf(productionJobService.apply(customer()).id());
 
         assertThat(findNotificationRecipientIds(jobId))
             .containsExactlyInAnyOrder(firstAdminId, secondAdminId);
@@ -122,7 +122,7 @@ class ProductionJobApplyNotificationTest {
 
     @Test
     void 중복_신청은_제작_작업이나_운영자_알림을_추가하지_않는다() {
-        Long jobId = productionJobService.apply(customer());
+        Long jobId = Long.valueOf(productionJobService.apply(customer()).id());
 
         assertThatThrownBy(() -> productionJobService.apply(customer()))
             .isInstanceOfSatisfying(BusinessException.class, exception ->
