@@ -1,9 +1,9 @@
 package com.ragdesk.platform.application.service;
 
 import com.ragdesk.platform.account.service.AccountService;
-import com.ragdesk.platform.application.error.ApplicationErrorCode;
 import com.ragdesk.platform.application.entity.ProductionJob;
 import com.ragdesk.platform.application.entity.WorkEvent;
+import com.ragdesk.platform.application.error.ApplicationErrorCode;
 import com.ragdesk.platform.application.repository.ProductionJobRepository;
 import com.ragdesk.platform.application.repository.WorkEventRepository;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
@@ -12,6 +12,7 @@ import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.support.service.SupportRoomService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -24,9 +25,10 @@ public class ProductionJobService {
     private final ProductionJobRepository productionJobRepository;
     private final WorkEventRepository workEventRepository;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Long apply(LoginUser loginUser) {
         Long workspaceId = accountService.requireWorkspace(loginUser);
+        accountService.lockWorkspace(workspaceId);
 
         if (productionJobRepository.findActiveInitialJobId(workspaceId).isPresent()) {
             throw new BusinessException(ApplicationErrorCode.INITIAL_JOB_EXISTS);

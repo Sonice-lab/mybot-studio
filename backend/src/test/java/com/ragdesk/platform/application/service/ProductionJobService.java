@@ -1,31 +1,23 @@
 package com.ragdesk.platform.application.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doAnswer;
-
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.application.error.ApplicationErrorCode;
-import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
-import java.util.UUID;
-import java.util.concurrent.BrokenBarrierException;
-import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.UUID;
+import java.util.concurrent.*;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -34,9 +26,6 @@ class ProductionJobApplyConcurrencyTest {
 
     @Autowired
     private ProductionJobService productionJobService;
-
-    @MockitoSpyBean
-    private ChatbotService chatbotService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -50,19 +39,25 @@ class ProductionJobApplyConcurrencyTest {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         WorkspaceFixture fixture = createWorkspace(transaction);
         LoginUser customer = new LoginUser(fixture.memberId(), Role.CLIENT);
-        CyclicBarrier afterDuplicateCheck = new CyclicBarrier(2);
+        CyclicBarrier beforeApply = new CyclicBarrier(2);
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-            doAnswer(invocation -> {
-                awaitBothRequests(afterDuplicateCheck);
-                return invocation.callRealMethod();
-            }).when(chatbotService).createCandidateBot(fixture.workspaceId());
+            Future<ApplyResult> first = executor.submit(() -> {
+                awaitBothRequests(beforeApply);
+                return apply(customer);
+            });
+            Future<ApplyResult> second = executor.submit(() -> {
+                awaitBothRequests(beforeApply);
+                return apply(customer);
+            });
 
-            Future<?> first = executor.submit(() -> apply(customer));
-            Future<?> second = executor.submit(() -> apply(customer));
+            ApplyResult firstResult = first.get(30, TimeUnit.SECONDS);
+            ApplyResult secondResult = second.get(30, TimeUnit.SECONDS);
 
-            first.get(30, TimeUnit.SECONDS);
-            second.get(30, TimeUnit.SECONDS);
+            assertThat(java.util.List.of(firstResult, secondResult))
+                .containsExactlyInAnyOrder(
+                    ApplyResult.CREATED,
+                    ApplyResult.INITIAL_JOB_EXISTS);
 
             Long jobCount = jdbcTemplate.queryForObject("""
                     SELECT COUNT(*)
@@ -81,14 +76,21 @@ class ProductionJobApplyConcurrencyTest {
         }
     }
 
-    private void apply(LoginUser customer) {
+    private ApplyResult apply(LoginUser customer) {
         try {
             productionJobService.apply(customer);
+            return ApplyResult.CREATED;
         } catch (BusinessException exception) {
-            if (exception.errorCode() != ApplicationErrorCode.INITIAL_JOB_EXISTS) {
-                throw exception;
+            if (exception.errorCode() == ApplicationErrorCode.INITIAL_JOB_EXISTS) {
+                return ApplyResult.INITIAL_JOB_EXISTS;
             }
+            throw exception;
         }
+    }
+
+    private enum ApplyResult {
+        CREATED,
+        INITIAL_JOB_EXISTS
     }
 
     private void awaitBothRequests(CyclicBarrier barrier) {
@@ -98,7 +100,7 @@ class ProductionJobApplyConcurrencyTest {
             Thread.currentThread().interrupt();
             throw new AssertionError("동시 신청 실행이 중단됨", exception);
         } catch (BrokenBarrierException | TimeoutException exception) {
-            throw new AssertionError("두 요청이 후보 챗봇 생성 단계에 도달하지 못함", exception);
+            throw new AssertionError("두 요청이 신청 시작 지점에 도달하지 못함", exception);
         }
     }
 
