@@ -17,7 +17,7 @@ v* 태그 push
 | 구성 | 내용 |
 |---|---|
 | 도메인 | 플랫폼 `mybot-studio.duckdns.org` · 고객사 예시 `shop-a/b/c.mybot-studio.duckdns.org` |
-| EC2 | t4g.small (2 vCPU·2GiB), Ubuntu 24.04 Arm64, 서울, gp3 30GB, 탄력적 IP |
+| EC2 | t4g.small (2 vCPU·2GiB), Ubuntu 24.04 Arm64, 시드니(ap-southeast-2), gp3 30GB, 탄력적 IP |
 | 컨테이너 | `mybot-app` (Spring Boot, 127.0.0.1:8080) · `mybot-nginx` (80·443, HTTPS·React·프록시) |
 | DB | RDS MySQL 8.4 db.t4g.micro (EC2에서만 접속, 자동 백업 7일) |
 | 파일 | S3 비공개 버킷 (EC2 IAM 역할로 접근, 액세스 키 없음) |
@@ -38,7 +38,7 @@ v* 태그 push
 
 ## 2. 처음 한 번: AWS 콘솔
 
-> 리전은 **아시아 태평양(서울) ap-northeast-2**. 계정은 Free 플랜이라 비용은 크레딧에서 차감됩니다.
+> 리전은 **아시아 태평양(시드니) ap-southeast-2**입니다. 무료 플랜의 리전 제약 때문에 서울이 아닌 시드니를 씁니다. 계정은 Free 플랜이라 비용은 크레딧에서 차감됩니다.
 > **"플랜 업그레이드"는 누르지 않습니다** (상향이 필요할 때만, [10. 사양 상향](#10-사양-상향)).
 
 **준비**
@@ -49,7 +49,7 @@ v* 태그 push
 
 | 순서 | 콘솔 위치 | 할 일 | 핵심 설정 |
 |---|---|---|---|
-| 1 | S3 → 버킷 만들기 | 파일 저장소 | 서울 리전, **퍼블릭 액세스 모두 차단** 유지 |
+| 1 | S3 → 버킷 만들기 | 파일 저장소 | 시드니 리전, **퍼블릭 액세스 모두 차단** 유지 |
 | 2 | IAM → 역할 → 역할 만들기 | EC2용 역할 (예: `mybot-ec2-role`) | 신뢰 대상 **EC2**, 아래 "S3 권한 정책"만 연결 |
 | 3 | EC2 → 보안 그룹 | 웹 서버용 (예: `mybot-web-sg`) | 인바운드 **22, 80, 443** (소스 0.0.0.0/0) · 아웃바운드 **기본값(전체 허용) 유지** — AI·결제·Google API 호출에 필요 |
 | 4 | EC2 → 보안 그룹 | DB용 (예: `mybot-db-sg`) | 인바운드 **3306, 소스 = `mybot-web-sg`** (IP가 아니라 보안 그룹을 고름) |
@@ -150,7 +150,18 @@ chmod 600 ~/mybot-studio/infra/.env
 | `DB_URL` | `jdbc:mysql://<RDS 엔드포인트>:3306/mybot?sslMode=REQUIRED` |
 | `DB_USERNAME` / `DB_PASSWORD` | RDS 마스터 사용자·비밀번호 |
 | `S3_BUCKET` | 1번 버킷 이름 |
-| 그 밖의 키 | 담당자에게 1:1로 받아 입력 (OAuth·JWT·AI·포트원). 아직 없으면 비워 둠 |
+| 그 밖의 키 | 담당자에게 1:1로 받아 입력 (OAuth·JWT). AI·결제 키는 실제 연동이 구현되기 전까지 비워 둠 |
+
+> **비밀 값 입력 규칙**: 서버 `.env`에는 [운영] 구역만 옮겨 적습니다. 비밀 값은 터미널에 바로 붙여넣지 말고 `read -s`로 받은 뒤 길이를 확인합니다. 붙여넣기 오류와 쉘 기록 노출을 막고, 잘못 섞인 문자를 걸러내기 위해서입니다.
+>
+> ```bash
+> read -s -p "값 붙여넣기 후 Enter: " S; echo
+> echo ${#S}    # 길이 확인 (구글 시크릿은 35자)
+> sed -i "s|^GOOGLE_CLIENT_SECRET=.*|GOOGLE_CLIENT_SECRET=$S|" ~/mybot-studio/infra/.env
+> unset S
+> ```
+>
+> 값을 바꾼 뒤에는 `docker compose -f docker-compose.prod.yml up -d app`으로 앱을 다시 띄웁니다.
 
 > 임베딩(Voyage) 키는 #12 구현 PR에서 `.env.example`에 키 이름이 추가되면 그 이름으로 넣습니다.
 
@@ -194,7 +205,7 @@ docker run --rm -it mysql:8.4 mysql -h <RDS 엔드포인트> -u <마스터 사�
   - `EC2_HOST` = 탄력적 IP
   - `EC2_SSH_KEY` = `mybot-key.pem` 파일 내용 전체 (`-----BEGIN`부터 `END-----`까지)
 - [ ] 첫 배포 후 저장소 오른쪽 **Packages**에 `mybot-studio-app`, `mybot-studio-web`이 생겼는지 확인
-  - 각 패키지 → Package settings → **Change visibility → Public** (서버가 로그인 없이 받기 위해)
+  - 저장소가 공개라 패키지도 **Public**으로 만들어집니다. Package settings → Visibility가 Public인지 확인만 합니다 (서버가 로그인 없이 받기 위해)
 
 ---
 
@@ -264,6 +275,22 @@ git push origin v0.0.1-rc1
 - [ ] S3 객체 주소를 브라우저로 열면 `AccessDenied`
 - [ ] 저장소·이미지·Actions 로그에 비밀 값 없음 (`.env`·`.pem`이 커밋되지 않았는지 `git log --all -- '*.env' '*.pem'` 결과 없음)
 
+## 7-1. 운영자 계정 등록 (처음 한 번)
+
+운영자는 화면에서 만들 수 없어서 DB에서 역할을 바꿉니다.
+
+1. 운영자로 쓸 구글 계정으로 사이트에 로그인해 이름·전화번호까지 저장합니다 (`members`에 행이 생김)
+2. 서버에서 RDS에 접속합니다
+   ```bash
+   docker run --rm -it mysql:8.4 mysql --default-character-set=utf8mb4 -h <RDS 엔드포인트> -u <마스터 사용자> -p mybot
+   ```
+3. 대상 확인 후 역할을 바꿉니다
+   ```sql
+   SELECT id, name, role, status FROM members;
+   UPDATE members SET role='ADMIN' WHERE id=<번호>;
+   ```
+4. 로그아웃 후 다시 로그인하면 `/admin` 화면이 열립니다
+
 ---
 
 ## 8. 인증서 갱신
@@ -292,7 +319,7 @@ sudo certbot renew --dry-run   # Congratulations, all simulated renewals succeed
 - **DB 마이그레이션은 추가형**: 컬럼 삭제·이름 변경 대신 추가. 이미지 롤백으로 DB는 되돌아가지 않음
 - **접속 IP**: Nginx가 `X-Forwarded-For`를 실제 접속 IP로 덮어써서 넘김 → IP별 요청 제한은 이 헤더(또는 `request.getRemoteAddr()`, forward-headers 적용 후)를 쓰면 됨
 - **배포 서버 측정 중**에는 배포 서버 테스트를 잠시 멈춤 (시간은 미리 공지)
-- **경로 추가**: `/api`·`/ws`·`/oauth2`·`/login/oauth2`·`/actuator/health` 말고 Spring이 직접 응답해야 하는 경로(예: 위젯 HTML)가 생기면 `infra/nginx/default.conf.template`에 location을 추가해야 함 → 팀장에게 알려 주기
+- **경로 추가**: `/api`·`/ws`·`/oauth2`·`/login/oauth2`·`/actuator/health`·`/widget/`(Spring 프록시)와 `/widget-assets/`(Nginx가 React 빌드 `dist`에서 직접 응답)는 이미 반영돼 있음. 그 밖에 Spring이 직접 응답해야 하는 새 경로가 생기면 `infra/nginx/default.conf.template`에 location을 추가해야 함 → 팀장에게 알려 주기
 
 **서버에서 자주 쓰는 명령** (`~/mybot-studio/infra`에서)
 
