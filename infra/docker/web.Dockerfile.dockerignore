@@ -1,0 +1,5 @@
+# web.Dockerfile 전용 — 저장소 전체 중 필요한 폴더만 이미지 빌드에 보냄
+*
+!frontend/dist
+!infra/nginx
+!infra/web
