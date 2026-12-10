@@ -5,12 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.global.response.CursorPage;
+import com.ragdesk.platform.knowledge.dto.GenerationRunView;
 import com.ragdesk.platform.knowledge.entity.GenerationRun;
 import com.ragdesk.platform.knowledge.entity.GenerationRunStatus;
 import com.ragdesk.platform.knowledge.entity.KnowledgeVersion;
 import com.ragdesk.platform.knowledge.entity.KnowledgeVersionStatus;
 import com.ragdesk.platform.knowledge.repository.GenerationRunRepository;
 import com.ragdesk.platform.knowledge.repository.KnowledgeVersionRepository;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -122,6 +128,48 @@ class GenerationServiceTest {
                 "SELECT JSON_EXTRACT(chunk_config, '$.overlap') FROM knowledge_versions WHERE id = ?", Integer.class, versionId);
         assertThat(size).isEqualTo(800);
         assertThat(overlap).isEqualTo(100);
+    }
+
+    @Test
+    void 실행_목록은_최신순이고_ID는_문자열() {
+        Long first = enqueueAndEnd();
+        Long second = generationService.enqueueGeneration(jobId, botId, submissionId);
+
+        CursorPage<GenerationRunView> page = generationService.getRuns(jobId, null);
+
+        assertThat(page.items()).extracting(GenerationRunView::id)
+                .containsExactly(String.valueOf(second), String.valueOf(first));
+        assertThat(page.nextCursor()).isNull();
+    }
+
+    @Test
+    void 커서를_주면_그보다_오래된_실행만() {
+        Long first = enqueueAndEnd();
+        Long second = generationService.enqueueGeneration(jobId, botId, submissionId);
+
+        CursorPage<GenerationRunView> page = generationService.getRuns(jobId, cursorOf(second));
+
+        assertThat(page.items()).extracting(GenerationRunView::id).containsExactly(String.valueOf(first));
+    }
+
+    @Test
+    void 잘못된_커서면_VALIDATION_FAILED() {
+        assertThatThrownBy(() -> generationService.getRuns(jobId, "not-a-cursor!"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.VALIDATION_FAILED);
+    }
+
+    // 1회차를 등록하고 끝난 것처럼 만듦 (running_slot을 비워야 같은 작업에 2회차를 등록할 수 있음)
+    private Long enqueueAndEnd() {
+        Long runId = generationService.enqueueGeneration(jobId, botId, submissionId);
+        jdbcTemplate.update("UPDATE generation_runs SET status = 'FAILED', running_slot = NULL WHERE id = ?", runId);
+        return runId;
+    }
+
+    // 서비스와 같은 형식 (id를 Base64url로)
+    private static String cursorOf(Long id) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(String.valueOf(id).getBytes(StandardCharsets.UTF_8));
     }
 
     // 트랜잭션을 끄고 호출 → DB에 닿기 전에 예외라 재료 id는 의미 없음

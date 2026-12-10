@@ -3,6 +3,7 @@ package com.ragdesk.platform.knowledge.repository;
 import com.ragdesk.platform.knowledge.entity.GenerationRun;
 import com.ragdesk.platform.knowledge.entity.GenerationRunStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -43,6 +44,15 @@ public interface GenerationRunRepository extends JpaRepository<GenerationRun, Lo
     @Query("select g.id from GenerationRun g where g.status = :status and g.startedAt < :before order by g.id")
     List<Long> findIdsByStatusAndStartedBefore(@Param("status") GenerationRunStatus status,
                                                @Param("before") Instant before);
+
+    // API-05-01 작업별 실행 목록. 최신순, cursorId보다 작은 id만 (null이면 첫 페이지)
+    // 실행은 추가만 되고 id가 자동 증가 → id 순서 = 생성 순서
+    @Query("""
+            select g from GenerationRun g
+            where g.jobId = :jobId and (:cursorId is null or g.id < :cursorId)
+            order by g.id desc
+        """)
+    List<GenerationRun> findPage(@Param("jobId") Long jobId, @Param("cursorId") Long cursorId, Limit limit);
 
     // SELECT ... FOR UPDATE: 종료 처리 중 다른 트랜잭션(재기동 복구 등)이 같은 실행을 바꾸지 못하게
     @Lock(LockModeType.PESSIMISTIC_WRITE)
