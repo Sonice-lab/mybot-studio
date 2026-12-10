@@ -1,5 +1,6 @@
 package com.ragdesk.platform.knowledge.service;
 
+import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.knowledge.chunk.ChunkDraft;
 import com.ragdesk.platform.knowledge.chunk.ChunkProperties;
 import com.ragdesk.platform.knowledge.chunk.Chunker;
@@ -21,6 +22,7 @@ public class GenerationWorker {
     static final String EXTRACTOR_NOT_READY = "PDF_EXTRACTOR_NOT_READY";
     static final String NO_TEXT = "NO_EXTRACTABLE_TEXT";
     static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+    static final String JOB_NOT_GENERATABLE = "JOB_NOT_GENERATABLE";
 
     private final GenerationTx generationTx;
     private final Chunker chunker;
@@ -33,7 +35,14 @@ public class GenerationWorker {
 
     // pages: PDF 페이지별 글. 테스트에서는 가짜 페이지를 넣음
     void process(Long runId, Supplier<List<PageText>> pages) {
-        if (!generationTx.claim(runId)) {
+        boolean claimed;
+        try {
+            claimed = generationTx.claim(runId);
+        } catch (BusinessException e) {
+            rejectQuietly(runId, e); // 작업이 생성할 수 없는 상태(환불 중 등)
+            return;
+        }
+        if (!claimed) {
             return; // 다른 곳이 이미 실행 중이거나 끝난 실행
         }
         try {
@@ -52,6 +61,15 @@ public class GenerationWorker {
     // shortcut: #35 PdfTextExtractor(수현 님)가 오기 전이라 항상 실패. 계약이 오면 그 호출로 교체
     private List<PageText> extractPages(Long runId) {
         throw new GenerationFailure(EXTRACTOR_NOT_READY);
+    }
+
+    private void rejectQuietly(Long runId, BusinessException cause) {
+        log.warn("생성 실행 {} 시작 거절 (작업 상태 확인 실패): {}", runId, cause.errorCode());
+        try {
+            generationTx.reject(runId, JOB_NOT_GENERATABLE);
+        } catch (RuntimeException e) {
+            log.warn("생성 실행 {} 거절 기록 못 함 (그 사이 다른 곳이 시작했을 수 있음): {}", runId, e.getMessage());
+        }
     }
 
     // 실패 기록까지 실패하면(재기동 복구가 먼저 FAILED로 바꾼 경우 등) 로그만 남김

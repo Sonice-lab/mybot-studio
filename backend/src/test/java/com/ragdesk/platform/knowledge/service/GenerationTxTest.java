@@ -54,6 +54,7 @@ class GenerationTxTest {
     private EntityManager entityManager;
 
     private Long runId;
+    private Long jobId;
 
     // GenerationServiceTest와 같은 재료(회원 → 워크스페이스 → 챗봇 → 상담방 → 작업 → 제출) 후 실행 1건 등록
     @BeforeEach
@@ -72,7 +73,7 @@ class GenerationTxTest {
         jdbcTemplate.update(
                 "INSERT INTO production_jobs (room_id, bot_id, kind, status) VALUES (?, ?, 'INITIAL', 'PAID')",
                 roomId, botId);
-        Long jobId = lastId();
+        jobId = lastId();
         jdbcTemplate.update("""
                 INSERT INTO submissions (job_id, version, object_key, filename, size_bytes, page_count,
                                          sha256, site_name, contact_text, submitted_by)
@@ -91,18 +92,52 @@ class GenerationTxTest {
         GenerationRun run = reloadRun();
         assertThat(run.getStatus()).isEqualTo(GenerationRunStatus.RUNNING);
         assertThat(run.getStartedAt()).isNotNull();
+        assertThat(jobStatus()).isEqualTo("GENERATING");
+    }
+
+    @Test
+    void 환불_중인_작업이면_claim이_INVALID_STATE() {
+        jdbcTemplate.update("UPDATE production_jobs SET status = 'REFUNDING' WHERE id = ?", jobId);
+
+        assertThatThrownBy(() -> generationTx.claim(runId))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.INVALID_STATE);
+    }
+
+    @Test
+    void 대기_중인_실행을_거절하면_실행과_후보_지식이_FAILED_작업은_그대로() {
+        generationTx.reject(runId, "JOB_NOT_GENERATABLE");
+
+        GenerationRun run = reloadRun();
+        assertThat(run.getStatus()).isEqualTo(GenerationRunStatus.FAILED);
+        assertThat(run.getErrorCode()).isEqualTo("JOB_NOT_GENERATABLE");
+        assertThat(run.getRunningSlot()).isNull();
+        KnowledgeVersion version = knowledgeVersionRepository.findById(run.getKnowledgeVersionId()).orElseThrow();
+        assertThat(version.getStatus()).isEqualTo(KnowledgeVersionStatus.FAILED);
+        assertThat(jobStatus()).isEqualTo("PAID");
+    }
+
+    @Test
+    void 이미_시작한_실행은_거절할_수_없다() {
+        claimAndFlush();
+
+        assertThatThrownBy(() -> generationTx.reject(runId, "JOB_NOT_GENERATABLE"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode())
+                .isEqualTo(CommonErrorCode.INVALID_STATE);
     }
 
     @Test
     void 이미_claim된_실행은_다시_claim해도_false() {
-        generationTx.claim(runId);
+        claimAndFlush();
 
         assertThat(generationTx.claim(runId)).isFalse();
     }
 
     @Test
     void 성공하면_실행은_SUCCEEDED_후보_지식은_READY() {
-        generationTx.claim(runId);
+        claimAndFlush();
 
         generationTx.finish(runId, 2);
 
@@ -113,11 +148,12 @@ class GenerationTxTest {
         KnowledgeVersion version = knowledgeVersionRepository.findById(run.getKnowledgeVersionId()).orElseThrow();
         assertThat(version.getStatus()).isEqualTo(KnowledgeVersionStatus.READY);
         assertThat(version.getFailedPages()).isEqualTo(2);
+        assertThat(jobStatus()).isEqualTo("TESTING");
     }
 
     @Test
     void 실패하면_오류_코드가_남고_후보_지식은_FAILED() {
-        generationTx.claim(runId);
+        claimAndFlush();
 
         generationTx.fail(runId, "PDF_EXTRACT_FAILED");
 
@@ -127,6 +163,7 @@ class GenerationTxTest {
         assertThat(run.getRunningSlot()).isNull();
         KnowledgeVersion version = knowledgeVersionRepository.findById(run.getKnowledgeVersionId()).orElseThrow();
         assertThat(version.getStatus()).isEqualTo(KnowledgeVersionStatus.FAILED);
+        assertThat(jobStatus()).isEqualTo("GENERATION_FAILED");
     }
 
     @Test
@@ -135,7 +172,7 @@ class GenerationTxTest {
                 "INSERT INTO members (issuer, subject, email, role, status) VALUES (?, ?, ?, 'ADMIN', 'ACTIVE')",
                 "https://accounts.google.com", UUID.randomUUID().toString(), "admin@example.com");
         Long adminId = lastId();
-        generationTx.claim(runId);
+        claimAndFlush();
 
         generationTx.fail(runId, "PDF_EXTRACT_FAILED");
 
@@ -167,6 +204,19 @@ class GenerationTxTest {
         entityManager.flush();
         entityManager.clear();
         return generationRunRepository.findById(runId).orElseThrow();
+    }
+
+    // 실제로는 claim과 finish·fail이 따로 커밋됨. 이 테스트는 한 트랜잭션이라 flush로 커밋을 흉내 냄
+    // (안 하면 markTesting의 refresh가 아직 DB에 안 쓴 GENERATING을 PAID로 덮어씀)
+    private void claimAndFlush() {
+        generationTx.claim(runId);
+        entityManager.flush();
+    }
+
+    // 작업 상태는 JPA가 아직 DB에 안 쓴 변경이 있을 수 있어 flush 후 SQL로 직접 읽음
+    private String jobStatus() {
+        entityManager.flush();
+        return jdbcTemplate.queryForObject("SELECT status FROM production_jobs WHERE id = ?", String.class, jobId);
     }
 
     private Long lastId() {
