@@ -24,7 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-// 생성 실행 상태 트랜잭션 (#42 claim·finish·fail). 실제 MySQL 사용, Docker 필요
+// 생성 실행 상태 트랜잭션 (#42 claim·finish·fail·재기동 복구). 실제 MySQL 사용, Docker 필요
 // 두 스레드 동시 claim은 커밋이 필요해서 실행기 작업 때 따로 테스트
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -37,6 +37,9 @@ class GenerationTxTest {
 
     @Autowired
     private GenerationService generationService;
+
+    @Autowired
+    private GenerationRecovery generationRecovery;
 
     @Autowired
     private ChatbotService chatbotService;
@@ -181,6 +184,28 @@ class GenerationTxTest {
                 "SELECT COUNT(*) FROM notifications WHERE member_id = ? AND type = 'GENERATION_FAILED' AND event_key = ?",
                 Integer.class, adminId, "GENERATION_FAILED:run:" + runId);
         assertThat(count).isEqualTo(1);
+    }
+
+    @Test
+    void 서버가_켜지기_전에_시작한_실행은_재기동_복구가_실패로_끝낸다() {
+        claimAndFlush();
+        jdbcTemplate.update("UPDATE generation_runs SET started_at = '2020-01-01 00:00:00' WHERE id = ?", runId);
+
+        generationRecovery.failInterrupted();
+
+        GenerationRun run = reloadRun();
+        assertThat(run.getStatus()).isEqualTo(GenerationRunStatus.FAILED);
+        assertThat(run.getErrorCode()).isEqualTo(GenerationRecovery.INTERRUPTED_BY_RESTART);
+        assertThat(jobStatus()).isEqualTo("GENERATION_FAILED");
+    }
+
+    @Test
+    void 서버가_켜진_뒤_시작한_실행은_재기동_복구가_건드리지_않는다() {
+        claimAndFlush();
+
+        generationRecovery.failInterrupted();
+
+        assertThat(reloadRun().getStatus()).isEqualTo(GenerationRunStatus.RUNNING);
     }
 
     @Test

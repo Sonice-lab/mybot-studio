@@ -39,6 +39,11 @@ public interface GenerationRunRepository extends JpaRepository<GenerationRun, Lo
     @Query("select g.id from GenerationRun g where g.status = :status order by g.id")
     List<Long> findIdsByStatus(@Param("status") GenerationRunStatus status, Pageable pageable);
 
+    // 이 시각 전에 시작한 실행 번호 (재기동 복구: 이번 서버가 켜지기 전에 시작한 RUNNING을 찾을 때)
+    @Query("select g.id from GenerationRun g where g.status = :status and g.startedAt < :before order by g.id")
+    List<Long> findIdsByStatusAndStartedBefore(@Param("status") GenerationRunStatus status,
+                                               @Param("before") Instant before);
+
     // SELECT ... FOR UPDATE: 종료 처리 중 다른 트랜잭션(재기동 복구 등)이 같은 실행을 바꾸지 못하게
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from GenerationRun g where g.id = :id")
