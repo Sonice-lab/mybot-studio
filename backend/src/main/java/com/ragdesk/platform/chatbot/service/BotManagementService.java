@@ -11,6 +11,7 @@ import com.ragdesk.platform.chatbot.repository.BotSettingRepository;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,10 @@ public class BotManagementService {
     private final BotOriginRepository botOriginRepository;
     private final OriginNormalizer originNormalizer;
     private final Clock clock;
+
+    // 고객 사이트가 loader.js를 받아 갈 서버 주소, 끝에 / 없이 (로컬 http://localhost:8080, 운영 WIDGET_BASE_URL)
+    @Value("${app.widget.base-url}")
+    private String installBaseUrl;
 
     public List<BotView> list(Long workspaceId) {
         return botRepository.findMyBotsByLifecycle(workspaceId, BotLifecycle.ISSUED).stream().map(bot -> BotView.from(bot, findSetting(bot))).toList();
@@ -53,7 +58,8 @@ public class BotManagementService {
         }
         List<String> origins = botOriginRepository.findByBotId(botId).stream().map(BotOrigin::getOrigin).toList();
 
-        String scriptCode = "<script src=\"http://localhost:8080/widget.js\" data-bot-id=\"" + bot.getPublicId() + "\" async></script>";
+        // loader.js(API-06-11)가 읽는 모양 그대로: {서버 주소}/widget/loader.js + data-public-id
+        String scriptCode = "<script src=\"" + installBaseUrl + "/widget/loader.js\" data-public-id=\"" + bot.getPublicId() + "\" async></script>";
 
         return new InstallationView(bot.getPublicId(), scriptCode, origins);
     }
