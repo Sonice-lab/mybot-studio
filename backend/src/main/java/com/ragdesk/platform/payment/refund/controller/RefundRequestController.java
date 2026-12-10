@@ -4,21 +4,38 @@ import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.response.ApiResponse;
 import com.ragdesk.platform.payment.refund.dto.RefundView;
 import com.ragdesk.platform.payment.refund.dto.RejectRefundRequest;
+import com.ragdesk.platform.payment.refund.service.RefundRequestService;
 import com.ragdesk.platform.payment.refund.service.RefundReviewService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-// 환불 요청 API (#31). 승인·반려는 운영자만 (서비스에서 확인)
+// 환불 요청 API (#31). 권한·소유권은 서비스에서 확인
 @RestController
 @RequestMapping("/api/v1/refund-requests")
 public class RefundRequestController {
 
+    private final RefundRequestService requestService;
     private final RefundReviewService reviewService;
 
-    public RefundRequestController(RefundReviewService reviewService) {
+    public RefundRequestController(RefundRequestService requestService, RefundReviewService reviewService) {
+        this.requestService = requestService;
         this.reviewService = reviewService;
+    }
+
+    // API-07-03. 고객·운영자 공용, 보는 사람에 따라 allowedActions가 다름
+    @GetMapping("/{refundId}")
+    public ApiResponse<RefundView> get(@AuthenticationPrincipal LoginUser loginUser,
+                                       @PathVariable(name = "refundId") Long refundId) {
+        return ApiResponse.of(requestService.get(loginUser, refundId));
+    }
+
+    // API-07-04. 고객만, 요청 본문 없음
+    @PostMapping("/{refundId}/cancel")
+    public ApiResponse<RefundView> cancel(@AuthenticationPrincipal LoginUser loginUser,
+                                          @PathVariable(name = "refundId") Long refundId) {
+        return ApiResponse.of(requestService.cancel(loginUser, refundId));
     }
 
     // API-07-05. 202: 승인만 기록, 실행은 별도

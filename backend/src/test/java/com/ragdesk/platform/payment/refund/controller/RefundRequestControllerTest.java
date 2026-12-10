@@ -7,6 +7,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.ragdesk.platform.payment.refund.service.RefundRequestService;
 
 import com.ragdesk.platform.global.config.SecurityConfig;
 import com.ragdesk.platform.payment.refund.dto.RefundView;
@@ -37,6 +40,9 @@ class RefundRequestControllerTest {
     @MockitoBean
     private RefundReviewService reviewService;
 
+    @MockitoBean
+    private RefundRequestService requestService;
+
     @Test
     void approveReturns202WithView() throws Exception {
         given(reviewService.approve(any(), anyLong())).willReturn(view(RefundStatus.APPROVED));
@@ -59,6 +65,25 @@ class RefundRequestControllerTest {
         verifyNoInteractions(reviewService);
     }
 
+    @Test
+    void getReturnsView() throws Exception {
+        given(requestService.get(any(), anyLong())).willReturn(view(RefundStatus.REQUESTED));
+
+        mockMvc.perform(get("/api/v1/refund-requests/9")
+                .header("X-Dev-User-Id", "5").header("X-Dev-Role", "CLIENT"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value("9"));
+    }
+
+    @Test
+    void cancelReturnsView() throws Exception {
+        given(requestService.cancel(any(), anyLong())).willReturn(view(RefundStatus.CANCELED));
+
+        mockMvc.perform(post("/api/v1/refund-requests/9/cancel").with(csrf())
+                .header("X-Dev-User-Id", "5").header("X-Dev-Role", "CLIENT"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.status").value("CANCELED"));
+    }
     private static RefundView view(RefundStatus status) {
         return new RefundView("9", "7", RefundKind.INITIAL, status, "플랫폼 오류",
             Instant.parse("2026-12-10T03:00:00Z"), 0, null, null, false, List.of(), List.of());

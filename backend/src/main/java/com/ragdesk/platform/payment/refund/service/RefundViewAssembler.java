@@ -56,8 +56,8 @@ public class RefundViewAssembler {
                 actions.add("REJECT");
             }
         }
-        // 고객 취소는 승인 전 고객 신청 건만 (커밋 3에서 API 추가)
-        if (viewer == Viewer.CUSTOMER && request.isRejectable()) {
+        // 고객 취소는 승인 전 고객 신청 건만
+        if (viewer == Viewer.CUSTOMER && request.isCancelable()) {
             actions.add("CANCEL");
         }
         return List.copyOf(actions);

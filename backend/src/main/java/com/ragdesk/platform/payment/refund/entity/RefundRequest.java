@@ -119,4 +119,18 @@ public class RefundRequest {
             throw new IllegalStateException("환불 요청 " + id + "의 상태가 " + status + " (기대: " + expected + ")");
         }
     }
+
+    // 고객 취소 조건 = 반려 조건 (승인 전, 고객 신청, 지연 결제 아님)
+    // 규칙은 같지만 이름을 따로 둬서 읽는 사람이 "취소인데 왜 반려 조건?" 하고 헷갈리지 않게 함
+    public boolean isCancelable() {
+        return isRejectable();
+    }
+
+    public void cancel(Instant now) {
+        if (!isCancelable()) {
+            throw new IllegalStateException("취소할 수 없는 환불 요청: " + id + " " + status);
+        }
+        this.status = RefundStatus.CANCELED;
+        this.updatedAt = now;
+    }
 }
