@@ -1,12 +1,15 @@
 package com.ragdesk.platform.statistics.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
+import com.ragdesk.platform.statistics.dto.PendingCard;
 import com.ragdesk.platform.statistics.dto.PendingCounts;
+
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+
+import com.ragdesk.platform.statistics.dto.PendingWorkItem;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +18,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+
+import static org.assertj.core.api.Assertions.*;
 
 // 실제 MySQL. 다른 테스트가 남긴 데이터가 있을 수 있어 "넣기 전 → 넣은 뒤" 차이로 확인
 @SpringBootTest
@@ -92,11 +97,44 @@ class AdminDashboardQueryServiceTest {
     }
 
     @Test
-    void 카드에_쓰는_상태_이름이_제작_모듈_enum과_같다() {
+    void 카드에_쓰는_제작_상태_이름이_제작_모듈_enum과_같다() {
         // 이수현 님이 상태 이름을 바꾸면 여기서 바로 실패 → 대시보드가 조용히 0을 세는 일 방지
-        for (String status : AdminDashboardQueryService.ALL_JOB_STATUSES) {
+        for (String status : PendingCard.statusesOf(PendingCard.Source.JOB)) {
             assertThatCode(() -> ProductionJobStatus.valueOf(status)).doesNotThrowAnyException();
         }
+    }
+
+    @Test
+    void 최근_목록은_대기_업무만_최신순으로_보여준다() {
+        long oldJob = insertJobAt("REVIEWING", "2099-01-01 00:00:00");
+        long newRefund = insertRefundAt("REQUESTED", "2099-01-03 00:00:00");
+        insertJobAt("COMPLETED", "2099-01-04 00:00:00");       // 대기 아님 → 목록에 없음
+        long newestJob = insertJobAt("TEST_FAILED", "2099-01-05 00:00:00");
+
+        List<PendingWorkItem> items = service.recentWorkItems();
+
+        assertThat(items).hasSizeLessThanOrEqualTo(AdminDashboardQueryService.WORK_ITEM_LIMIT);
+        assertThat(items.subList(0, 3))
+            .extracting(PendingWorkItem::card, PendingWorkItem::targetId)
+            .containsExactly(
+                tuple(PendingCard.GENERATION_FAILED, String.valueOf(newestJob)),
+                tuple(PendingCard.REFUND_PENDING, String.valueOf(newRefund)),
+                tuple(PendingCard.MATERIAL_REVIEW, String.valueOf(oldJob)));
+        assertThat(items.get(0).createdAt()).isEqualTo(Instant.parse("2099-01-05T00:00:00Z")); // UTC 그대로
+    }
+
+    private long insertJobAt(String status, String createdAtUtc) {
+        jdbc.update("INSERT INTO production_jobs (room_id, bot_id, kind, status, created_at) VALUES (?, ?, 'INITIAL', ?, ?)",
+            roomId, botId, status, createdAtUtc);
+        return lastId();
+    }
+
+    private long insertRefundAt(String status, String createdAtUtc) {
+        jdbc.update("""
+                INSERT INTO refund_requests (bot_id, kind, status, reason, request_key, created_at)
+                VALUES (?, 'INITIAL', ?, 'test', ?, ?)
+                """, botId, status, UUID.randomUUID().toString(), createdAtUtc);
+        return lastId();
     }
 
     private void insertJob(String status) {

@@ -1,33 +1,27 @@
 package com.ragdesk.platform.statistics.service;
 
+import com.ragdesk.platform.statistics.dto.PendingCard;
+import com.ragdesk.platform.statistics.dto.PendingCard.Source;
 import com.ragdesk.platform.statistics.dto.PendingCounts;
+import com.ragdesk.platform.statistics.dto.PendingDashboardView;
+import com.ragdesk.platform.statistics.dto.PendingWorkItem;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 // 운영자 대기 업무 집계 (#32, API-09-06)
 // 통계 조회 예외(상세설계 13장): 다른 모듈 표를 읽기 전용 SQL로만 읽음. 엔티티·저장소는 쓰지 않음
-// 상태 이름은 문자열 상수. 제작 모듈 enum과 어긋나지 않는지는 테스트에서 ProductionJobStatus와 대조
 @Service
 public class AdminDashboardQueryService {
 
-    // 카드 ↔ production_jobs.status (이수현 님 확인 전 제안 값, #32 댓글)
-    static final List<String> NEW_APPLICATION = List.of("CONSULTING");
-    static final List<String> MATERIAL_REVIEW = List.of("REVIEWING");
-    static final List<String> GENERATION_FAILED = List.of("GENERATION_FAILED", "TEST_FAILED");
-    static final List<String> INSPECTION = List.of("INSPECTION");
-    static final List<String> ALL_JOB_STATUSES = Stream.of(NEW_APPLICATION, MATERIAL_REVIEW, GENERATION_FAILED, INSPECTION)
-        .flatMap(List::stream)
-        .toList();
-
-    // refund_requests.status (#31에서 enum으로 만들 예정)
-    static final String REFUND_REQUESTED = "REQUESTED";
+    static final int WORK_ITEM_LIMIT = 20;
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -35,34 +29,67 @@ public class AdminDashboardQueryService {
         this.jdbc = jdbc;
     }
 
+    // 개수와 최근 목록을 같은 시점으로 (읽기 전용 트랜잭션 = 같은 스냅샷)
+    @Transactional(readOnly = true)
+    public PendingDashboardView getPending() {
+        return new PendingDashboardView(countPending(), recentWorkItems());
+    }
+
     // 데이터가 없으면 모두 0
     @Transactional(readOnly = true)
     public PendingCounts countPending() {
         // 인덱스 (status, created_at)의 앞 컬럼으로 한 번에 상태별 개수
-        Map<String, Long> byStatus = new HashMap<>();
+        Map<String, Long> jobsByStatus = new HashMap<>();
         jdbc.query("""
                 SELECT status, COUNT(*) AS cnt
                 FROM production_jobs
                 WHERE status IN (:statuses)
                 GROUP BY status
                 """,
-            Map.of("statuses", ALL_JOB_STATUSES),
-            (RowCallbackHandler) rs -> byStatus.put(rs.getString("status"), rs.getLong("cnt")));
+            Map.of("statuses", PendingCard.statusesOf(Source.JOB)),
+            (RowCallbackHandler) rs -> jobsByStatus.put(rs.getString("status"), rs.getLong("cnt")));
 
         Long refundPending = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM refund_requests WHERE status = :status",
-            Map.of("status", REFUND_REQUESTED),
+            "SELECT COUNT(*) FROM refund_requests WHERE status IN (:statuses)",
+            Map.of("statuses", PendingCard.statusesOf(Source.REFUND)),
             Long.class);
 
         return new PendingCounts(
-            sum(byStatus, NEW_APPLICATION),
-            sum(byStatus, MATERIAL_REVIEW),
-            sum(byStatus, GENERATION_FAILED),
-            sum(byStatus, INSPECTION),
+            sum(jobsByStatus, PendingCard.NEW_APPLICATION),
+            sum(jobsByStatus, PendingCard.MATERIAL_REVIEW),
+            sum(jobsByStatus, PendingCard.GENERATION_FAILED),
+            sum(jobsByStatus, PendingCard.INSPECTION),
             refundPending == null ? 0 : refundPending);
     }
 
-    private static long sum(Map<String, Long> byStatus, List<String> statuses) {
-        return statuses.stream().mapToLong(s -> byStatus.getOrDefault(s, 0L)).sum();
+    // 제작·환불 대기 중 최신 20건. 각 쪽에서 먼저 20건으로 줄인 뒤 합쳐 다시 20건
+    List<PendingWorkItem> recentWorkItems() {
+        return jdbc.query("""
+                (SELECT 'JOB' AS source, id, status, created_at
+                   FROM production_jobs WHERE status IN (:jobStatuses)
+                   ORDER BY created_at DESC, id DESC LIMIT :limit)
+                UNION ALL
+                (SELECT 'REFUND' AS source, id, status, created_at
+                   FROM refund_requests WHERE status IN (:refundStatuses)
+                   ORDER BY created_at DESC, id DESC LIMIT :limit)
+                ORDER BY created_at DESC, id DESC
+                LIMIT :limit
+                """,
+            Map.of(
+                "jobStatuses", PendingCard.statusesOf(Source.JOB),
+                "refundStatuses", PendingCard.statusesOf(Source.REFUND),
+                "limit", WORK_ITEM_LIMIT),
+            (rs, rowNum) -> {
+                Source source = Source.valueOf(rs.getString("source"));
+                String status = rs.getString("status");
+                PendingCard card = PendingCard.of(source, status).orElseThrow(); // IN 조건이라 항상 있음
+                LocalDateTime createdAt = rs.getObject("created_at", LocalDateTime.class);
+                return new PendingWorkItem(card, String.valueOf(rs.getLong("id")), status,
+                    createdAt.toInstant(ZoneOffset.UTC)); // DB는 UTC 저장
+            });
+    }
+
+    private static long sum(Map<String, Long> byStatus, PendingCard card) {
+        return card.statuses().stream().mapToLong(s -> byStatus.getOrDefault(s, 0L)).sum();
     }
 }
