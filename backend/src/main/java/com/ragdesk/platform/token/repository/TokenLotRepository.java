@@ -35,4 +35,13 @@ public interface TokenLotRepository extends JpaRepository<TokenLot, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from TokenLot l where l.id = :id")
     Optional<TokenLot> findByIdForUpdate(@Param("id") long id);
+
+    // API-06-09 잔액 계산: 종류·환불 잠금 여부별 가용 합계
+    @Query("""
+            select new com.ragdesk.platform.token.repository.LotBalance(l.kind, l.refundLocked, sum(l.available))
+            from TokenLot l
+            where l.walletId = :walletId
+            group by l.kind, l.refundLocked
+            """)
+    List<LotBalance> sumAvailableByKind(@Param("walletId") long walletId);
 }

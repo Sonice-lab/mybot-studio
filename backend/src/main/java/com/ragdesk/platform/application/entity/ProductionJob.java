@@ -1,5 +1,37 @@
 package com.ragdesk.platform.application.entity;
 
-// production_jobs 테이블 — 담당 #33. 채울 때 @Entity 추가 (빈 클래스에 붙이면 ddl-auto: validate에서 기동 실패)
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+@Entity
+@Table(name = "production_jobs")
 public class ProductionJob {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 32)
+    private ProductionJobStatus status;
+
+    protected ProductionJob() {
+    }
+
+    public ProductionJobStatus getStatus() {
+        return status;
+    }
+
+    public void changeStatus(ProductionJobStatus status) {
+        this.status = status;
+    }
 }

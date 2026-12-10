@@ -1,0 +1,362 @@
+# 배포·운영 가이드
+
+> 대상: 배포 담당(팀장). 팀원은 [5. 배포 흐름](#5-배포-흐름-태그)과 [9. 운영 규칙](#9-운영-규칙-팀원-포함)만 읽으면 됩니다.
+> 관련: [tech-stack 9장](./tech-stack.md#9-배포운영) · [architecture 10장](./architecture.md#10-개발-및-배포-환경) · [security-policy 11장](./security-policy.md#11-인프라비밀값감사) · 이슈 #23
+
+## 1. 한눈에 보기
+
+```text
+v* 태그 push
+  → GitHub Actions (Arm 실행기): app.jar·React 빌드 → 이미지 2개(app, web) → GHCR
+  → SSH로 EC2 접속 → infra/deploy.sh <태그>
+       ① 이미지 받기 → ② 컨테이너 교체 → ③ /api/health 확인 (최대 3분)
+       ④ 실패하면 이전 태그로 자동 복귀
+수동 실행 (Actions → deploy → Run workflow → 태그 입력) = 빌드 없이 그 태그로 다시 배포 (롤백)
+```
+
+| 구성 | 내용 |
+|---|---|
+| 도메인 | 플랫폼 `mybot-studio.duckdns.org` · 고객사 예시 `shop-a/b/c.mybot-studio.duckdns.org` |
+| EC2 | t4g.small (2 vCPU·2GiB), Ubuntu 24.04 Arm64, 시드니(ap-southeast-2), gp3 30GB, 탄력적 IP |
+| 컨테이너 | `mybot-app` (Spring Boot, 127.0.0.1:8080) · `mybot-nginx` (80·443, HTTPS·React·프록시) |
+| DB | RDS MySQL 8.4 db.t4g.micro (EC2에서만 접속, 자동 백업 7일) |
+| 파일 | S3 비공개 버킷 (EC2 IAM 역할로 접근, 액세스 키 없음) |
+| 이미지 | `ghcr.io/sonice-lab/mybot-studio-app` · `ghcr.io/sonice-lab/mybot-studio-web` (arm64·amd64) |
+| 인증서 | Let's Encrypt 1장 (주소 4개), 서버의 certbot이 자동 갱신 |
+
+| 파일 | 역할 |
+|---|---|
+| `infra/docker-compose.prod.yml` | 운영 Compose (app + web). MySQL 없음 |
+| `infra/docker/app.Dockerfile` | app.jar만 복사 (Java 21 JRE) |
+| `infra/docker/web.Dockerfile` | Nginx + React 빌드 결과 + 고객사 예시 페이지 |
+| `infra/nginx/default.conf.template` | HTTPS, SPA, `/api`·`/ws`·OAuth 경로, 업로드 25MB |
+| `infra/web/shops/` | 위젯 테스트용 고객사 예시 페이지 (위젯 코드는 위젯 이슈에서 추가) |
+| `infra/deploy.sh` | EC2에서 실행: 교체 → 헬스체크 → 실패 시 이전 태그로 복귀 |
+| `.github/workflows/deploy.yml` | 태그 확인 → 빌드·GHCR → SSH 배포 |
+
+---
+
+## 2. 처음 한 번: AWS 콘솔
+
+> 리전은 **아시아 태평양(시드니) ap-southeast-2**입니다. 무료 플랜의 리전 제약 때문에 서울이 아닌 시드니를 씁니다. 계정은 Free 플랜이라 비용은 크레딧에서 차감됩니다.
+> **"플랜 업그레이드"는 누르지 않습니다** (상향이 필요할 때만, [10. 사양 상향](#10-사양-상향)).
+
+**준비**
+- [ ] 루트 계정 MFA 켜기
+- [ ] Budgets: 월 예산 알림 $10 / $30 / $50
+
+**리소스 (이 순서대로 — 뒤 단계가 앞 단계에서 만든 것을 고름)**
+
+| 순서 | 콘솔 위치 | 할 일 | 핵심 설정 |
+|---|---|---|---|
+| 1 | S3 → 버킷 만들기 | 파일 저장소 | 시드니 리전, **퍼블릭 액세스 모두 차단** 유지 |
+| 2 | IAM → 역할 → 역할 만들기 | EC2용 역할 (예: `mybot-ec2-role`) | 신뢰 대상 **EC2**, 아래 "S3 권한 정책"만 연결 |
+| 3 | EC2 → 보안 그룹 | 웹 서버용 (예: `mybot-web-sg`) | 인바운드 **22, 80, 443** (소스 0.0.0.0/0) · 아웃바운드 **기본값(전체 허용) 유지** — AI·결제·Google API 호출에 필요 |
+| 4 | EC2 → 보안 그룹 | DB용 (예: `mybot-db-sg`) | 인바운드 **3306, 소스 = `mybot-web-sg`** (IP가 아니라 보안 그룹을 고름) |
+| 5 | EC2 → 키 페어 | SSH 키 (예: `mybot-key`, .pem) | 받은 파일은 **저장소 폴더 밖**에 보관 (커밋·공유 금지) |
+| 6 | EC2 → 인스턴스 시작 | 서버 | **Ubuntu Server 24.04 LTS (64비트 Arm)**, **t4g.small**, 키 `mybot-key`, 보안 그룹 `mybot-web-sg`, 스토리지 **gp3 30GB**, 고급 세부 정보 → IAM 인스턴스 프로파일 `mybot-ec2-role` |
+| 7 | EC2 → 탄력적 IP | 할당 → 6번 인스턴스에 연결 | 이 IP가 `EC2_HOST` |
+| 8 | duckdns.org | `mybot-studio`의 IP를 **7번 IP로** 변경 | 하위 주소(shop-a 등)는 자동으로 같은 IP |
+| 9 | RDS → 데이터베이스 생성 | DB | 아래 "RDS 설정" |
+
+**S3 권한 정책** (2번 역할에 인라인 정책으로 추가, `버킷이름`만 바꿈)
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::버킷이름"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::버킷이름/*"
+    }
+  ]
+}
+```
+
+**RDS 설정**
+
+| 항목 | 값 |
+|---|---|
+| 엔진 | MySQL **8.4** |
+| 템플릿 | 프리 티어 (보이면) |
+| 인스턴스 | **db.t4g.micro**, 단일 AZ |
+| 스토리지 | gp3 **20GB**, 스토리지 자동 조정 끔 |
+| 연결 | **퍼블릭 액세스: 아니요**, 보안 그룹 **`mybot-db-sg`만** (default 그룹 빼기) |
+| 초기 데이터베이스 이름 | `mybot` |
+| 백업 | 자동 백업 **7일** |
+| 마스터 사용자·비밀번호 | 직접 정해서 비밀번호 관리자에 보관 → 서버 `.env`에만 입력 |
+
+> RDS는 만드는 데 10~20분 걸립니다. 기다리는 동안 3장을 진행합니다.
+
+---
+
+## 3. 처음 한 번: 서버 세팅 (EC2)
+
+**접속** (내 PC PowerShell, .pem이 있는 폴더에서)
+
+```powershell
+ssh -i .\mybot-key.pem ubuntu@<탄력적 IP>
+```
+
+**① 스왑 2GB** (메모리 부족 시 안전망)
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -m   # Swap 2047 확인
+```
+
+**② Docker 설치**
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker ubuntu
+exit   # 다시 접속해야 docker 권한이 적용됨
+```
+
+다시 접속한 뒤 `docker compose version`이 나오면 됩니다.
+
+**③ SSH 비밀번호 로그인 꺼져 있는지 확인** (Ubuntu 기본값은 꺼짐)
+
+```bash
+sudo sshd -T | grep -i passwordauthentication   # passwordauthentication no
+```
+
+**④ 폴더와 `.env`**
+
+```bash
+mkdir -p ~/mybot-studio/infra
+sudo mkdir -p /var/www/certbot
+nano ~/mybot-studio/infra/.env
+chmod 600 ~/mybot-studio/infra/.env
+```
+
+`.env`에는 `infra/.env.example`의 **[운영] 구역만** 옮겨 적고 값을 채웁니다.
+
+| 키 | 값 |
+|---|---|
+| `APP_DOMAIN` | `mybot-studio.duckdns.org` |
+| `APP_TAG` | 비워 둠 (deploy.sh가 채움) |
+| `JAVA_OPTS` | `-Xmx1g -XX:+ExitOnOutOfMemoryError` |
+| `DB_URL` | `jdbc:mysql://<RDS 엔드포인트>:3306/mybot?sslMode=REQUIRED` |
+| `DB_USERNAME` / `DB_PASSWORD` | RDS 마스터 사용자·비밀번호 |
+| `S3_BUCKET` | 1번 버킷 이름 |
+| 그 밖의 키 | 담당자에게 1:1로 받아 입력 (OAuth·JWT). AI·결제 키는 실제 연동이 구현되기 전까지 비워 둠 |
+
+> **비밀 값 입력 규칙**: 서버 `.env`에는 [운영] 구역만 옮겨 적습니다. 비밀 값은 터미널에 바로 붙여넣지 말고 `read -s`로 받은 뒤 길이를 확인합니다. 붙여넣기 오류와 쉘 기록 노출을 막고, 잘못 섞인 문자를 걸러내기 위해서입니다.
+>
+> ```bash
+> read -s -p "값 붙여넣기 후 Enter: " S; echo
+> echo ${#S}    # 길이 확인 (구글 시크릿은 35자)
+> sed -i "s|^GOOGLE_CLIENT_SECRET=.*|GOOGLE_CLIENT_SECRET=$S|" ~/mybot-studio/infra/.env
+> unset S
+> ```
+>
+> 값을 바꾼 뒤에는 `docker compose -f docker-compose.prod.yml up -d app`으로 앱을 다시 띄웁니다.
+
+> 임베딩(Voyage) 키는 #12 구현 PR에서 `.env.example`에 키 이름이 추가되면 그 이름으로 넣습니다.
+
+**⑤ 인증서 첫 발급** (Nginx가 아직 없을 때 — certbot이 80번 포트를 직접 씀)
+
+먼저 DNS가 이 서버를 가리키는지 확인합니다.
+
+```bash
+nslookup mybot-studio.duckdns.org          # 탄력적 IP가 나와야 함
+nslookup shop-a.mybot-studio.duckdns.org   # 같은 IP
+```
+
+```bash
+sudo snap install --classic certbot
+sudo ln -sf /snap/bin/certbot /usr/bin/certbot
+sudo certbot certonly --standalone \
+  --cert-name mybot-studio.duckdns.org \
+  -d mybot-studio.duckdns.org \
+  -d shop-a.mybot-studio.duckdns.org \
+  -d shop-b.mybot-studio.duckdns.org \
+  -d shop-c.mybot-studio.duckdns.org \
+  -m <팀장 메일> --agree-tos --no-eff-email
+```
+
+`Successfully received certificate`가 나오면 됩니다. 갱신 방식은 첫 배포 뒤에 바꿉니다 ([8. 인증서 갱신](#8-인증서-갱신)).
+
+**⑥ RDS 확인** (RDS가 만들어진 뒤, 서버에서)
+
+```bash
+docker run --rm -it mysql:8.4 mysql -h <RDS 엔드포인트> -u <마스터 사용자> -p \
+  -e "SELECT @@version, @@character_set_server, @@time_zone, @@ngram_token_size;"
+```
+
+`8.4.x`, `utf8mb4`, `UTC`(또는 `SYSTEM`), `2`가 나오면 됩니다. 내 PC에서는 접속되지 않아야 정상입니다 (퍼블릭 액세스 꺼짐).
+
+---
+
+## 4. 처음 한 번: GitHub
+
+- [ ] Settings → Secrets and variables → Actions → **Secrets**
+  - `EC2_HOST` = 탄력적 IP
+  - `EC2_SSH_KEY` = `mybot-key.pem` 파일 내용 전체 (`-----BEGIN`부터 `END-----`까지)
+- [ ] 첫 배포 후 저장소 오른쪽 **Packages**에 `mybot-studio-app`, `mybot-studio-web`이 생겼는지 확인
+  - 저장소가 공개라 패키지도 **Public**으로 만들어집니다. Package settings → Visibility가 Public인지 확인만 합니다 (서버가 로그인 없이 받기 위해)
+
+---
+
+## 5. 배포 흐름 (태그)
+
+| 태그 | 예 | 어디서 | 용도 |
+|---|---|---|---|
+| 정식 | `v0.1.0` | **main에 머지된 커밋만** | 실제 배포. 다른 브랜치 커밋이면 워크플로가 거절 |
+| 시험 | `v0.1.0-rc1` | 작업 브랜치도 가능 | 머지 전 시험 배포·롤백 시험 |
+
+**정식 배포 (팀장)**
+
+1. dev → main PR (제목 `release/v0.1-배포`) → 팀원 승인 → 머지
+2. main을 받아서 태그 push
+   ```powershell
+   git switch main
+   git pull origin main
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+3. Actions → **deploy** 실행 확인 (빌드 약 5~10분)
+4. https://mybot-studio.duckdns.org/api/health → `{"status":"ok"}`
+5. 팀에 배포 완료 알림
+
+**시험 배포 (#23 머지 전)**
+
+```powershell
+git switch f/23-deploy
+git tag v0.0.1-rc1
+git push origin v0.0.1-rc1
+```
+
+> 태그 이름은 다시 쓰지 않습니다. 다시 시험하려면 `rc2`, `rc3`처럼 번호를 올립니다.
+
+---
+
+## 6. 롤백
+
+**자동**: 헬스체크(3분)에 실패하면 `deploy.sh`가 바로 이전에 성공한 태그로 되돌리고, 워크플로는 실패(빨간색)로 끝납니다. 로그에 앱 로그 마지막 80줄이 남습니다.
+
+**수동** (배포는 성공했는데 기능에 문제가 있을 때)
+
+1. Actions → **deploy** → **Run workflow**
+2. `tag`에 되돌릴 태그 입력 (예: `v0.1.0`) → 실행
+3. 빌드 없이 그 태그 이미지로 다시 배포됩니다
+
+> ⚠️ **이미지만 되돌아갑니다. DB는 되돌아가지 않습니다.** 마이그레이션은 이전 버전 앱에서도 동작하도록 **추가형**으로만 작성합니다 ([9. 운영 규칙](#9-운영-규칙-팀원-포함)). DB를 되돌려야 하면 RDS 특정 시점 복구를 씁니다 (새 DB가 만들어지므로 `DB_URL` 교체 필요).
+
+**롤백 시험 (AC-35, #23 완료 조건)**
+
+1. `v0.0.1-rc1`이 정상 배포된 상태에서
+2. 시험용 브랜치에서 일부러 헬스체크가 실패하게 만든 커밋에 `v0.0.1-rc2` 태그 (예: `application-prod.yml`에 없는 DB 주소) — **이 브랜치는 머지하지 않음**
+3. 배포 → 헬스체크 실패 → `rc1`로 자동 복귀 확인 → `/api/health` 200 확인
+4. 결과를 #23 PR에 기록
+
+---
+
+## 7. 확인 체크리스트 (#23 테스트 항목)
+
+- [ ] `https://mybot-studio.duckdns.org/api/health` → 200
+- [ ] `https://shop-a/b/c.mybot-studio.duckdns.org` → 예시 페이지, 자물쇠 표시(인증서 정상)
+- [ ] `http://` 주소 → `https://`로 이동
+- [ ] `https://mybot-studio.duckdns.org/login` → React 로그인 화면, 새로고침해도 화면 유지
+- [ ] `/actuator/health`만 응답하고 `/actuator/env` 등은 404
+- [ ] 일부러 실패하는 이미지 → 이전 태그로 복구 (6장)
+- [ ] 내 PC에서 RDS 접속 안 됨 (`3306` 연결 실패)
+- [ ] S3 객체 주소를 브라우저로 열면 `AccessDenied`
+- [ ] 저장소·이미지·Actions 로그에 비밀 값 없음 (`.env`·`.pem`이 커밋되지 않았는지 `git log --all -- '*.env' '*.pem'` 결과 없음)
+
+## 7-1. 운영자 계정 등록 (처음 한 번)
+
+운영자는 화면에서 만들 수 없어서 DB에서 역할을 바꿉니다.
+
+1. 운영자로 쓸 구글 계정으로 사이트에 로그인해 이름·전화번호까지 저장합니다 (`members`에 행이 생김)
+2. 서버에서 RDS에 접속합니다
+   ```bash
+   docker run --rm -it mysql:8.4 mysql --default-character-set=utf8mb4 -h <RDS 엔드포인트> -u <마스터 사용자> -p mybot
+   ```
+3. 대상 확인 후 역할을 바꿉니다
+   ```sql
+   SELECT id, name, role, status FROM members;
+   UPDATE members SET role='ADMIN' WHERE id=<번호>;
+   ```
+4. 로그아웃 후 다시 로그인하면 `/admin` 화면이 열립니다
+
+---
+
+## 8. 인증서 갱신
+
+Let's Encrypt 인증서는 90일짜리라 자동 갱신합니다. **첫 배포가 성공한 뒤 한 번만** 갱신 방식을 "Nginx를 켠 채로(webroot)"로 바꿉니다.
+
+```bash
+sudo certbot certonly --webroot -w /var/www/certbot \
+  --cert-name mybot-studio.duckdns.org \
+  -d mybot-studio.duckdns.org \
+  -d shop-a.mybot-studio.duckdns.org \
+  -d shop-b.mybot-studio.duckdns.org \
+  -d shop-c.mybot-studio.duckdns.org \
+  --deploy-hook "docker exec mybot-nginx nginx -s reload" \
+  --force-renewal
+sudo certbot renew --dry-run   # Congratulations, all simulated renewals succeeded
+```
+
+이후에는 certbot 타이머가 알아서 갱신하고, 갱신되면 Nginx를 다시 읽게 합니다.
+
+---
+
+## 9. 운영 규칙 (팀원 포함)
+
+- **비밀 값**: OAuth·포트원·AI 키는 팀장에게 1:1로 전달 → 팀장이 서버 `.env`(권한 600)에만 입력. 저장소·채널·채팅에 올리지 않음. `VITE_`로 시작하는 프론트 변수에는 비밀 값을 넣지 않음 (브라우저에 공개됨)
+- **DB 마이그레이션은 추가형**: 컬럼 삭제·이름 변경 대신 추가. 이미지 롤백으로 DB는 되돌아가지 않음
+- **접속 IP**: Nginx가 `X-Forwarded-For`를 실제 접속 IP로 덮어써서 넘김 → IP별 요청 제한은 이 헤더(또는 `request.getRemoteAddr()`, forward-headers 적용 후)를 쓰면 됨
+- **배포 서버 측정 중**에는 배포 서버 테스트를 잠시 멈춤 (시간은 미리 공지)
+- **경로 추가**: `/api`·`/ws`·`/oauth2`·`/login/oauth2`·`/actuator/health`·`/widget/`(Spring 프록시)와 `/widget-assets/`(Nginx가 React 빌드 `dist`에서 직접 응답)는 이미 반영돼 있음. 그 밖에 Spring이 직접 응답해야 하는 새 경로가 생기면 `infra/nginx/default.conf.template`에 location을 추가해야 함 → 팀장에게 알려 주기
+
+**서버에서 자주 쓰는 명령** (`~/mybot-studio/infra`에서)
+
+```bash
+docker compose -f docker-compose.prod.yml ps              # 상태
+docker compose -f docker-compose.prod.yml logs -f app     # 앱 로그
+docker compose -f docker-compose.prod.yml logs -f web     # Nginx 로그
+cat .deployed-tag                                         # 마지막으로 성공한 태그
+free -m && docker stats --no-stream                       # 메모리 측정
+```
+
+---
+
+## 10. 사양 상향
+
+측정 기준과 결정은 #23 "정해야 할 것 → 확정" 문서를 따릅니다. 요약:
+
+| 측정 결과 | 조치 |
+|---|---|
+| 메모리 부족 (85% 이상 지속, 스왑 지속, OOM 재시작 등) | 4GiB로 상향 → `.env`의 `JAVA_OPTS`를 `-Xmx2g`로 |
+| CPU 크레딧만 부족 | 사양 유지, 크레딧 모드 unlimited (Free 플랜에서 되는지 그때 확인) |
+
+| 상향 방법 | 절차 |
+|---|---|
+| A. Paid 플랜 + **t4g.medium** | 플랜 업그레이드 → 인스턴스 중지 → 유형 변경 → 시작 (탄력적 IP·DNS·인증서 그대로) |
+| B. Free 플랜 + **c7i-flex.large** | **새 인스턴스**를 만들어 옮김 (아래 주의). 이미지는 arm64·amd64 두 가지로 빌드하므로 앱은 그대로 동작 |
+
+> ⚠️ Arm(t4g)과 x86(c7i-flex)은 운영체제 이미지(AMI)가 달라서 **기존 인스턴스의 유형만 바꿀 수 없습니다.** B안은 x86용 Ubuntu 24.04로 새 인스턴스를 만들고 → 3장(스왑·Docker·`.env`)을 다시 진행 → 인증서는 기존 서버의 `/etc/letsencrypt`를 옮기거나 다시 발급 → 탄력적 IP를 새 인스턴스로 옮깁니다. **1~2시간** 걸리므로 측정 결과가 나오면 바로 결정합니다. 탄력적 IP가 그대로라 DNS·Google·포트원 설정은 바꾸지 않습니다.
+
+---
+
+## 11. 정리 (12/30 이후)
+
+지우지 않으면 계속 크레딧이 줄어듭니다.
+
+- [ ] RDS 스냅샷 만들기 → RDS 삭제
+- [ ] EC2 종료 → 탄력적 IP **해제** (연결 안 된 IP도 과금)
+- [ ] S3 버킷 비우기 → 삭제 (필요하면 먼저 내려받기)
+- [ ] GitHub Secrets `EC2_HOST`·`EC2_SSH_KEY` 삭제, 키 페어 삭제
+- [ ] Billing에서 남은 크레딧·이번 달 사용량 확인

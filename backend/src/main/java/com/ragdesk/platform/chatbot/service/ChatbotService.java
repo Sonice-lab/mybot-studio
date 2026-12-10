@@ -29,6 +29,11 @@ public interface ChatbotService {
     // - 챗봇 없음 → RESOURCE_NOT_FOUND (404)
     void lockBot(Long botId);
 
+    // 챗봇 소유권 확인 (#29 지갑·원장 조회, #28 충전 주문). 상태는 보지 않음
+    // - 챗봇이 없거나 다른 워크스페이스 것 → RESOURCE_NOT_FOUND (404)
+    // - 맞으면 아무것도 안 함
+    void requireOwnedBot(Long botId, Long workspaceId);
+
     // 위젯 조회 (#30). 공개 ID 하나로 위젯에 필요한 정보를 한 번에 조회
     // - 공개 ID 없음 → RESOURCE_NOT_FOUND (404)
     // - 승인 전·꺼짐·환불 제한·종료는 예외 없이 serviceAvailable=false

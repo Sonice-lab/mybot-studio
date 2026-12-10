@@ -85,4 +85,15 @@ public class GenerationRun {
         this.endedAt = now;
         this.runningSlot = null;
     }
+
+    // 시작도 못 하고 끝냄: QUEUED → FAILED (작업이 환불 중이라 생성할 수 없을 때 등)
+    public void reject(String errorCode, Instant now) {
+        if (this.status != GenerationRunStatus.QUEUED){
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        this.status = GenerationRunStatus.FAILED;
+        this.errorCode = errorCode;
+        this.endedAt = now;
+        this.runningSlot = null;
+    }
 }
