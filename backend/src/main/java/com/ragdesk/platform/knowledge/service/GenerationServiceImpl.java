@@ -6,6 +6,7 @@ import com.ragdesk.platform.knowledge.entity.KnowledgeVersion;
 import com.ragdesk.platform.knowledge.repository.GenerationRunRepository;
 import com.ragdesk.platform.knowledge.repository.KnowledgeVersionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +29,7 @@ public class GenerationServiceImpl implements GenerationService {
     private final GenerationRunRepository generationRunRepository;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
     private final ChunkProperties chunkProperties;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     //트랜잭션 안에서만 불러라
@@ -66,6 +68,8 @@ public class GenerationServiceImpl implements GenerationService {
                 .build()
         );
 
+        // 커밋 뒤에 GenerationDispatcher가 받아 실행. 롤백되면 신호도 사라짐
+        eventPublisher.publishEvent(new GenerationQueued(saveGeneration.getId()));
         return saveGeneration.getId();
     }
 

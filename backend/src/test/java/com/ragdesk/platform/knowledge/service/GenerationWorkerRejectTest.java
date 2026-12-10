@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -40,6 +41,10 @@ class GenerationWorkerRejectTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    // 준비 단계 커밋 때 백그라운드 실행이 끼어들지 않게 가짜로 바꿈 (이 테스트는 process를 직접 부름)
+    @MockitoBean
+    private GenerationDispatcher generationDispatcher;
 
     private TransactionTemplate transaction;
     private Long memberId;
