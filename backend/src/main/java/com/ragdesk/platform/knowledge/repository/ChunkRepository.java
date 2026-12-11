@@ -9,6 +9,9 @@ import java.util.List;
 
 public interface ChunkRepository extends JpaRepository<Chunk, Long> {
 
+    // 검색으로 고른 청크의 본문 조회. 버전 조건을 같이 걸어 다른 버전 청크는 id가 섞여 와도 안 나옴
+    List<Chunk> findByKnowledgeVersionIdAndIdIn(Long knowledgeVersionId, List<Long> ids);
+
     // 키워드 검색 (FULLTEXT ngram). 버전 조건을 SQL에 고정해 다른 고객 청크가 섞이지 않게 함
     // NATURAL LANGUAGE 모드: + - * " 같은 문자를 연산자로 해석하지 않아 질문을 그대로 넣어도 안전
     @Query(value = """
