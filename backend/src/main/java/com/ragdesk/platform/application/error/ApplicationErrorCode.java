@@ -5,7 +5,8 @@ import org.springframework.http.HttpStatus;
 
 public enum ApplicationErrorCode implements ErrorCode {
 
-    INITIAL_JOB_EXISTS(HttpStatus.CONFLICT, "진행 중인 최초 제작 작업이 있습니다.");
+    INITIAL_JOB_EXISTS(HttpStatus.CONFLICT, "진행 중인 최초 제작 작업이 있습니다."),
+    INVALID_PDF(HttpStatus.BAD_REQUEST, "텍스트를 추출할 수 있는 PDF 파일을 제출해 주세요.");
 
     private final HttpStatus status;
     private final String message;

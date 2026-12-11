@@ -29,4 +29,10 @@ final class JobTransitionPolicy {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
     }
+
+    static void requireSubmittable(ProductionJobStatus current) {
+        if (current != SUBMISSION_REQUIRED && current != REVISION_REQUIRED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
 }

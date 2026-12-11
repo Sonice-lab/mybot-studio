@@ -10,6 +10,7 @@ import com.ragdesk.platform.application.repository.WorkEventRepository;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.global.external.storage.FileStorage;
 import com.ragdesk.platform.notification.service.NotificationService;
 import com.ragdesk.platform.notification.service.NotificationTarget;
 import com.ragdesk.platform.notification.service.NotificationTargetType;
@@ -17,9 +18,15 @@ import com.ragdesk.platform.notification.service.NotificationType;
 import com.ragdesk.platform.support.service.RoomAssignmentService;
 import com.ragdesk.platform.support.service.SupportRoomService;
 import com.ragdesk.platform.support.service.WorkEventSignalService;
+import java.io.IOException;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +39,8 @@ public class SubmissionFacade {
     private final WorkEventRepository workEventRepository;
     private final NotificationService notificationService;
     private final WorkEventSignalService workEventSignalService;
+    private final SubmissionPdfValidator submissionPdfValidator;
+    private final FileStorage fileStorage;
 
     @Transactional
     public JobView requestSubmission(LoginUser actor, Long jobId) {
@@ -78,4 +87,100 @@ public class SubmissionFacade {
             job.getUpdatedAt()
         );
     }
+
+    private ProductionJob requireSubmittableCustomerJob(LoginUser customer, Long jobId) {
+        Long customerWorkspaceId = accountService.requireWorkspace(customer);
+
+        ProductionJob job = productionJobRepository.findById(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        Long jobWorkspaceId = supportRoomService.requireWorkspaceId(job.getRoomId());
+        if (!customerWorkspaceId.equals(jobWorkspaceId)) {
+            throw new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND);
+        }
+
+        JobTransitionPolicy.requireSubmittable(job.getStatus());
+        return job;
+    }
+
+    private UploadedPdf prepareAndUpload(LoginUser customer, Long jobId, MultipartFile file) {
+        ProductionJob job = requireSubmittableCustomerJob(customer, jobId);
+        int pageCount = submissionPdfValidator.validate(file);
+
+        String objectKey = "submissions/" + UUID.randomUUID() + ".pdf";
+        String fileName = displayFileName(file.getOriginalFilename());
+        MessageDigest digest = newSha256Digest();
+
+        boolean storeStarted = false;
+        try (DigestInputStream input = new DigestInputStream(file.getInputStream(), digest)) {
+            storeStarted = true;
+            fileStorage.store(objectKey, input);
+
+            return new UploadedPdf(
+                job.getId(),
+                job.getRoomId(),
+                objectKey,
+                fileName,
+                file.getSize(),
+                pageCount,
+                digest.digest()
+            );
+        } catch (IOException exception) {
+            if (storeStarted) {
+                deleteUploadedPdf(objectKey, exception);
+            }
+            throw new IllegalStateException("제출 PDF를 읽는 중 오류가 발생했습니다.", exception);
+        } catch (RuntimeException exception) {
+            if (storeStarted) {
+                deleteUploadedPdf(objectKey, exception);
+            }
+            throw exception;
+        }
+    }
+
+    private void deleteUploadedPdf(String objectKey, Throwable originalFailure) {
+        try {
+            fileStorage.delete(objectKey);
+        } catch (RuntimeException cleanupFailure) {
+            originalFailure.addSuppressed(cleanupFailure);
+        }
+    }
+
+    private static MessageDigest newSha256Digest() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256을 초기화할 수 없습니다.", exception);
+        }
+    }
+
+    private static String displayFileName(String originalFilename) {
+        if (originalFilename == null) {
+            return "submission.pdf";
+        }
+
+        String path = originalFilename.replace('\\', '/');
+        String basename = path.substring(path.lastIndexOf('/') + 1)
+            .replaceAll("\\p{Cntrl}", "")
+            .strip();
+
+        if (basename.isBlank() || ".".equals(basename) || "..".equals(basename)) {
+            return "submission.pdf";
+        }
+
+        int end = basename.offsetByCodePoints(
+            0, Math.min(255, basename.codePointCount(0, basename.length()))
+        );
+        return basename.substring(0, end);
+    }
+
+    private record UploadedPdf(
+        Long jobId,
+        Long roomId,
+        String objectKey,
+        String fileName,
+        long sizeBytes,
+        int pageCount,
+        byte[] sha256
+    ) {}
 }
