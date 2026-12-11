@@ -5,7 +5,6 @@ import com.ragdesk.platform.knowledge.embedding.EmbeddingCodec;
 import com.ragdesk.platform.knowledge.repository.ChunkRepository;
 import com.ragdesk.platform.knowledge.repository.ChunkRepository.VectorRow;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -23,8 +22,7 @@ public class DenseRetriever {
     // shortcut: 메모리 상한을 "버전 수"로만 둠(청크 수·바이트 기준 아님). #47 측정 후 실제 크기를 보고 조정
     static final int MAX_CACHED_VERSIONS = 20;
 
-    // shortcut: prod용 실제 임베딩(#12)이 아직 없어 기동이 깨지지 않게 선택 주입. #12 머지 후 EmbeddingClient 직접 주입으로
-    private final ObjectProvider<EmbeddingClient> embeddingClient;
+    private final EmbeddingClient embeddingClient;
     private final ChunkRepository chunkRepository;
 
     // 캐시: (버전, 모델) → 청크 벡터. 저장된 청크는 바뀌지 않아 한 번 읽으면 계속 써도 됨
@@ -46,19 +44,14 @@ public class DenseRetriever {
         if (query == null || query.isBlank()) {
             return List.of();
         }
-        EmbeddingClient client = embeddingClient.getIfAvailable();
-        if (client == null) {
-            // 조용히 빈 목록을 주면 키워드 검색만으로 답하게 되어 문제를 못 알아챔 → 예외로 알림
-            throw new IllegalStateException("EmbeddingClient 구현이 없습니다 (#12)");
-        }
-        float[] queryVector = client.embedQuery(query.strip());
+        float[] queryVector = embeddingClient.embedQuery(query.strip());
         double queryNorm = norm(queryVector);
         if (queryNorm == 0) {
             return List.of(); // 방향이 없는 벡터는 코사인을 계산할 수 없음
         }
 
         List<Scored> scored = new ArrayList<>();
-        for (ChunkVector chunk : vectorsOf(knowledgeVersionId, client.modelId())) {
+        for (ChunkVector chunk : vectorsOf(knowledgeVersionId, embeddingClient.modelId())) {
             // 차원이 다르면 다른 모델로 만든 벡터 → 비교 자체가 의미 없음
             if (chunk.vector().length != queryVector.length) {
                 throw new IllegalStateException("질문과 청크의 임베딩 차원이 다릅니다: version " + knowledgeVersionId);

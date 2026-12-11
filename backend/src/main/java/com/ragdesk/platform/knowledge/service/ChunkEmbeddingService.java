@@ -7,8 +7,9 @@ import com.ragdesk.platform.knowledge.chunk.ChunkDraft;
 import com.ragdesk.platform.knowledge.entity.Chunk;
 import com.ragdesk.platform.knowledge.repository.ChunkRepository;
 import com.ragdesk.platform.knowledge.repository.KnowledgeVersionRepository;
+import com.ragdesk.platform.knowledge.entity.KnowledgeVersion;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -18,16 +19,19 @@ import java.util.List;
 
 // 청크 → 임베딩 → chunks 저장 (#44). GenerationWorker가 청킹 다음에 한 줄로 부름
 // 트랜잭션 없음: 임베딩은 외부 호출이라 DB 트랜잭션 밖에서, 저장은 saveAll 자체 트랜잭션으로 한 번에
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChunkEmbeddingService {
 
     // 임베딩 결과가 이상함(개수·차원이 다름, NaN·0벡터) → generation_runs.error_code
     public static final String EMBEDDING_INVALID = "EMBEDDING_INVALID";
-    static final String EMBEDDING_NOT_READY = "EMBEDDING_CLIENT_NOT_READY";
+    // 임베딩 API 호출 자체가 실패(네트워크·시간 초과·401·429·5xx)
+    public static final String EMBEDDING_FAILED = "EMBEDDING_FAILED";
+    // 버전에 기록된 모델과 지금 클라이언트 모델이 다름 → 섞으면 검색 때 비교할 수 없는 벡터가 됨
+    public static final String EMBEDDING_MODEL_MISMATCH = "EMBEDDING_MODEL_MISMATCH";
 
-    // shortcut: prod용 실제 임베딩(#12)이 아직 없어 기동이 깨지지 않게 선택 주입. #12 머지 후 EmbeddingClient 직접 주입으로
-    private final ObjectProvider<EmbeddingClient> embeddingClient;
+    private final EmbeddingClient embeddingClient;
     private final ChunkRepository chunkRepository;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
     private final Clock clock;
@@ -36,16 +40,22 @@ public class ChunkEmbeddingService {
         if (drafts.isEmpty()) {
             return List.of(); // 빈 목록으로 외부 호출하지 않음
         }
-        EmbeddingClient client = embeddingClient.getIfAvailable();
-        if (client == null) {
-            throw new GenerationFailure(EMBEDDING_NOT_READY);
+        KnowledgeVersion version = knowledgeVersionRepository.findById(knowledgeVersionId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        if (!embeddingClient.modelId().equals(version.getEmbeddingModel())) {
+            throw new GenerationFailure(EMBEDDING_MODEL_MISMATCH);
         }
-        int dimension = knowledgeVersionRepository.findById(knowledgeVersionId)
-            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND))
-            .getDimension();
+        int dimension = version.getDimension();
 
         // 1) 한 번에(배치) 호출: 청크마다 부르면 느리고 비용 한도에 걸리기 쉬움
-        List<float[]> vectors = client.embedDocuments(drafts.stream().map(ChunkEmbeddingService::inputOf).toList());
+        List<float[]> vectors;
+        try {
+            vectors = embeddingClient.embedDocuments(drafts.stream().map(ChunkEmbeddingService::inputOf).toList());
+        } catch (RuntimeException e) {
+            // 클라이언트 예외 메시지에는 키·원문이 없음 (VoyageEmbeddingClient)
+            log.warn("임베딩 호출 실패: version {} - {}", knowledgeVersionId, e.getMessage());
+            throw new GenerationFailure(EMBEDDING_FAILED);
+        }
 
         // 2) 개수가 다르면 어느 벡터가 어느 청크 것인지 알 수 없음
         if (vectors.size() != drafts.size()) {

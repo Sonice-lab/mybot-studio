@@ -2,6 +2,7 @@ package com.ragdesk.platform.knowledge.service;
 
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.global.external.ai.EmbeddingClient;
 import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.knowledge.chunk.ChunkProperties;
 import com.ragdesk.platform.knowledge.dto.GenerationRunView;
@@ -30,14 +31,12 @@ import java.util.Optional;
 public class GenerationServiceImpl implements GenerationService {
 
 
-    // shortcut: #12 AI 업체 선정 전 임시값, 선정 후 EmbeddingClient에서 받도록 변경
-    private static final String EMBEDDING_MODEL = "pending";
-    private static final int DIMENSION = 16;
     static final int PAGE_SIZE = 30; // 05-01은 limit 요청 값 없음 → 고정
 
     private final GenerationRunRepository generationRunRepository;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
     private final ChunkProperties chunkProperties;
+    private final EmbeddingClient embeddingClient; // 모델 이름·차원 값만 읽음 (외부 호출 없음)
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -59,8 +58,8 @@ public class GenerationServiceImpl implements GenerationService {
                 .botId(botId)
                 .submissionId(submissionId)
                 .version(version)
-                .embeddingModel(EMBEDDING_MODEL)
-                .dimension(DIMENSION)
+                .embeddingModel(embeddingClient.modelId())
+                .dimension(embeddingClient.dimension())
                 .chunkConfig(chunkConfigJson())
                 .now(now)
                 .build()

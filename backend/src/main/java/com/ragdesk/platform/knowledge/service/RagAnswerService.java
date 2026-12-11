@@ -5,7 +5,6 @@ import com.ragdesk.platform.knowledge.service.HybridRetriever.RetrievedChunk;
 import com.ragdesk.platform.knowledge.service.HybridRetriever.SearchResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -24,11 +23,9 @@ public class RagAnswerService {
     public static final String INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"; // 상세설계 7장 판정 코드와 같은 이름
     public static final String SEARCH_ERROR = "SEARCH_ERROR";
     public static final String LLM_ERROR = "LLM_ERROR";
-    public static final String LLM_NOT_READY = "LLM_NOT_READY";
 
     private final HybridRetriever hybridRetriever;
-    // shortcut: prod용 실제 LLM(#12)이 아직 없어 기동이 깨지지 않게 선택 주입(없으면 ERROR). #12 머지 후 LlmClient 직접 주입으로
-    private final ObjectProvider<LlmClient> llmClient;
+    private final LlmClient llmClient;
 
     // 인용 청크의 쪽 번호. 방문자 응답에서는 호출하는 쪽(#49)이 빼고 보냄 (출처는 운영자 검수용)
     public record Citation(Long chunkId, int pageStart, int pageEnd) {}
@@ -53,15 +50,11 @@ public class RagAnswerService {
             return RagAnswer.of(Outcome.FALLBACK, INSUFFICIENT_EVIDENCE); // LLM을 부르지 않음 (비용·지어내기 방지)
         }
 
-        LlmClient client = llmClient.getIfAvailable();
-        if (client == null) {
-            return RagAnswer.of(Outcome.ERROR, LLM_NOT_READY);
-        }
         String raw;
         try {
-            raw = client.complete(PromptBuilder.SYSTEM_PROMPT, PromptBuilder.userPrompt(search.chunks(), question));
+            raw = llmClient.complete(PromptBuilder.SYSTEM_PROMPT, PromptBuilder.userPrompt(search.chunks(), question));
         } catch (RuntimeException e) {
-            // LlmClient 계약: 실패·시간 초과는 예외로 알림
+            // LlmClient 계약: 실패·시간 초과·거절·잘림은 예외로 알림
             log.warn("LLM 호출 실패 (version {}): {}", knowledgeVersionId, e.toString());
             return RagAnswer.of(Outcome.ERROR, LLM_ERROR);
         }
