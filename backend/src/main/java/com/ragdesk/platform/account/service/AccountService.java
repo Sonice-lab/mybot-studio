@@ -1,0 +1,45 @@
+package com.ragdesk.platform.account.service;
+
+import com.ragdesk.platform.global.auth.LoginUser;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+// account 모듈이 다른 모듈에 제공하는 계약 (docs/detailed-design.md 2장)
+// 다른 모듈은 members·workspaces 테이블이나 account 엔티티를 직접 쓰지 않고 이 계약만 부릅니다
+// 실패하면 BusinessException을 던지므로, 부르는 쪽은 반환값을 검사할 필요가 없습니다
+// 테스트에서는 각자 src/test에 가짜 구현을 두고 씁니다 (팀 규칙: 다른 사람 서비스의 가짜는 src/test에만)
+public interface AccountService {
+
+    // 로그인한 회원이 서비스를 이용할 수 있는 상태인지 확인
+    // - 회원이 없음                → CommonErrorCode.UNAUTHENTICATED (401)
+    // - 비활성·탈퇴 완료            → CommonErrorCode.FORBIDDEN (403)
+    // - 고객이 필수정보 미입력       → AccountErrorCode.PROFILE_REQUIRED (403)
+    void requireActiveMember(LoginUser loginUser);
+
+    // 고객의 워크스페이스 ID를 돌려줌. requireActiveMember 검사를 포함함
+    // 워크스페이스는 로그인 사용자로부터 서버가 찾으므로 다른 고객의 워크스페이스에는 접근할 수 없음
+    // - 운영자                     → CommonErrorCode.FORBIDDEN (403)
+    // - 필수정보 미입력(워크스페이스 없음) → AccountErrorCode.PROFILE_REQUIRED (403)
+    Long requireWorkspace(LoginUser loginUser);
+
+    // 로그인한 사용자가 활성 운영자인지 확인. requireActiveMember 검사를 포함함
+    // - 고객                       → CommonErrorCode.FORBIDDEN (403)
+    void requireActiveAdmin(LoginUser loginUser);
+
+    // 워크스페이스 행을 잠금 (SELECT ... FOR UPDATE). 같은 워크스페이스의 동시 요청을 한 줄로 세움
+    // 예) #33 최초 제작 신청 중복 방지: requireWorkspace로 ID를 받은 뒤 같은 트랜잭션에서 잠금
+    // - 반드시 부르는 쪽의 @Transactional 안에서 호출 (트랜잭션 밖이면 잠금이 바로 풀림)
+    // - 소유권은 확인하지 않음. workspaceId는 requireWorkspace가 돌려준 값만 넘길 것
+    // - 워크스페이스 없음           → CommonErrorCode.RESOURCE_NOT_FOUND (404)
+    void lockWorkspace(Long workspaceId);
+
+    // 활성 운영자(role=ADMIN, status=ACTIVE) ID 목록, ID 오름차순. 없으면 빈 목록 (null 아님)
+    // 운영자 전원 알림용 (#24 recordOnceForActiveAdmins, #92). 읽기만 하며 잠그지 않음
+    List<Long> findActiveAdminIds();
+
+    // 요청된 운영자 ID를 표시 이름에 매핑한다. 비활성 운영자도 포함한다.
+    // 존재하지 않는 회원과 고객은 제외하며, 등록된 이름이 없으면 값은 null이다.
+    Map<Long, String> findAdminNames(Collection<Long> adminIds);
+}

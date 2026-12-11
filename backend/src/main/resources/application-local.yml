@@ -1,0 +1,28 @@
+# 로컬 기본: Docker MySQL 8.4 (infra/docker-compose.yml을 먼저 실행)
+#   docker compose -f infra/docker-compose.yml up -d
+# 아래 사용자·비밀번호는 공개해도 되는 개발 전용 값입니다
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3307/teamdb?allowPublicKeyRetrieval=true&useSSL=false
+    username: team
+    password: team1234
+  flyway:
+    # 로컬만 개발용 시드 회원 추가 (#26). 운영은 application-prod.yml에서 db/migration만 지정
+    locations: classpath:db/migration,classpath:db/seed/local
+  # 로컬 .env 읽기 (backend/.env 또는 저장소 루트 .env, 커밋 금지)
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
+  # 구글 로그인: .env에 GOOGLE_CLIENT_ID·GOOGLE_CLIENT_SECRET이 없으면 아래 가짜 값으로 실행
+  # (앱은 뜨고 실제 구글 로그인만 실패, 공개해도 되는 개발 전용 값)
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:local-dev-only-google-client-id}
+            client-secret: ${GOOGLE_CLIENT_SECRET:local-dev-only-google-client-secret}
+
+# JWT_SECRET 이 없으면 아래 로컬 전용 값으로 실행 (공개해도 되는 개발 전용 값)
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET:local-dev-only-jwt-secret-do-not-use-in-prod}

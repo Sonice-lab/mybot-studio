@@ -2,9 +2,13 @@
 #  - 팀원이 Discussions "📓 Daily Log"(daily-log)에 양식으로 글을 쓰거나 고치면
 #  - 같은 날짜의 "[YYMMDD] 팀 업무일지 모음" 글(daily-summary 카테고리)에 댓글로 자동 복사합니다.
 #  - 원래 글을 고치면 모음 글의 댓글도 같이 고쳐집니다 (사람당 댓글 1개).
+#  - 댓글 고치기가 막히면 기존 댓글 아래에 "✏️ 수정본" 답글을 달아 수정 내용이 빠지지 않게 합니다.
 #
 # 준비: Discussions → 카테고리 연필(✏️) → New category
 #       이름 "🗂️ Daily Summary" (slug: daily-summary), 형식 Open-ended discussion
+# 토큰: 기본 GITHUB_TOKEN은 댓글 수정(updateDiscussionComment)이 허용되지 않아
+#       Fine-grained PAT(Discussions: Read and write)를 저장소 시크릿 DIGEST_TOKEN으로 사용합니다.
+#       토큰이 만료되면 새로 발급해 같은 이름으로 시크릿만 바꾸면 됩니다.
 name: daily-log-digest
 
 on:
@@ -32,6 +36,8 @@ jobs:
       - name: 모음 글에 업무일지 복사
         uses: actions/github-script@v7
         with:
+          # 시크릿이 없으면 기본 토큰으로 동작 (새 글 복사는 되지만 수정은 답글로 처리됨)
+          github-token: ${{ secrets.DIGEST_TOKEN || github.token }}
           script: |
             const d = context.payload.discussion;
             const repo = context.payload.repository;
@@ -94,11 +100,12 @@ jobs:
               core.info(`모음 글 생성: ${summary.url}`);
             }
 
-            // 4. 댓글 내용 (양식 제목 ### → #### 로 한 단계 낮춤)
+            // 4. 댓글 내용 (#번호 → 이슈 주소로 바꿔 제목·상태 아이콘으로 표시)
             const marker = `<!-- daily-log-src:${d.node_id} -->`;
-            const content = (d.body || '').replace(/^### /gm, '#### ');
+            const issueBase = `https://github.com/${owner}/${name}/issues/`;
+            const content = (d.body || '').replace(/(^|[\s(])#(\d+)\b/gm, (_, p, n) => `${p}${issueBase}${n}`);
             const body = [
-              `### 👤 ${d.user.login} · [원문 #${d.number}](${d.html_url})`,
+              `**👤 ${d.user.login}** · [원문 #${d.number}](${d.html_url})`,
               '',
               content,
               '',
@@ -115,11 +122,24 @@ jobs:
             const existing = comments.node.comments.nodes.find(c => c.body.includes(marker));
 
             if (existing) {
-              await github.graphql(`
-                mutation($id: ID!, $body: String!) {
-                  updateDiscussionComment(input: { commentId: $id, body: $body }) { comment { id } }
-                }`, { id: existing.id, body });
-              core.info('모음 글 댓글을 고쳤습니다.');
+              try {
+                await github.graphql(`
+                  mutation($id: ID!, $body: String!) {
+                    updateDiscussionComment(input: { commentId: $id, body: $body }) { comment { id } }
+                  }`, { id: existing.id, body });
+                core.info('모음 글 댓글을 고쳤습니다.');
+              } catch (e) {
+                // 댓글 고치기가 막힌 경우(권한 등): 기존 댓글 아래에 수정본 답글을 달아 내용을 남김
+                core.warning(`댓글 수정 실패 → 수정본 답글로 대신합니다: ${e.message}`);
+                const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000)
+                  .toISOString().slice(5, 16).replace('T', ' ');
+                const replyBody = [`✏️ **수정본** (${kstNow} KST)`, '', body].join('\n');
+                await github.graphql(`
+                  mutation($id: ID!, $reply: ID!, $body: String!) {
+                    addDiscussionComment(input: { discussionId: $id, replyToId: $reply, body: $body }) { comment { id } }
+                  }`, { id: summary.id, reply: existing.id, body: replyBody });
+                core.info('기존 댓글 아래에 수정본 답글을 달았습니다.');
+              }
             } else {
               await github.graphql(`
                 mutation($id: ID!, $body: String!) {

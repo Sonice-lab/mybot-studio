@@ -1,0 +1,74 @@
+package com.ragdesk.platform.payment.refund.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.Instant;
+
+// refund_items — 환불할 결제 1건과 금액 (#31). UK(refund_id, payment_id), UK(execution_key)
+// 1차: 제작 결제 1건 전액. 토큰 묶음(lot_id)·수량은 P1 #69라 NULL
+@Entity
+@Table(name = "refund_items")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class RefundItem {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(nullable = false)
+    private Instant updatedAt;
+
+    @Column(nullable = false, updatable = false)
+    private Long refundId;
+
+    // payment 모듈 소유 → ID로만 참조
+    @Column(nullable = false, updatable = false)
+    private Long paymentId;
+
+    @Column(updatable = false)
+    private Long lotId;
+
+    // KRW 정수 (서버 산정 스냅샷)
+    @Column(nullable = false, updatable = false)
+    private long amount;
+
+    @Column(updatable = false)
+    private Integer quantity;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 32)
+    private RefundExecutionStatus status;
+
+    // PG 환불 호출을 구별하는 키 (같은 항목 재실행 방지)
+    @Column(nullable = false, updatable = false, length = 128)
+    private String executionKey;
+
+    public static RefundItem create(long refundId, long paymentId, long amount, String executionKey, Instant now) {
+        RefundItem item = new RefundItem();
+        item.refundId = refundId;
+        item.paymentId = paymentId;
+        item.amount = amount;
+        item.status = RefundExecutionStatus.READY;
+        item.executionKey = executionKey;
+        item.createdAt = now;
+        item.updatedAt = now;
+        return item;
+    }
+}

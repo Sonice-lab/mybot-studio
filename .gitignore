@@ -1,0 +1,113 @@
+# =====================================================================
+# team-project .gitignore
+# 구조: backend/ (Spring Boot · Gradle) · frontend/ (Vite · React · TS) · infra/ · docs/
+# - 이 파일 수정은 PR로만 합니다 (팀 공통 규칙)
+# - 개인 도구 파일은 각자 PC의 전역 ignore(~/.gitignore_global)에도 넣습니다
+# - 주의: *.sql 은 막지 않습니다 (Flyway 마이그레이션 파일)
+# =====================================================================
+
+
+### 1. 비밀 값 — 공개 저장소이므로 절대 커밋 금지 ###
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+application-secret*.yml
+application-secret*.yaml
+application-secret*.properties
+# IntelliJ HTTP Client 비밀 값 (공유용 http-client.env.json 은 커밋)
+http-client.private.env.json
+
+
+### 2. 백엔드 (Gradle · Spring Boot) ###
+.gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+# 래퍼 jar 는 반드시 커밋 (없으면 팀원 PC에서 gradlew 실행 불가)
+!**/gradle/wrapper/gradle-wrapper.jar
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+HELP.md
+
+
+### 3. 프론트엔드 (Vite · React · TypeScript) ###
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.local
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+
+### 4. 로컬 데이터 · 로그 ###
+# H2 파일 DB
+*.mv.db
+*.trace.db
+# LocalFileStorage(로컬·CI 파일 저장 폴더), DB 백업
+local-storage/
+db-backup/
+# 로그
+logs/
+*.log
+
+
+### 5. IDE · OS ###
+# IntelliJ (실행 설정은 .idea 가 아니라 루트 .run/ 에 저장해 공유)
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+# VS Code (추천 확장 목록만 공유)
+.vscode/*
+!.vscode/extensions.json
+# Eclipse · STS
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+
+### 6. Claude · AI 에이전트 ###
+# 공유: 루트의 CLAUDE.md, .claude/settings.json (팀 공통 규칙·설정)
+# 차단: 그 외 .claude/ 내용, 하위 폴더의 .claude/, 개인 메모, MCP 설정(토큰 위험), 플러그인 산출물
+.claude/
+!/.claude/
+/.claude/*
+!/.claude/settings.json
+!/CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+.omc/
+.superpowers/
+**/docs/superpowers/
+
+### Claude / AI agent files - never commit ###
+.claude/
+.claude.json
+CLAUDE.md
+CLAUDE.local.md
+**/CLAUDE.md
+.mcp.json

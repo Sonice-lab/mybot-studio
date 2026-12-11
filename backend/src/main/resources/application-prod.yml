@@ -1,0 +1,19 @@
+# 배포(RDS MySQL 8.4). 값은 환경 변수로만 받습니다 (키 목록: infra/.env.example)
+# 실제 주소·비밀번호를 이 파일에 쓰지 않습니다
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration
+
+# nginx(HTTPS) 뒤에서 원래 주소 복원 → 구글 redirect_uri가 https로 만들어짐
+# X-Forwarded-* 헤더는 운영 nginx만 믿을 수 있으므로 prod에서만 사용
+server:
+  forward-headers-strategy: framework
+
+# 설치 코드의 loader.js 서버 주소 (끝에 / 없이). 서버 .env에 WIDGET_BASE_URL이 없어도 기동되게 기본값
+app:
+  widget:
+    base-url: ${WIDGET_BASE_URL:https://mybot-studio.duckdns.org}

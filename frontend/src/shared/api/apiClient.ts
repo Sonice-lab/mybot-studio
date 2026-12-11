@@ -1,0 +1,165 @@
+// 서버 API 호출 공통 함수 — 화면에서는 fetch 대신 이것만 사용
+// 하는 일: /api/v1 붙이기, {"data"} 벗기기, 토큰·CSRF·개발용 헤더, 401 갱신 1회, 공통 오류(ApiError)
+// 근거: docs/api.md 2장·부록(JWT), docs/detailed-design.md 15장, 백엔드 SecurityConfig(csrf.spa)
+
+import { ApiError } from './ApiError';
+import { getDevUser } from './devAuth';
+import { getAccessToken, setAccessToken } from './tokenStore';
+
+const BASE_URL = '/api/v1';
+const REFRESH_PATH = '/auth/refresh';
+const UNSAFE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+// ---- AuthProvider가 등록하는 알림 (apiClient → 로그인 상태 갱신) ----
+interface AuthHandlers {
+  onUnauthenticated: () => void; // 토큰 갱신까지 실패 → 로그아웃 상태로
+  onProfileRequired: () => void; // 403 PROFILE_REQUIRED → /me 다시 조회 → P04로
+}
+
+let authHandlers: AuthHandlers | null = null;
+
+export function setAuthHandlers(handlers: AuthHandlers | null): void {
+  authHandlers = handlers;
+}
+
+// ---- CSRF: 서버가 내려 준 XSRF-TOKEN 쿠키 값을 X-XSRF-TOKEN 헤더로 그대로 보냄 ----
+function readCookie(name: string): string | null {
+  const found = document.cookie
+    .split('; ')
+    .find((part) => part.startsWith(`${name}=`));
+  return found ? decodeURIComponent(found.substring(name.length + 1)) : null;
+}
+
+function buildHeaders(method: string, hasBody: boolean): Headers {
+  const headers = new Headers({ Accept: 'application/json' });
+  if (hasBody) headers.set('Content-Type', 'application/json');
+
+  const token = getAccessToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  if (UNSAFE_METHODS.includes(method)) {
+    const csrf = readCookie('XSRF-TOKEN');
+    if (csrf) headers.set('X-XSRF-TOKEN', csrf);
+  }
+
+  const devUser = getDevUser(); // 개발 모드에서만 값이 있음
+  if (devUser) {
+    headers.set('X-Dev-User-Id', devUser.id);
+    headers.set('X-Dev-Role', devUser.role);
+  }
+  return headers;
+}
+
+// ---- 응답 처리 ----
+async function toApiError(response: Response): Promise<ApiError> {
+  try {
+    const body = (await response.json()) as {
+      code?: string;
+      message?: string;
+      requestId?: string;
+      fieldErrors?: { field: string; message: string }[];
+    };
+    return new ApiError(
+      response.status,
+      body.code ?? 'UNKNOWN_ERROR',
+      body.message ?? '요청을 처리하지 못했습니다.',
+      body.requestId ?? response.headers.get('X-Request-Id'),
+      body.fieldErrors ?? [],
+    );
+  } catch {
+    // 본문이 JSON이 아님 (프록시 오류 등)
+    return new ApiError(
+      response.status,
+      'UNKNOWN_ERROR',
+      '요청을 처리하지 못했습니다.',
+    );
+  }
+}
+
+async function readData<T>(response: Response): Promise<T> {
+  if (response.status === 204) return undefined as T;
+  const text = await response.text();
+  if (!text) return undefined as T;
+  const body = JSON.parse(text) as { data: T };
+  return body.data;
+}
+
+async function send(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<Response> {
+  try {
+    return await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers: buildHeaders(method, body !== undefined),
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'same-origin', // Refresh·CSRF 쿠키 전송
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    );
+  }
+}
+
+// ---- Access Token 갱신: 동시에 401이 여러 개 나도 갱신 요청은 1번만 (보안 부록 "갱신 요청 합치기") ----
+let refreshing: Promise<boolean> | null = null;
+
+function refreshAccessToken(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = (async () => {
+      try {
+        const response = await send('POST', REFRESH_PATH);
+        if (!response.ok) return false;
+        const data = await readData<{ accessToken: string; expiresIn: number }>(
+          response,
+        );
+        setAccessToken(data.accessToken);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        refreshing = null;
+      }
+    })();
+  }
+  return refreshing;
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  let response = await send(method, path, body);
+
+  // 401 → 갱신 1회 후 재시도 (#10 전에는 갱신 주소가 없어 실패 → 로그아웃 상태)
+  if (response.status === 401 && path !== REFRESH_PATH) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      response = await send(method, path, body);
+    }
+  }
+
+  if (response.ok) return readData<T>(response);
+
+  const error = await toApiError(response);
+  if (error.status === 401) {
+    setAccessToken(null);
+    authHandlers?.onUnauthenticated();
+  } else if (error.status === 403 && error.code === 'PROFILE_REQUIRED') {
+    authHandlers?.onProfileRequired();
+  }
+  throw error;
+}
+
+export const apiClient = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
+  patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
+  delete: <T>(path: string) => request<T>('DELETE', path),
+};
