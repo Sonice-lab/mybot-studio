@@ -303,7 +303,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 
 | 항목 | 후보 | 확인할 것 |
 |---|---|---|
-| AI 모델 — 답변 | **확정(#12):** Anthropic `claude-haiku-5-5` | 키 `AI_API_KEY`. API 데이터는 학습 미사용·30일 내 삭제 |
+| AI 모델 — 답변 | **확정(#12):** Anthropic `claude-haiku-5-5` | 키 `ANTHROPIC_API_KEY`. API 데이터는 학습 미사용·30일 내 삭제 |
 | AI 모델 — 임베딩 | **확정(#12):** Voyage AI `voyage-4` (Claude는 임베딩 API가 없어 Anthropic 권장 업체 사용) | 임베딩용 키 이름은 실제 구현 PR에서 `infra/.env.example`에 추가. 기본값이 학습 사용이라 실제 고객 자료 전 opt-out (데이터 정책은 [PRD 9장](./prd_V1.md#9-미확정-사항-및-기술-검증-항목)) |
 | PG | 포트원 V2 테스트 모드 | 웹훅 수신에 HTTPS 공개 주소 필요 → **첫 주에 도메인·HTTPS 배포를 먼저 열어 둠**. 로컬에서는 Fake 웹훅 호출(테스트 코드·HTTP 파일)로 대신함 |
 | 로그인 | 구글 OAuth (Google Cloud 콘솔의 OAuth 클라이언트) | 현재 로컬(`localhost`)·운영(`mybot-studio.duckdns.org`) 리디렉션 주소를 같은 클라이언트에 등록한 상태. **운영용 클라이언트 분리 여부: 미확인** |

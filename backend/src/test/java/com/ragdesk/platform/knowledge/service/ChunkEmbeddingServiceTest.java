@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
@@ -51,6 +52,9 @@ class ChunkEmbeddingServiceTest {
 
     @BeforeEach
     void setUp() {
+        // 버전을 만들 때 클라이언트의 모델·차원을 기록하므로 Mock에도 Fake 값을 줌
+        given(embeddingClient.modelId()).willReturn(fake.modelId());
+        given(embeddingClient.dimension()).willReturn(FakeEmbeddingClient.DIMENSION);
         jdbc.update("INSERT INTO members (issuer, subject, email, role, status) VALUES (?, ?, ?, 'CLIENT', 'ACTIVE')",
                 "https://accounts.google.com", UUID.randomUUID().toString(), "test@example.com");
         Long memberId = lastId();
@@ -93,7 +97,7 @@ class ChunkEmbeddingServiceTest {
     void 청크가_없으면_임베딩을_부르지_않는다() {
         assertThat(chunkEmbeddingService.embedAndSave(versionId, List.of())).isEmpty();
 
-        verifyNoInteractions(embeddingClient);
+        then(embeddingClient).should(never()).embedDocuments(anyList());
     }
 
     @Test
@@ -118,10 +122,30 @@ class ChunkEmbeddingServiceTest {
         assertEmbeddingInvalid();
     }
 
+    // 버전은 fake 모델로 만들었는데 지금 클라이언트는 다른 모델 → 호출 전에 실패
+    @Test
+    void 버전과_모델이_다르면_호출하지_않고_실패한다() {
+        given(embeddingClient.modelId()).willReturn("other-model");
+
+        assertFailsWith(ChunkEmbeddingService.EMBEDDING_MODEL_MISMATCH);
+        then(embeddingClient).should(never()).embedDocuments(anyList());
+    }
+
+    // 외부 호출 실패(시간 초과·401·429 등)는 우리 쪽 검사 실패(EMBEDDING_INVALID)와 구분
+    @Test
+    void 임베딩_호출이_실패하면_EMBEDDING_FAILED() {
+        given(embeddingClient.embedDocuments(anyList())).willThrow(new IllegalStateException("Voyage 임베딩 호출 실패: HTTP 429"));
+
+        assertFailsWith(ChunkEmbeddingService.EMBEDDING_FAILED);
+    }
+
     private void assertEmbeddingInvalid() {
+        assertFailsWith(ChunkEmbeddingService.EMBEDDING_INVALID);
+    }
+
+    private void assertFailsWith(String code) {
         assertThatThrownBy(() -> chunkEmbeddingService.embedAndSave(versionId, drafts))
-                .isInstanceOfSatisfying(GenerationFailure.class,
-                        e -> assertThat(e.code()).isEqualTo(ChunkEmbeddingService.EMBEDDING_INVALID));
+                .isInstanceOfSatisfying(GenerationFailure.class, e -> assertThat(e.code()).isEqualTo(code));
         assertThat(chunkRepository.findAll()).noneMatch(c -> c.getKnowledgeVersionId().equals(versionId));
     }
 

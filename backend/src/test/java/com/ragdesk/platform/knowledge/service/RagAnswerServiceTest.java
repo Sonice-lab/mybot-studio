@@ -13,9 +13,7 @@ import com.ragdesk.platform.knowledge.service.HybridRetriever.SearchResult;
 import com.ragdesk.platform.knowledge.service.RagAnswerService.Outcome;
 import com.ragdesk.platform.knowledge.service.RagAnswerService.RagAnswer;
 import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 
 // 답변 흐름 (#44 RagAnswerService). 검색과 LLM은 가짜(Mock)로 → Spring·DB 없이 빠르게. AC-17
 class RagAnswerServiceTest {
@@ -28,14 +26,7 @@ class RagAnswerServiceTest {
 
     private final HybridRetriever retriever = mock(HybridRetriever.class);
     private final LlmClient llm = mock(LlmClient.class);
-    @SuppressWarnings("unchecked")
-    private final ObjectProvider<LlmClient> llmProvider = mock(ObjectProvider.class);
-    private final RagAnswerService service = new RagAnswerService(retriever, llmProvider);
-
-    @BeforeEach
-    void setUp() {
-        given(llmProvider.getIfAvailable()).willReturn(llm);
-    }
+    private final RagAnswerService service = new RagAnswerService(retriever, llm);
 
     @Test
     void 근거를_인용한_답이면_ANSWERED와_쪽_번호() {
@@ -101,21 +92,12 @@ class RagAnswerServiceTest {
         verifyNoInteractions(llm);
     }
 
-    @Test
-    void LLM_구현이_없으면_ERROR() {
-        given(retriever.search(VERSION, null, QUESTION)).willReturn(FOUND);
-        given(llmProvider.getIfAvailable()).willReturn(null);
-
-        assertThat(service.answer(VERSION, null, QUESTION).reason()).isEqualTo(RagAnswerService.LLM_NOT_READY);
-    }
-
     // 진짜 FakeLlmClient(로컬·테스트용) + 실제 PromptBuilder·CitationValidator 조합 → 로컬에서도 ANSWERED
     @Test
     void 로컬_Fake_LLM이면_ANSWERED() {
         given(retriever.search(VERSION, null, QUESTION)).willReturn(FOUND);
-        given(llmProvider.getIfAvailable()).willReturn(new FakeLlmClient());
 
-        RagAnswer result = service.answer(VERSION, null, QUESTION);
+        RagAnswer result = new RagAnswerService(retriever, new FakeLlmClient()).answer(VERSION, null, QUESTION);
 
         assertThat(result.outcome()).isEqualTo(Outcome.ANSWERED);
         assertThat(result.answer()).isEqualTo(FakeLlmClient.ANSWER);
