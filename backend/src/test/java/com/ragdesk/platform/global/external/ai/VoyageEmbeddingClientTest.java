@@ -46,6 +46,7 @@ class VoyageEmbeddingClientTest {
                 .andExpect(header("Authorization", "Bearer " + KEY))
                 .andExpect(jsonPath("$.model").value("voyage-4"))
                 .andExpect(jsonPath("$.input_type").value("document"))
+                .andExpect(jsonPath("$.output_dimension").value(1024))
                 .andExpect(jsonPath("$.input.length()").value(2))
                 .andRespond(withSuccess("""
                         {"object":"list","data":[
@@ -69,6 +70,7 @@ class VoyageEmbeddingClientTest {
 
         assertThat(client.embedQuery("환불 기간은?")).containsExactly(0.5f, 0.6f);
         assertThat(client.modelId()).isEqualTo("voyage-4");
+        assertThat(client.dimension()).isEqualTo(1024);
     }
 
     // 개수 한도를 넘으면 나눠 보내고, 결과는 입력 순서 그대로 이어 붙임

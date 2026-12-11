@@ -26,7 +26,8 @@ import org.springframework.web.client.RestClientException;
 public class VoyageEmbeddingClient implements EmbeddingClient {
 
     static final String URL = "https://api.voyageai.com/v1/embeddings";
-    static final String MODEL = "voyage-4"; // output_dimension을 안 보내므로 기본 1024차원
+    static final String MODEL = "voyage-4";
+    static final int DIMENSION = 1024; // 공식 기본값이지만 요청에 명시해 고정
     // 공식 한도: 요청당 1,000개·320K 토큰. 토큰 수는 미리 셀 수 없어 글자 수로 넉넉히 자름
     // shortcut: 글자당 3토큰 이하라고 가정(100K자 ≤ 300K토큰), 400(토큰 초과)이 나오면 MAX_BATCH_CHARS를 줄이기
     static final int MAX_BATCH_TEXTS = 128;
@@ -73,6 +74,11 @@ public class VoyageEmbeddingClient implements EmbeddingClient {
         return MODEL;
     }
 
+    @Override
+    public int dimension() {
+        return DIMENSION;
+    }
+
     // 개수·글자 수 한도 안에서 순서대로 나눔. 글 하나가 한도를 넘으면 혼자 한 묶음 (Voyage가 잘라서 처리)
     static List<List<String>> batches(List<String> texts) {
         List<List<String>> result = new ArrayList<>();
@@ -101,7 +107,7 @@ public class VoyageEmbeddingClient implements EmbeddingClient {
         try {
             response = restClient.post()
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("input", input, "model", MODEL, "input_type", inputType))
+                    .body(Map.of("input", input, "model", MODEL, "input_type", inputType, "output_dimension", DIMENSION))
                     .retrieve()
                     .body(Response.class);
         } catch (RestClientException e) { // 연결 실패·시간 초과·응답 해석 실패
