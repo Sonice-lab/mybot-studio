@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.ragdesk.platform.global.external.ai.FakeLlmClient;
 import com.ragdesk.platform.global.external.ai.LlmClient;
 import com.ragdesk.platform.knowledge.service.HybridRetriever.RetrievedChunk;
 import com.ragdesk.platform.knowledge.service.HybridRetriever.SearchResult;
@@ -106,6 +107,19 @@ class RagAnswerServiceTest {
         given(llmProvider.getIfAvailable()).willReturn(null);
 
         assertThat(service.answer(VERSION, null, QUESTION).reason()).isEqualTo(RagAnswerService.LLM_NOT_READY);
+    }
+
+    // 진짜 FakeLlmClient(로컬·테스트용) + 실제 PromptBuilder·CitationValidator 조합 → 로컬에서도 ANSWERED
+    @Test
+    void 로컬_Fake_LLM이면_ANSWERED() {
+        given(retriever.search(VERSION, null, QUESTION)).willReturn(FOUND);
+        given(llmProvider.getIfAvailable()).willReturn(new FakeLlmClient());
+
+        RagAnswer result = service.answer(VERSION, null, QUESTION);
+
+        assertThat(result.outcome()).isEqualTo(Outcome.ANSWERED);
+        assertThat(result.answer()).isEqualTo(FakeLlmClient.ANSWER);
+        assertThat(result.citations()).extracting(RagAnswerService.Citation::chunkId).containsExactly(10L);
     }
 
     private void assertFallback(String reason) {
