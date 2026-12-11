@@ -98,4 +98,12 @@ class AccountServiceImpl implements AccountService {
 
         return names;
     }
+
+    // 워크스페이스에 등록된 소유자 ID를 반환한다. 소유자의 활성 상태는 확인하지 않는다.
+    @Override
+    public Long requireWorkspaceOwnerId(Long workspaceId) {
+        return workspaceRepository.findById(workspaceId)
+            .map(Workspace::getMemberId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
 }

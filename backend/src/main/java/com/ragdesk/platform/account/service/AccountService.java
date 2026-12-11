@@ -42,4 +42,9 @@ public interface AccountService {
     // 요청된 운영자 ID를 표시 이름에 매핑한다. 비활성 운영자도 포함한다.
     // 존재하지 않는 회원과 고객은 제외하며, 등록된 이름이 없으면 값은 null이다.
     Map<Long, String> findAdminNames(Collection<Long> adminIds);
+
+    // 워크스페이스 소유 고객의 회원 ID를 반환한다. 업무 알림 수신자 조회에 사용한다.
+    // 호출자는 권한 확인을 마친 업무에서 확인한 workspaceId를 전달한다.
+    // - 워크스페이스 없음 → CommonErrorCode.RESOURCE_NOT_FOUND (404)
+    Long requireWorkspaceOwnerId(Long workspaceId);
 }

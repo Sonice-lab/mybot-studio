@@ -263,4 +263,13 @@ public class SupportRoomService {
             throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
         }
     }
+
+    // F. 상담방의 워크스페이스 ID 조회
+    // 호출자가 상담방 접근 권한 또는 업무 조작 권한을 먼저 확인해야 한다.
+    // 상담방이 없으면 RESOURCE_NOT_FOUND를 던진다.
+    public Long requireWorkspaceId(Long roomId) {
+        return supportRoomRepository.findById(roomId)
+            .map(SupportRoom::getWorkspaceId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
 }

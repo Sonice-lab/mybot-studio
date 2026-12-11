@@ -23,4 +23,10 @@ final class JobTransitionPolicy {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
     }
+
+    static void requireSubmissionRequest(ProductionJobStatus current) {
+        if (current != CONSULTING) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
 }

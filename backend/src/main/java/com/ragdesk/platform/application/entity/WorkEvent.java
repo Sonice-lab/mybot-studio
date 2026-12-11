@@ -58,4 +58,14 @@ public class WorkEvent {
         event.eventKey = "job-applied:" + event.jobId;
         return event;
     }
+
+    public static WorkEvent submissionRequested(Long jobId, Long actorId) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.actorId = Objects.requireNonNull(actorId, "actorId");
+        event.type = "SUBMISSION_REQUESTED";
+        event.toStatus = ProductionJobStatus.SUBMISSION_REQUIRED;
+        event.eventKey = "SUBMISSION_REQUESTED:job:" + jobId;
+        return event;
+    }
 }

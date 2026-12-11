@@ -5,6 +5,7 @@ import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.application.error.InitialJobExistsException;
 import com.ragdesk.platform.application.service.ProductionJobQueryService;
 import com.ragdesk.platform.application.service.ProductionJobService;
+import com.ragdesk.platform.application.service.SubmissionFacade;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.RequestIdFilter;
 import com.ragdesk.platform.global.response.ApiResponse;
@@ -23,6 +24,15 @@ public class ProductionJobController {
 
     private final ProductionJobService productionJobService;
     private final ProductionJobQueryService productionJobQueryService;
+    private final SubmissionFacade submissionFacade;
+
+    @PostMapping("/{jobId}/submission-request")
+    public ApiResponse<JobView> requestSubmission(
+        @AuthenticationPrincipal LoginUser loginUser,
+        @PathVariable("jobId") Long jobId
+    ) {
+        return ApiResponse.of(submissionFacade.requestSubmission(loginUser, jobId));
+    }
 
     @GetMapping
     public ApiResponse<CursorPage<JobView>> list(
