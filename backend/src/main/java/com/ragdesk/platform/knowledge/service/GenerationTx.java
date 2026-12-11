@@ -72,6 +72,12 @@ public class GenerationTx {
         notifyAdmins(run, errorCode);
     }
 
+    // 이번 실행이 만드는 후보 지식 버전 (청크를 붙일 버전 id, 원본 제출본 id를 얻을 때)
+    @Transactional(readOnly = true)
+    public KnowledgeVersion candidateVersion(Long runId) {
+        return versionOf(findRun(runId));
+    }
+
     private void notifyAdmins(GenerationRun run, String errorCode) {
         notificationService.recordOnceForActiveAdmins(
             "GENERATION_FAILED:run:" + run.getId(),
