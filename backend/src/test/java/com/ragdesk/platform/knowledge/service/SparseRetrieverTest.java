@@ -90,7 +90,7 @@ class SparseRetrieverTest {
 
     @Test
     void 조항_번호로_그_조항_청크를_1등으로_찾는다() {
-        List<SparseRetriever.Hit> hits = sparseRetriever.search(versionA, "제3조 내용 알려줘", LIMIT);
+        List<SearchHit> hits = sparseRetriever.search(versionA, "제3조 내용 알려줘", LIMIT);
 
         assertThat(hits).isNotEmpty();
         assertThat(hits.get(0).chunkId()).isEqualTo(refundChunkA);
@@ -101,20 +101,20 @@ class SparseRetrieverTest {
     @Test
     void 다른_버전의_청크는_나오지_않는다() {
         assertThat(sparseRetriever.search(versionA, "환불", LIMIT))
-                .extracting(SparseRetriever.Hit::chunkId)
+                .extracting(SearchHit::chunkId)
                 .contains(refundChunkA)
                 .doesNotContain(refundChunkB);
         assertThat(sparseRetriever.search(versionB, "환불", LIMIT))
-                .extracting(SparseRetriever.Hit::chunkId)
+                .extracting(SearchHit::chunkId)
                 .containsExactly(refundChunkB);
     }
 
     @Test
     void 순위는_1부터_차례대로_매겨지고_limit만큼만_준다() {
-        List<SparseRetriever.Hit> hits = sparseRetriever.search(versionA, "제3조 제13조 배송 환불", 2);
+        List<SearchHit> hits = sparseRetriever.search(versionA, "제3조 제13조 배송 환불", 2);
 
-        assertThat(hits).hasSize(2).extracting(SparseRetriever.Hit::rank).containsExactly(1, 2);
-        assertThat(hits).extracting(SparseRetriever.Hit::chunkId).containsExactlyInAnyOrder(refundChunkA, deliveryChunkA);
+        assertThat(hits).hasSize(2).extracting(SearchHit::rank).containsExactly(1, 2);
+        assertThat(hits).extracting(SearchHit::chunkId).containsExactlyInAnyOrder(refundChunkA, deliveryChunkA);
     }
 
     @Test
@@ -131,9 +131,9 @@ class SparseRetrieverTest {
     // BOOLEAN 모드 연산자(+ - * " ( ))가 섞여도 SQL 오류 없이 검색됨
     @Test
     void 특수문자가_섞여도_오류_없이_검색된다() {
-        List<SparseRetriever.Hit> hits = sparseRetriever.search(versionA, "+환불* -\"제3조\" (취소)?", LIMIT);
+        List<SearchHit> hits = sparseRetriever.search(versionA, "+환불* -\"제3조\" (취소)?", LIMIT);
 
-        assertThat(hits).extracting(SparseRetriever.Hit::chunkId).contains(refundChunkA);
+        assertThat(hits).extracting(SearchHit::chunkId).contains(refundChunkA);
     }
 
     private Long insertVersion(int version) {

@@ -22,6 +22,19 @@ public interface ChunkRepository extends JpaRepository<Chunk, Long> {
         """, nativeQuery = true)
     List<SparseRow> searchFullText(@Param("versionId") Long versionId, @Param("query") String query, @Param("limit") int limit);
 
+    // 의미 검색용: 한 버전의 청크 벡터만 (본문은 안 읽음)
+    @Query("""
+            select c.id as id, c.knowledgeVersionId as knowledgeVersionId, c.embedding as embedding
+            from Chunk c where c.knowledgeVersionId = :versionId order by c.id
+        """)
+    List<VectorRow> findVectors(@Param("versionId") Long versionId);
+
+    interface VectorRow {
+        Long getId();
+        Long getKnowledgeVersionId();
+        byte[] getEmbedding();
+    }
+
     interface SparseRow {
         Long getId();
         Long getKnowledgeVersionId();
