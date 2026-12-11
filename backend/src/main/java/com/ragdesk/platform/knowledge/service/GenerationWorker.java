@@ -1,12 +1,16 @@
 package com.ragdesk.platform.knowledge.service;
 
+import com.ragdesk.platform.application.service.SubmissionSourceService;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.knowledge.chunk.ChunkDraft;
 import com.ragdesk.platform.knowledge.chunk.ChunkProperties;
 import com.ragdesk.platform.knowledge.chunk.Chunker;
 import com.ragdesk.platform.knowledge.pdf.PageText;
+import com.ragdesk.platform.knowledge.pdf.PdfExtractionException;
+import com.ragdesk.platform.knowledge.pdf.PdfTextExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -23,11 +27,16 @@ public class GenerationWorker {
     static final String NO_TEXT = "NO_EXTRACTABLE_TEXT";
     static final String INTERNAL_ERROR = "INTERNAL_ERROR";
     static final String JOB_NOT_GENERATABLE = "JOB_NOT_GENERATABLE";
+    static final String SOURCE_NOT_FOUND = "SOURCE_NOT_FOUND";
 
     private final GenerationTx generationTx;
     private final Chunker chunker;
     // shortcut: 지금 설정으로 자름. 등록 후 실행 전에 설정을 바꿔 재배포하면 버전에 기록된 값과 달라짐 → 그때 chunk_config를 읽어 쓰기
     private final ChunkProperties chunkProperties;
+    // shortcut: #35 구현 빈이 아직 없어 기동이 깨지지 않게 선택 주입(없으면 EXTRACTOR_NOT_READY). #35 머지 후 PdfTextExtractor 직접 주입으로
+    private final ObjectProvider<PdfTextExtractor> pdfTextExtractor;
+    private final SubmissionSourceService submissionSourceService;
+    private final ChunkEmbeddingService chunkEmbeddingService;
 
     public void run(Long runId) {
         process(runId, () -> extractPages(runId));
@@ -51,16 +60,31 @@ public class GenerationWorker {
             if (chunks.isEmpty()) {
                 throw new GenerationFailure(NO_TEXT);
             }
-            // 임베딩·청크 저장은 #44에서 이 자리에 (외부 호출이라 트랜잭션 밖)
+            // 임베딩은 외부 호출이라 트랜잭션 밖에서, 저장은 다 검사한 뒤 한 번에 (ChunkEmbeddingService)
+            chunkEmbeddingService.embedAndSave(generationTx.candidateVersion(runId).getId(), chunks);
             generationTx.finish(runId, (int) extracted.stream().filter(PageText::failed).count());
         } catch (RuntimeException e) {
             failQuietly(runId, e);
         }
     }
 
-    // shortcut: #35 PdfTextExtractor(수현 님)가 오기 전이라 항상 실패. 계약이 오면 그 호출로 교체
+    // 문서 단위 추출 실패는 #35 사유 이름을 그대로 실패 코드로 기록 (INVALID_PDF·TIMEOUT·STORAGE_READ_FAILED)
     private List<PageText> extractPages(Long runId) {
-        throw new GenerationFailure(EXTRACTOR_NOT_READY);
+        PdfTextExtractor extractor = pdfTextExtractor.getIfAvailable();
+        if (extractor == null) {
+            throw new GenerationFailure(EXTRACTOR_NOT_READY);
+        }
+        String objectKey;
+        try {
+            objectKey = submissionSourceService.findObjectKey(generationTx.candidateVersion(runId).getSubmissionId());
+        } catch (BusinessException e) {
+            throw new GenerationFailure(SOURCE_NOT_FOUND); // 원본 제출본이 없음 (RESOURCE_NOT_FOUND)
+        }
+        try {
+            return extractor.extract(objectKey);
+        } catch (PdfExtractionException e) {
+            throw new GenerationFailure(e.reason().name());
+        }
     }
 
     private void rejectQuietly(Long runId, BusinessException cause) {
