@@ -144,6 +144,17 @@ class SparseRetrieverTest {
         return lastId();
     }
 
+    // AC-15: 상품 코드 질문 → 그 코드가 든 청크가 1등 (숫자 순서만 다른 비슷한 코드 SKU-2014보다 위)
+    @Test
+    void 상품_코드로_그_코드_청크를_1등으로_찾는다() {
+        Long target = save(versionA, 10, "상품코드 SKU-2041 은 주문 제작 상품이라 교환과 반품이 불가하다.");
+        Long similar = save(versionA, 11, "상품코드 SKU-2014 는 수령 후 7일 이내에 교환할 수 있다.");
+
+        List<SearchHit> hits = sparseRetriever.search(versionA, "SKU-2041 교환 돼요?", LIMIT);
+
+        assertThat(hits).extracting(SearchHit::chunkId).startsWith(target).contains(similar);
+    }
+
     private Long save(Long versionId, int ordinal, String content) {
         return chunkRepository.save(Chunk.of(versionId, new ChunkDraft(ordinal, "", 1, 1, content), VECTOR, Instant.now())).getId();
     }

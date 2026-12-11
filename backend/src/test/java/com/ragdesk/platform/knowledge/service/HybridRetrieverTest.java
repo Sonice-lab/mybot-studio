@@ -136,6 +136,17 @@ class HybridRetrieverTest {
         return new Customer(memberId, workspaceId, botId, roomId, jobId, submissionId, lastId());
     }
 
+    // AC-15: 상품 코드 질문 → 하이브리드 최종 결과에서도 그 코드 청크가 1등
+    @Test
+    void 상품_코드로_그_코드_청크를_1등으로_찾는다() {
+        Long target = save(a.versionId(), 10, "상품코드 SKU-2041 은 주문 제작 상품이라 교환과 반품이 불가하다.");
+        save(a.versionId(), 11, "상품코드 SKU-2014 는 수령 후 7일 이내에 교환할 수 있다.");
+
+        HybridRetriever.SearchResult result = hybridRetriever.search(a.versionId(), SETTING_ID, "SKU-2041 교환 돼요?");
+
+        assertThat(result.chunks().get(0).chunkId()).isEqualTo(target);
+    }
+
     private Long save(Long versionId, int ordinal, String content) {
         Chunk chunk = Chunk.of(versionId, new ChunkDraft(ordinal, "", 1, 1, content), fake.embedQuery(content), Instant.now());
         return chunkRepository.save(chunk).getId();
