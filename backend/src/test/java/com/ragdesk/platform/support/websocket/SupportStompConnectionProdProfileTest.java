@@ -12,6 +12,7 @@ import com.ragdesk.platform.account.repository.MemberRepository;
 import com.ragdesk.platform.account.service.AccountService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
+import com.ragdesk.platform.global.external.storage.FileStorage;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -44,6 +45,9 @@ class SupportStompConnectionProdProfileTest {
 
     @MockitoBean
     private AccountService accountService;
+
+    @MockitoBean(enforceOverride = true)
+    private FileStorage fileStorage;
 
     @Autowired
     private MemberRepository memberRepository;

@@ -15,6 +15,10 @@ public interface TestQuestionService {
 
     void saveCustomerQuestions(Long submissionId, Long authorId, List<String> questions);
 
+    // 제출본의 질문을 ID 오름차순으로 반환하며, 꺼진 질문도 포함한다.
+    // 제출본 접근 권한은 호출하는 쪽에서 확인한다.
+    List<TestQuestionView> findSubmissionQuestions(Long submissionId);
+
     // 자동 테스트용 질문 조회 (#45). 켜진(enabled) 질문만 반환
     // - 켜진 고객 질문 5개 미만 → INVALID_STATE (409)
     // - 기대 페이지가 없는 켜진 고객 질문이 있음 → INVALID_STATE (409)
