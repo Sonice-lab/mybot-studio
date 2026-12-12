@@ -272,4 +272,13 @@ public class SupportRoomService {
             .map(SupportRoom::getWorkspaceId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
     }
+
+    // G. 상담방 담당 운영자 ID 조회
+    // 상담방이 없으면 RESOURCE_NOT_FOUND를 던지고, 미배정이면 null을 반환한다.
+    public Long findAssignedAdminId(Long roomId) {
+        SupportRoom room = supportRoomRepository.findById(roomId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        return room.getAssignedAdminId();
+    }
 }

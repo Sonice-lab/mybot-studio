@@ -7,6 +7,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Objects;
+
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -69,4 +71,42 @@ public class Submission {
     @Generated(event = {EventType.INSERT, EventType.UPDATE})
     @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private Instant updatedAt;
+
+    public static Submission create(
+        Long jobId,
+        int version,
+        String objectKey,
+        String filename,
+        long sizeBytes,
+        int pageCount,
+        byte[] sha256,
+        String siteName,
+        String contactText,
+        String contactUrl,
+        Long submittedBy
+    ) {
+        Submission submission = new Submission();
+        submission.jobId = Objects.requireNonNull(jobId, "jobId");
+        submission.version = version;
+        submission.objectKey = Objects.requireNonNull(objectKey, "objectKey");
+        submission.filename = Objects.requireNonNull(filename, "filename");
+        submission.sizeBytes = sizeBytes;
+        submission.pageCount = pageCount;
+        submission.sha256 = Objects.requireNonNull(sha256, "sha256").clone();
+        submission.siteName = Objects.requireNonNull(siteName, "siteName");
+        submission.contactText = normalizeContact(contactText);
+        submission.contactUrl = normalizeContact(contactUrl);
+        submission.submittedBy = Objects.requireNonNull(submittedBy, "submittedBy");
+        submission.questionRevision = 0;
+        return submission;
+    }
+
+    private static String normalizeContact(String value) {
+        if (value == null) {
+            return null;
+        }
+
+        String stripped = value.strip();
+        return stripped.isEmpty() ? null : stripped;
+    }
 }

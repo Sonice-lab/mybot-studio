@@ -2,6 +2,8 @@ package com.ragdesk.platform.application.service;
 
 import com.ragdesk.platform.account.service.AccountService;
 import com.ragdesk.platform.application.dto.JobView;
+import com.ragdesk.platform.application.dto.SubmissionMetadata;
+import com.ragdesk.platform.application.dto.SubmissionResult;
 import com.ragdesk.platform.application.entity.ProductionJob;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.application.entity.WorkEvent;
@@ -24,10 +26,14 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SubmissionFacade {
@@ -41,6 +47,7 @@ public class SubmissionFacade {
     private final WorkEventSignalService workEventSignalService;
     private final SubmissionPdfValidator submissionPdfValidator;
     private final FileStorage fileStorage;
+    private final SubmissionTx submissionTx;
 
     @Transactional
     public JobView requestSubmission(LoginUser actor, Long jobId) {
@@ -88,6 +95,41 @@ public class SubmissionFacade {
         );
     }
 
+    @Transactional(propagation = Propagation.NEVER)
+    public SubmissionResult submit(
+        LoginUser customer,
+        Long jobId,
+        MultipartFile file,
+        SubmissionMetadata metadata
+    ) {
+        UploadedPdf uploadedPdf = prepareAndUpload(customer, jobId, file);
+
+        try {
+            return submissionTx.save(
+                customer.id(),
+                metadata,
+                uploadedPdf,
+                () -> deletePdfAfterRollback(uploadedPdf.objectKey())
+            );
+        } catch (CannotCreateTransactionException exception) {
+            // 트랜잭션이 시작되지 않으면 롤백 콜백도 등록되지 않는다.
+            deleteUploadedPdf(uploadedPdf.objectKey(), exception);
+            throw exception;
+        }
+    }
+
+    private void deletePdfAfterRollback(String objectKey) {
+        try {
+            fileStorage.delete(objectKey);
+        } catch (RuntimeException cleanupFailure) {
+            log.error(
+                "제출 저장 롤백 후 PDF 삭제에 실패했습니다. objectKey={}",
+                objectKey,
+                cleanupFailure
+            );
+        }
+    }
+
     private ProductionJob requireSubmittableCustomerJob(LoginUser customer, Long jobId) {
         Long customerWorkspaceId = accountService.requireWorkspace(customer);
 
@@ -118,7 +160,8 @@ public class SubmissionFacade {
 
             return new UploadedPdf(
                 job.getId(),
-                job.getRoomId(),
+                job.getStatus(),
+                job.getCurrentSubmissionId(),
                 objectKey,
                 fileName,
                 file.getSize(),
@@ -173,14 +216,4 @@ public class SubmissionFacade {
         );
         return basename.substring(0, end);
     }
-
-    private record UploadedPdf(
-        Long jobId,
-        Long roomId,
-        String objectKey,
-        String fileName,
-        long sizeBytes,
-        int pageCount,
-        byte[] sha256
-    ) {}
 }

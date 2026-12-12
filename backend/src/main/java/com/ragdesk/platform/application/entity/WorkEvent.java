@@ -39,6 +39,11 @@ public class WorkEvent {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "from_status", length = 32)
+    private ProductionJobStatus fromStatus;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "to_status", length = 32)
     private ProductionJobStatus toStatus;
 
@@ -66,6 +71,23 @@ public class WorkEvent {
         event.type = "SUBMISSION_REQUESTED";
         event.toStatus = ProductionJobStatus.SUBMISSION_REQUIRED;
         event.eventKey = "SUBMISSION_REQUESTED:job:" + jobId;
+        return event;
+    }
+
+    public static WorkEvent submissionReceived(
+        Long jobId,
+        Long actorId,
+        Long submissionId,
+        ProductionJobStatus fromStatus
+    ) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.actorId = Objects.requireNonNull(actorId, "actorId");
+        event.type = "SUBMISSION_RECEIVED";
+        event.fromStatus = Objects.requireNonNull(fromStatus, "fromStatus");
+        event.toStatus = ProductionJobStatus.REVIEWING;
+        event.eventKey = "SUBMISSION_RECEIVED:submission:"
+            + Objects.requireNonNull(submissionId, "submissionId");
         return event;
     }
 }

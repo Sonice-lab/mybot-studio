@@ -12,4 +12,6 @@ public interface TestQuestionRepository extends JpaRepository<TestQuestion, Long
     List<TestQuestion> findBySubmissionIdAndEnabledTrue(Long submissionId);
 
     List<TestQuestion> findBySubmissionId(Long submissionId);
+
+    List<TestQuestion> findBySubmissionIdOrderByIdAsc(Long submissionId);
 }

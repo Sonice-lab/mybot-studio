@@ -10,4 +10,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
 
     @Query("select s.objectKey from Submission s where s.id = :submissionId")
     Optional<String> findObjectKeyById(@Param("submissionId") Long submissionId);
+
+    @Query("select max(s.version) from Submission s where s.jobId = :jobId")
+    Optional<Integer> findLatestVersionByJobId(@Param("jobId") Long jobId);
 }
