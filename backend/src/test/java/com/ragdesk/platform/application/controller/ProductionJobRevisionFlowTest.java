@@ -1,6 +1,11 @@
 package com.ragdesk.platform.application.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -13,13 +18,21 @@ import com.jayway.jsonpath.JsonPath;
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.auth.Role;
-import com.ragdesk.platform.global.external.storage.FileStorage;
+import com.ragdesk.platform.global.external.storage.LocalFileStorage;
+import com.ragdesk.platform.notification.service.NotificationService;
+import com.ragdesk.platform.notification.service.NotificationTarget;
+import com.ragdesk.platform.notification.service.NotificationTargetType;
+import com.ragdesk.platform.notification.service.NotificationType;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.NoSuchFileException;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -36,6 +49,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
@@ -78,10 +93,13 @@ class ProductionJobRevisionFlowTest {
     private ChatbotService chatbotService;
 
     @Autowired
-    private FileStorage fileStorage;
-
-    @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @MockitoSpyBean
+    private LocalFileStorage fileStorage;
+
+    @MockitoSpyBean
+    private NotificationService notificationService;
 
     private TransactionTemplate transaction;
     private Long customerId;
@@ -178,28 +196,12 @@ class ProductionJobRevisionFlowTest {
         Long firstId = submit("guide-v1.pdf", firstPdf, 1);
         assertJob("REVIEWING", firstId);
 
-        // 보완 요청이 오기 전에는 같은 작업에 다시 제출할 수 없다.
         mockMvc.perform(multipartSubmission("guide-v2.pdf", revisedPdf))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("INVALID_STATE"));
         assertJob("REVIEWING", firstId);
 
-        mockMvc.perform(asUser(
-                post(REVISION_URL, jobId)
-                    .with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                    {"reason": "%s"}
-                    """.formatted(REASON)),
-                adminId,
-                Role.ADMIN
-            ))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.id").value(jobId.toString()))
-            .andExpect(jsonPath("$.data.status").value("REVISION_REQUIRED"))
-            .andExpect(jsonPath("$.data.assignedAdminId").value(adminId.toString()));
-
-        // 보완 요청만으로 현재 제출본이 바뀌지 않는다.
+        requestRevision();
         assertJob("REVISION_REQUIRED", firstId);
         assertRevisionRequestStored(firstId);
 
@@ -234,6 +236,134 @@ class ProductionJobRevisionFlowTest {
 
         assertDownload(firstId, firstPdf);
         assertDownload(revisedId, revisedPdf);
+    }
+
+    @Test
+    void 재제출_DB_롤백_시_이번_PDF만_삭제하고_이전_제출본은_보존한다()
+        throws Exception {
+
+        byte[] firstPdf = textPdf("Original guide");
+        byte[] revisedPdf = textPdf("Revised guide");
+
+        Long firstId = submit("guide-v1.pdf", firstPdf, 1);
+        String firstKey = jdbcTemplate.queryForObject(
+            "SELECT object_key FROM submissions WHERE id = ?",
+            String.class, firstId
+        );
+        assertThat(firstKey).isNotBlank();
+
+        requestRevision();
+        assertJob("REVISION_REQUIRED", firstId);
+
+        AtomicReference<String> failedObjectKey = new AtomicReference<>();
+        AtomicReference<Long> failedSubmissionId = new AtomicReference<>();
+
+        // 실제 업로드를 완료한 뒤 재제출 요청의 객체 키를 기록한다.
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            failedObjectKey.set(invocation.getArgument(0, String.class));
+            return null;
+        }).when(fileStorage).store(anyString(), any(InputStream.class));
+
+        NotificationService notificationSpy =
+            AopTestUtils.getUltimateTargetObject(notificationService);
+
+        NotificationTarget target =
+            new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, jobId);
+
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+
+            String uploadedKey = failedObjectKey.get();
+            assertThat(uploadedKey).as("실패 주입 전 실제 업로드 키").isNotNull();
+
+            // 롤백 전 같은 트랜잭션에서 버전 2의 DB 행을 확인한다.
+            Long newSubmissionId = jdbcTemplate.queryForObject("""
+                SELECT id
+                FROM submissions
+                WHERE job_id = ? AND object_key = ? AND version = 2
+                """, Long.class, jobId, uploadedKey);
+
+            assertThat(newSubmissionId).isNotNull();
+            failedSubmissionId.set(newSubmissionId);
+
+            throw new IllegalStateException("재제출 알림 저장 직후 DB 롤백 검증");
+        }).when(notificationSpy).recordOnce(
+            eq(adminId),
+            anyString(),
+            eq(NotificationType.SUBMISSION_COMPLETED),
+            eq(target),
+            eq("고객이 보완 자료를 다시 제출했습니다.")
+        );
+
+        try {
+            mockMvc.perform(multipartSubmission("guide-v2.pdf", revisedPdf))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+
+            String failedKey = failedObjectKey.get();
+            Long failedId = failedSubmissionId.get();
+
+            assertThat(failedKey).isNotNull().isNotEqualTo(firstKey);
+            assertThat(failedId).isNotNull().isNotEqualTo(firstId);
+
+            assertJob("REVISION_REQUIRED", firstId);
+
+            assertThat(jdbcTemplate.queryForList("""
+                SELECT id FROM submissions WHERE job_id = ? ORDER BY version ASC
+                """, Long.class, jobId)).containsExactly(firstId);
+
+            assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM test_questions WHERE submission_id = ?
+                """, Long.class, failedId)).isZero();
+
+            String failedEventKey = "SUBMISSION_RECEIVED:submission:" + failedId;
+
+            assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM work_events WHERE job_id = ? AND event_key = ?
+                """, Long.class, jobId, failedEventKey)).isZero();
+
+            assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM notifications
+                WHERE target_type = 'PRODUCTION_JOB'
+                  AND target_id = ?
+                  AND event_key = ?
+                """, Long.class, jobId, failedEventKey)).isZero();
+
+            assertThatThrownBy(() -> {
+                try (InputStream stored = fileStorage.load(failedKey)) {
+                    stored.readAllBytes();
+                }
+            })
+                .as("롤백된 재제출의 PDF")
+                .isInstanceOf(UncheckedIOException.class)
+                .hasCauseInstanceOf(NoSuchFileException.class);
+
+            assertDownload(firstId, firstPdf);
+        } finally {
+            // 실패한 단언 때문에 DB에서 찾을 수 없는 테스트 객체가 남지 않도록 정리한다.
+            String failedKey = failedObjectKey.get();
+            if (failedKey != null && !failedKey.equals(firstKey)) {
+                fileStorage.delete(failedKey);
+            }
+        }
+    }
+
+    private void requestRevision() throws Exception {
+        mockMvc.perform(asUser(
+                post(REVISION_URL, jobId)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                    {"reason": "%s"}
+                    """.formatted(REASON)),
+                adminId, Role.ADMIN
+            ))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value(jobId.toString()))
+            .andExpect(jsonPath("$.data.status").value("REVISION_REQUIRED"))
+            .andExpect(jsonPath("$.data.assignedAdminId").value(adminId.toString()));
     }
 
     private Long submit(String fileName, byte[] pdf, int expectedVersion) throws Exception {
@@ -289,7 +419,8 @@ class ProductionJobRevisionFlowTest {
 
     private void assertJob(String expectedStatus, Long expectedSubmissionId) {
         assertThat(jdbcTemplate.queryForObject(
-            "SELECT status FROM production_jobs WHERE id = ?", String.class, jobId
+            "SELECT status FROM production_jobs WHERE id = ?",
+            String.class, jobId
         )).isEqualTo(expectedStatus);
 
         assertThat(jdbcTemplate.queryForObject(
