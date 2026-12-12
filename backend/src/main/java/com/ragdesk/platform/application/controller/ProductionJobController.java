@@ -3,11 +3,13 @@ package com.ragdesk.platform.application.controller;
 import com.ragdesk.platform.application.dto.JobView;
 import com.ragdesk.platform.application.dto.SubmissionMetadata;
 import com.ragdesk.platform.application.dto.SubmissionResult;
+import com.ragdesk.platform.application.dto.SubmissionView;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.application.error.InitialJobExistsException;
 import com.ragdesk.platform.application.service.ProductionJobQueryService;
 import com.ragdesk.platform.application.service.ProductionJobService;
 import com.ragdesk.platform.application.service.SubmissionFacade;
+import com.ragdesk.platform.application.service.SubmissionQueryService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
@@ -34,6 +36,7 @@ public class ProductionJobController {
     private final ProductionJobService productionJobService;
     private final ProductionJobQueryService productionJobQueryService;
     private final SubmissionFacade submissionFacade;
+    private final SubmissionQueryService submissionQueryService;
 
     @PostMapping("/{jobId}/submission-request")
     public ApiResponse<JobView> requestSubmission(
@@ -63,6 +66,19 @@ public class ProductionJobController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.of(result));
     }
+
+    @GetMapping("/{jobId}/submissions")
+    public ApiResponse<CursorPage<SubmissionView>> listSubmissions(
+        @AuthenticationPrincipal LoginUser loginUser,
+        @PathVariable("jobId") Long jobId,
+        @RequestParam(name = "cursor", required = false) String cursor,
+        @RequestParam(name = "limit", required = false) Integer limit
+    ) {
+        return ApiResponse.of(
+            submissionQueryService.list(loginUser, jobId, cursor, limit)
+        );
+    }
+
 
     @GetMapping
     public ApiResponse<CursorPage<JobView>> list(
