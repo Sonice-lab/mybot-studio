@@ -67,7 +67,7 @@ repository/
 | 일반 TS 파일 | camelCase.ts | paymentApi.ts |
 | DB 테이블/컬럼 | snake_case | knowledge_version_id |
 | REST JSON | camelCase | chatbotId |
-| 환경변수 | UPPER_SNAKE_CASE | AI_API_KEY |
+| 환경변수 | UPPER_SNAKE_CASE | ANTHROPIC_API_KEY |
 
 Java 4칸, TS/CSS 2칸 들여쓰기 제안. UTF-8, LF, 마지막 줄 개행. Java 포맷 도구는 Spotless를 사용하고 google-java-format 등 실제 포맷 엔진은 호환성 검증 후 하나로 고정(포맷터 설정이 수동 들여쓰기보다 우선). TS는 ESLint와 Prettier. 포맷 변경만 대량 수행하는 커밋은 기능 변경과 분리한다. 주석은 코드의 반복 설명보다 업무 규칙·예외·의도를 기록한다. 의미 없는 약어, 사용하지 않는 코드, 디버그 출력은 제거한다.
 

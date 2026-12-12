@@ -1,0 +1,38 @@
+// 환불 API 호출 모음 (#31, API-07-02·03·05·06)
+import { apiClient } from '../../shared/api/apiClient';
+import type { RefundPage, RefundView } from './types';
+
+export interface RefundListQuery {
+  status?: string | null;
+  kind?: string | null;
+  cursor?: string | null;
+}
+
+function refundPath(refundId: string): string {
+  return `/refund-requests/${encodeURIComponent(refundId)}`;
+}
+
+export const refundApi = {
+  // API-07-02. 운영자 목록, 최신순 30건 (조건이 바뀌면 cursor 없이 첫 페이지부터)
+  list: ({ status, kind, cursor }: RefundListQuery = {}) => {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (kind) params.set('kind', kind);
+    if (cursor) params.set('cursor', cursor);
+    const query = params.toString();
+    return apiClient.get<RefundPage>(
+      `/refund-requests${query ? `?${query}` : ''}`,
+    );
+  },
+
+  // API-07-03
+  get: (refundId: string) => apiClient.get<RefundView>(refundPath(refundId)),
+
+  // API-07-05. 202: 승인만 기록, 환불 실행은 별도
+  approve: (refundId: string) =>
+    apiClient.post<RefundView>(`${refundPath(refundId)}/approve`),
+
+  // API-07-06. 사유 필수 (최대 1000자)
+  reject: (refundId: string, reason: string) =>
+    apiClient.post<RefundView>(`${refundPath(refundId)}/reject`, { reason }),
+};
