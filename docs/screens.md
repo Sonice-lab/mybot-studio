@@ -62,7 +62,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 
 ## 4. 비회원 및 계정 화면
 
-**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec.md#21-계정) · [보안 정책 · 3. 계정 및 인증 (계정 식별 및 인증)](./security-policy_V1.md#3-계정-및-인증-계정-식별-및-인증) · [ERD · 4.1 `members` — ACC](./erd_V1.md#41-members--acc)
+**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec_V1.md#21-계정) · [보안 정책 · 3. 계정 및 인증 (계정 식별 및 인증)](./security-policy_V1.md#3-계정-및-인증-계정-식별-및-인증) · [ERD · 4.1 `members` — ACC](./erd_V1.md#41-members--acc)
 
 ### P01 — 서비스 소개
 
@@ -70,7 +70,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 공개 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-ACC-001](./functional-spec.md#f-acc-001-서비스-소개-p0) |
+| 기능 참조 | [F-ACC-001](./functional-spec_V1.md#f-acc-001-서비스-소개-p0) |
 | 진입 경로 | 역할별 메뉴 또는 관련 업무 흐름 |
 | 표시·입력 | 서비스 설명·제작 절차 |
 | 버튼 및 이동 | 공통 로그인 → P02 |
@@ -86,7 +86,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 공개 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0), [F-ACC-004](./functional-spec.md#f-acc-004-운영자-로그인-p0) |
+| 기능 참조 | [F-ACC-002](./functional-spec_V1.md#f-acc-002-공통-google-로그인-p0), [F-ACC-004](./functional-spec_V1.md#f-acc-004-운영자-로그인-p0) |
 | 진입 경로 | P01 |
 | 표시·입력 | Google 로그인 버튼 |
 | 버튼 및 이동 | 신규·미완료 CLIENT → P04 / 완료 CLIENT → C01 / 사전 등록 운영자 → O01 |
@@ -102,7 +102,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-ACC-003](./functional-spec.md#f-acc-003-필수정보-및-워크스페이스-p0) |
+| 기능 참조 | [F-ACC-003](./functional-spec_V1.md#f-acc-003-필수정보-및-워크스페이스-p0) |
 | 진입 경로 | P02 |
 | 표시·입력 | 이메일 / 이름 / 전화번호 |
 | 버튼 및 이동 | 저장 → C01 |
@@ -120,7 +120,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-BOT-001](./functional-spec.md#f-bot-001-챗봇-목록상태-p0), [F-APP-001](./functional-spec.md#f-app-001-제작-신청-p0), [F-STAT-003](./functional-spec.md#f-stat-003-클라이언트-대시보드-p1)(P1) |
+| 기능 참조 | [F-BOT-001](./functional-spec_V1.md#f-bot-001-챗봇-목록상태-p0), [F-APP-001](./functional-spec_V1.md#f-app-001-제작-신청-p0), [F-STAT-003](./functional-spec_V1.md#f-stat-003-클라이언트-대시보드-p1)(P1) |
 | 진입 경로 | P02, P04, C04, C16, C17 |
 | 표시·입력 | 빈 목록 안내·제작 신청 / 진행 상담 안내·채팅방 직접 이동 / 챗봇명·운영 상태·잔액·활성화/비활성화 / 진행 작업 |
 | 버튼 및 이동 | 제작 신청 → C02 / 챗봇 상세 → C07 / 채팅방으로 이동 → C04 / 상담 목록 → C03 / 대시보드(P1) → C17 |
@@ -136,7 +136,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-APP-001](./functional-spec.md#f-app-001-제작-신청-p0) |
+| 기능 참조 | [F-APP-001](./functional-spec_V1.md#f-app-001-제작-신청-p0) |
 | 진입 경로 | C01 |
 | 표시·입력 | 제작 절차 및 상담 안내 |
 | 버튼 및 이동 | 상담하기 → 신청 및 상담방 자동 생성 → C04 |
@@ -152,7 +152,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-CHAT-001](./functional-spec.md#f-chat-001-상담방-목록입장-p0), [F-CHAT-005](./functional-spec.md#f-chat-005-읽음미확인-수-p1), [F-CHAT-006](./functional-spec.md#f-chat-006-이전-메시지검색-p1), [F-CHAT-007](./functional-spec.md#f-chat-007-일반-문의-생성종료-p1) |
+| 기능 참조 | [F-CHAT-001](./functional-spec_V1.md#f-chat-001-상담방-목록입장-p0), [F-CHAT-005](./functional-spec_V1.md#f-chat-005-읽음미확인-수-p1), [F-CHAT-006](./functional-spec_V1.md#f-chat-006-이전-메시지검색-p1), [F-CHAT-007](./functional-spec_V1.md#f-chat-007-일반-문의-생성종료-p1) |
 | 진입 경로 | C01, C14 |
 | 표시·입력 | 제작 상담방·작업 상태 / P1 일반 문의·읽음 |
 | 버튼 및 이동 | 상담방 입장 → C04 / 일반 문의(P1) → C14 |
@@ -168,7 +168,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-CHAT-002](./functional-spec.md#f-chat-002-텍스트-송수신-p0), [F-CHAT-003](./functional-spec.md#f-chat-003-재접속-복구-p0), [F-CHAT-004](./functional-spec.md#f-chat-004-업무-카드-p0), [F-APP-002](./functional-spec.md#f-app-002-자료-제출-요청-p0), [F-APP-005](./functional-spec.md#f-app-005-보완-요청재제출-p0), [F-APP-006](./functional-spec.md#f-app-006-신청-취소-p0), [F-QUO-002](./functional-spec.md#f-quo-002-견적-동의-p0), [F-QUO-003](./functional-spec.md#f-quo-003-견적-변경만료재안내-p0) |
+| 기능 참조 | [F-CHAT-002](./functional-spec_V1.md#f-chat-002-텍스트-송수신-p0), [F-CHAT-003](./functional-spec_V1.md#f-chat-003-재접속-복구-p0), [F-CHAT-004](./functional-spec_V1.md#f-chat-004-업무-카드-p0), [F-APP-002](./functional-spec_V1.md#f-app-002-자료-제출-요청-p0), [F-APP-005](./functional-spec_V1.md#f-app-005-보완-요청재제출-p0), [F-APP-006](./functional-spec_V1.md#f-app-006-신청-취소-p0), [F-QUO-002](./functional-spec_V1.md#f-quo-002-견적-동의-p0), [F-QUO-003](./functional-spec_V1.md#f-quo-003-견적-변경만료재안내-p0) |
 | 진입 경로 | C01, C02, C03, C05, C06, C13, C14 |
 | 표시·입력 | 메시지·업무 카드·보완 사유·견적 금액 및 유효기간 |
 | 버튼 및 이동 | 자료 제출 → C05 / 결제 → C06 / 내 챗봇 → C01 |
@@ -184,7 +184,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-APP-003](./functional-spec.md#f-app-003-자료-제출-p0), [F-APP-005](./functional-spec.md#f-app-005-보완-요청재제출-p0), [F-GEN-009](./functional-spec.md#f-gen-009-결제-후-보완-p0) |
+| 기능 참조 | [F-APP-003](./functional-spec_V1.md#f-app-003-자료-제출-p0), [F-APP-005](./functional-spec_V1.md#f-app-005-보완-요청재제출-p0), [F-GEN-009](./functional-spec_V1.md#f-gen-009-결제-후-보완-p0) |
 | 진입 경로 | C04 |
 | 표시·입력 | PDF 1개 / 사이트명 / 공식 문의처 / 테스트 질문 5개 이상 |
 | 버튼 및 이동 | 제출 → C04 / 돌아가기 → C04 |
@@ -200,7 +200,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-PAY-001](./functional-spec.md#f-pay-001-제작-주문-및-결제-p0), [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0) |
+| 기능 참조 | [F-PAY-001](./functional-spec_V1.md#f-pay-001-제작-주문-및-결제-p0), [F-PAY-002](./functional-spec_V1.md#f-pay-002-결제-검증웹훅-p0) |
 | 진입 경로 | C04, C06 |
 | 표시·입력 | 최신 동의 견적·금액·결제 수단·결제 확인 상태 |
 | 버튼 및 이동 | 모의 결제 성공 → C04 / 모의 결제 실패 → C06 / 상담방 → C04 |
@@ -216,7 +216,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-BOT-001](./functional-spec.md#f-bot-001-챗봇-목록상태-p0), [F-BOT-006](./functional-spec.md#f-bot-006-활성화비활성화-p0), [F-BOT-007](./functional-spec.md#f-bot-007-기본정보디자인-수정-p1), [F-REP-001](./functional-spec.md#f-rep-001-pdf-교체-신청-p1) |
+| 기능 참조 | [F-BOT-001](./functional-spec_V1.md#f-bot-001-챗봇-목록상태-p0), [F-BOT-006](./functional-spec_V1.md#f-bot-006-활성화비활성화-p0), [F-BOT-007](./functional-spec_V1.md#f-bot-007-기본정보디자인-수정-p1), [F-REP-001](./functional-spec_V1.md#f-rep-001-pdf-교체-신청-p1) |
 | 진입 경로 | C01, C08, C15 |
 | 표시·입력 | 운영 상태·교체 작업 상태·가용 잔액 / P1 기본정보 및 디자인 |
 | 버튼 및 이동 | 설치 및 도메인 → C08 / 토큰 관리 → C09 / PDF 교체(P1) → C13 / 설정(P1) → C15 |
@@ -232,7 +232,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-BOT-002](./functional-spec.md#f-bot-002-설치-코드안내-p0), [F-BOT-003](./functional-spec.md#f-bot-003-허용-도메인-관리-p0) |
+| 기능 참조 | [F-BOT-002](./functional-spec_V1.md#f-bot-002-설치-코드안내-p0), [F-BOT-003](./functional-spec_V1.md#f-bot-003-허용-도메인-관리-p0) |
 | 진입 경로 | C07 |
 | 표시·입력 | 공개 ID·설치 코드·등록 origin 목록 |
 | 버튼 및 이동 | 챗봇 상세 → C07 |
@@ -248,7 +248,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-TOK-005](./functional-spec.md#f-tok-005-잔액-및-거래-이력-p0), [F-TOK-006](./functional-spec.md#f-tok-006-부족-알림일별-사용량-p1) |
+| 기능 참조 | [F-TOK-005](./functional-spec_V1.md#f-tok-005-잔액-및-거래-이력-p0), [F-TOK-006](./functional-spec_V1.md#f-tok-006-부족-알림일별-사용량-p1) |
 | 진입 경로 | C07, C10, C17 |
 | 표시·입력 | 챗봇별 가용·예약·충전·사용·반환·환불 이력 / P1 일별 사용 |
 | 버튼 및 이동 | 충전 → C10 / 결제 내역 → C11 |
@@ -264,7 +264,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-TOK-002](./functional-spec.md#f-tok-002-충전-p0), [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0) |
+| 기능 참조 | [F-TOK-002](./functional-spec_V1.md#f-tok-002-충전-p0), [F-PAY-002](./functional-spec_V1.md#f-pay-002-결제-검증웹훅-p0) |
 | 진입 경로 | C09 |
 | 표시·입력 | 충전 대상 챗봇 선택 / 500개 / 10,000원(임시) / 결제 수단 |
 | 버튼 및 이동 | 모의 충전 → C09 |
@@ -280,7 +280,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0), [F-PAY-004](./functional-spec.md#f-pay-004-전체-결제환불-내역-p1) |
+| 기능 참조 | [F-PAY-003](./functional-spec_V1.md#f-pay-003-최소-결제-조회-p0), [F-PAY-004](./functional-spec_V1.md#f-pay-004-전체-결제환불-내역-p1) |
 | 진입 경로 | C09, C12 |
 | 표시·입력 | 상품·유형·일시·금액·상태·환불 가능 여부 / P1 전체 필터 |
 | 버튼 및 이동 | 환불 신청 → C12 |
@@ -296,7 +296,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-REF-001](./functional-spec.md#f-ref-001-최초-제작-환불-신청-p0), [F-REF-004](./functional-spec.md#f-ref-004-일반-토큰-환불-p1), [F-REF-005](./functional-spec.md#f-ref-005-교체-환불-p1), [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 기능 참조 | [F-REF-001](./functional-spec_V1.md#f-ref-001-최초-제작-환불-신청-p0), [F-REF-004](./functional-spec_V1.md#f-ref-004-일반-토큰-환불-p1), [F-REF-005](./functional-spec_V1.md#f-ref-005-교체-환불-p1), [F-REF-002](./functional-spec_V1.md#f-ref-002-환불-승인pg-처리-공통-p0) |
 | 진입 경로 | C11 |
 | 표시·입력 | 결제 건 / 환불 사유 / 상태·금액 |
 | 버튼 및 이동 | 환불 신청 → C11 / 돌아가기 → C11 |
@@ -312,7 +312,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-REP-001](./functional-spec.md#f-rep-001-pdf-교체-신청-p1), [F-REP-002](./functional-spec.md#f-rep-002-교체-견적결제생성-p1), [F-REP-003](./functional-spec.md#f-rep-003-교체-승인버전-전환-p1) |
+| 기능 참조 | [F-REP-001](./functional-spec_V1.md#f-rep-001-pdf-교체-신청-p1), [F-REP-002](./functional-spec_V1.md#f-rep-002-교체-견적결제생성-p1), [F-REP-003](./functional-spec_V1.md#f-rep-003-교체-승인버전-전환-p1) |
 | 진입 경로 | C07 |
 | 표시·입력 | 별도 유료 작업·기존 버전 유지 안내 |
 | 버튼 및 이동 | 교체 신청 → C04 |
@@ -328,7 +328,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-CHAT-007](./functional-spec.md#f-chat-007-일반-문의-생성종료-p1), [F-CHAT-002](./functional-spec.md#f-chat-002-텍스트-송수신-p0) |
+| 기능 참조 | [F-CHAT-007](./functional-spec_V1.md#f-chat-007-일반-문의-생성종료-p1), [F-CHAT-002](./functional-spec_V1.md#f-chat-002-텍스트-송수신-p0) |
 | 진입 경로 | C03 |
 | 표시·입력 | 텍스트 메시지·종료 상태 |
 | 버튼 및 이동 | 채팅방으로 이동 → C04 / 상담 목록 → C03 |
@@ -344,7 +344,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-BOT-007](./functional-spec.md#f-bot-007-기본정보디자인-수정-p1) |
+| 기능 참조 | [F-BOT-007](./functional-spec_V1.md#f-bot-007-기본정보디자인-수정-p1) |
 | 진입 경로 | C07 |
 | 표시·입력 | 사이트명 / 공식 문의처 / 챗봇 이름 / 대표 색상 / 환영 메시지 |
 | 버튼 및 이동 | 저장 → C07 |
@@ -360,7 +360,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-ACC-005](./functional-spec.md#f-acc-005-회원정보-수정-p1), [F-ACC-006](./functional-spec.md#f-acc-006-회원-탈퇴-p1) |
+| 기능 참조 | [F-ACC-005](./functional-spec_V1.md#f-acc-005-회원정보-수정-p1), [F-ACC-006](./functional-spec_V1.md#f-acc-006-회원-탈퇴-p1) |
 | 진입 경로 | C16 |
 | 표시·입력 | 이름 / 전화번호 / 연락처 이메일 / 잔여 포기 동의 |
 | 버튼 및 이동 | 저장 → C01 / 탈퇴 조건 확인 → C16 |
@@ -376,7 +376,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 클라이언트 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-STAT-003](./functional-spec.md#f-stat-003-클라이언트-대시보드-p1), [F-TOK-006](./functional-spec.md#f-tok-006-부족-알림일별-사용량-p1) |
+| 기능 참조 | [F-STAT-003](./functional-spec_V1.md#f-stat-003-클라이언트-대시보드-p1), [F-TOK-006](./functional-spec_V1.md#f-tok-006-부족-알림일별-사용량-p1) |
 | 진입 경로 | C01 |
 | 표시·입력 | 전체 챗봇·진행 작업·최근 30일 일별 사용 및 네 결과 |
 | 버튼 및 이동 | 내 챗봇 → C01 / 토큰 관리 → C09 |
@@ -394,7 +394,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-STAT-001](./functional-spec.md#f-stat-001-운영자-대기-업무-p0) |
+| 기능 참조 | [F-STAT-001](./functional-spec_V1.md#f-stat-001-운영자-대기-업무-p0) |
 | 진입 경로 | P02, O11, O14, O15 |
 | 표시·입력 | 신규 신청·자료 검토·생성 실패·검수·환불 대기 |
 | 버튼 및 이동 | 제작 작업 → O02 / 환불 관리 → O08 |
@@ -410,7 +410,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-STAT-001](./functional-spec.md#f-stat-001-운영자-대기-업무-p0), [F-APP-007](./functional-spec.md#f-app-007-운영자-제작-상세-p0) |
+| 기능 참조 | [F-STAT-001](./functional-spec_V1.md#f-stat-001-운영자-대기-업무-p0), [F-APP-007](./functional-spec_V1.md#f-app-007-운영자-제작-상세-p0) |
 | 진입 경로 | O01, O11 |
 | 표시·입력 | 작업 번호·고객·사이트·최초/교체·상태 |
 | 버튼 및 이동 | 작업 상세 → O03 / 상담 관리 → O04 |
@@ -426,7 +426,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-APP-007](./functional-spec.md#f-app-007-운영자-제작-상세-p0), [F-APP-004](./functional-spec.md#f-app-004-자료-조회검토-p0), [F-GEN-001](./functional-spec.md#f-gen-001-생성-작업-등록실행-p0), [F-GEN-007](./functional-spec.md#f-gen-007-실패-재시도-p0), [F-GEN-009](./functional-spec.md#f-gen-009-결제-후-보완-p0), [F-GEN-011](./functional-spec.md#f-gen-011-제작-불가-판정-p0) |
+| 기능 참조 | [F-APP-007](./functional-spec_V1.md#f-app-007-운영자-제작-상세-p0), [F-APP-004](./functional-spec_V1.md#f-app-004-자료-조회검토-p0), [F-GEN-001](./functional-spec_V1.md#f-gen-001-생성-작업-등록실행-p0), [F-GEN-007](./functional-spec_V1.md#f-gen-007-실패-재시도-p0), [F-GEN-009](./functional-spec_V1.md#f-gen-009-결제-후-보완-p0), [F-GEN-011](./functional-spec_V1.md#f-gen-011-제작-불가-판정-p0) |
 | 진입 경로 | O02, O04, O05, O07, O09, O10 |
 | 표시·입력 | 자료·견적·결제·생성·검수·이력 탭 / 판정 사유 |
 | 버튼 및 이동 | 상담방 → O04 / 자료 검토 → O05 / 견적 등록 → O06 / 검수 → O07 / 환불 관리 → O08 |
@@ -442,7 +442,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-CHAT-001](./functional-spec.md#f-chat-001-상담방-목록입장-p0), [F-CHAT-002](./functional-spec.md#f-chat-002-텍스트-송수신-p0), [F-CHAT-003](./functional-spec.md#f-chat-003-재접속-복구-p0), [F-CHAT-004](./functional-spec.md#f-chat-004-업무-카드-p0), [F-CHAT-005](./functional-spec.md#f-chat-005-읽음미확인-수-p1), [F-CHAT-006](./functional-spec.md#f-chat-006-이전-메시지검색-p1), [F-CHAT-007](./functional-spec.md#f-chat-007-일반-문의-생성종료-p1), [F-APP-002](./functional-spec.md#f-app-002-자료-제출-요청-p0), [F-APP-005](./functional-spec.md#f-app-005-보완-요청재제출-p0) |
+| 기능 참조 | [F-CHAT-001](./functional-spec_V1.md#f-chat-001-상담방-목록입장-p0), [F-CHAT-002](./functional-spec_V1.md#f-chat-002-텍스트-송수신-p0), [F-CHAT-003](./functional-spec_V1.md#f-chat-003-재접속-복구-p0), [F-CHAT-004](./functional-spec_V1.md#f-chat-004-업무-카드-p0), [F-CHAT-005](./functional-spec_V1.md#f-chat-005-읽음미확인-수-p1), [F-CHAT-006](./functional-spec_V1.md#f-chat-006-이전-메시지검색-p1), [F-CHAT-007](./functional-spec_V1.md#f-chat-007-일반-문의-생성종료-p1), [F-APP-002](./functional-spec_V1.md#f-app-002-자료-제출-요청-p0), [F-APP-005](./functional-spec_V1.md#f-app-005-보완-요청재제출-p0) |
 | 진입 경로 | O02, O03, O04, O05, O06, O13 |
 | 표시·입력 | 고객·상담 메시지·현재 작업 카드 / P1 검색·일반 문의 |
 | 버튼 및 이동 | 자료 제출 요청 → O04 / 작업 상세 → O03 |
@@ -458,7 +458,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-APP-004](./functional-spec.md#f-app-004-자료-조회검토-p0), [F-APP-005](./functional-spec.md#f-app-005-보완-요청재제출-p0), [F-GEN-009](./functional-spec.md#f-gen-009-결제-후-보완-p0) |
+| 기능 참조 | [F-APP-004](./functional-spec_V1.md#f-app-004-자료-조회검토-p0), [F-APP-005](./functional-spec_V1.md#f-app-005-보완-요청재제출-p0), [F-GEN-009](./functional-spec_V1.md#f-gen-009-결제-후-보완-p0) |
 | 진입 경로 | O03 |
 | 표시·입력 | 제출 버전·PDF 메타데이터·테스트 질문 / 보완 사유 |
 | 버튼 및 이동 | 보완 요청 → O04 / 견적 등록 → O06 / 작업 상세 → O03 |
@@ -474,7 +474,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-QUO-001](./functional-spec.md#f-quo-001-견적-등록-p0), [F-QUO-003](./functional-spec.md#f-quo-003-견적-변경만료재안내-p0) |
+| 기능 참조 | [F-QUO-001](./functional-spec_V1.md#f-quo-001-견적-등록-p0), [F-QUO-003](./functional-spec_V1.md#f-quo-003-견적-변경만료재안내-p0) |
 | 진입 경로 | O03, O05 |
 | 표시·입력 | 검토 제출 버전 / 금액 / 산정 사유 / 유효기간 7일 |
 | 버튼 및 이동 | 견적 안내 → O04 |
@@ -490,7 +490,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0), [F-GEN-006](./functional-spec.md#f-gen-006-설정-조정재테스트-p0), [F-GEN-007](./functional-spec.md#f-gen-007-실패-재시도-p0), [F-GEN-008](./functional-spec.md#f-gen-008-검수-채팅근거-조회-p0), [F-GEN-009](./functional-spec.md#f-gen-009-결제-후-보완-p0), [F-GEN-010](./functional-spec.md#f-gen-010-최초-최종-승인-p0), [F-GEN-011](./functional-spec.md#f-gen-011-제작-불가-판정-p0), [F-REP-003](./functional-spec.md#f-rep-003-교체-승인버전-전환-p1) |
+| 기능 참조 | [F-GEN-005](./functional-spec_V1.md#f-gen-005-자동-테스트-p0), [F-GEN-006](./functional-spec_V1.md#f-gen-006-설정-조정재테스트-p0), [F-GEN-007](./functional-spec_V1.md#f-gen-007-실패-재시도-p0), [F-GEN-008](./functional-spec_V1.md#f-gen-008-검수-채팅근거-조회-p0), [F-GEN-009](./functional-spec_V1.md#f-gen-009-결제-후-보완-p0), [F-GEN-010](./functional-spec_V1.md#f-gen-010-최초-최종-승인-p0), [F-GEN-011](./functional-spec_V1.md#f-gen-011-제작-불가-판정-p0), [F-REP-003](./functional-spec_V1.md#f-rep-003-교체-승인버전-전환-p1) |
 | 진입 경로 | O03, O07 |
 | 표시·입력 | 생성 이력·검색 설정·테스트 3기준·검수 질문·출처·판정 사유 |
 | 버튼 및 이동 | 재테스트 → O07 / 최종 승인 → O03 / 제작 불가 → O08 / 작업 상세 → O03 |
@@ -506,7 +506,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-REF-001](./functional-spec.md#f-ref-001-최초-제작-환불-신청-p0), [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0), [F-REF-003](./functional-spec.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0), [F-REF-004](./functional-spec.md#f-ref-004-일반-토큰-환불-p1), [F-REF-005](./functional-spec.md#f-ref-005-교체-환불-p1), [F-GEN-011](./functional-spec.md#f-gen-011-제작-불가-판정-p0) |
+| 기능 참조 | [F-REF-001](./functional-spec_V1.md#f-ref-001-최초-제작-환불-신청-p0), [F-REF-002](./functional-spec_V1.md#f-ref-002-환불-승인pg-처리-공통-p0), [F-REF-003](./functional-spec_V1.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0), [F-REF-004](./functional-spec_V1.md#f-ref-004-일반-토큰-환불-p1), [F-REF-005](./functional-spec_V1.md#f-ref-005-교체-환불-p1), [F-GEN-011](./functional-spec_V1.md#f-gen-011-제작-불가-판정-p0) |
 | 진입 경로 | O01, O03, O07, O09 |
 | 표시·입력 | 환불 유형·결제 건·자동/직접 신청·사유·PG 상태·예상 금액 |
 | 버튼 및 이동 | 환불 상세 → O09 |
@@ -522,7 +522,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0), [F-REF-003](./functional-spec.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0), [F-REF-004](./functional-spec.md#f-ref-004-일반-토큰-환불-p1), [F-REF-005](./functional-spec.md#f-ref-005-교체-환불-p1), [F-GEN-011](./functional-spec.md#f-gen-011-제작-불가-판정-p0) |
+| 기능 참조 | [F-REF-002](./functional-spec_V1.md#f-ref-002-환불-승인pg-처리-공통-p0), [F-REF-003](./functional-spec_V1.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0), [F-REF-004](./functional-spec_V1.md#f-ref-004-일반-토큰-환불-p1), [F-REF-005](./functional-spec_V1.md#f-ref-005-교체-환불-p1), [F-GEN-011](./functional-spec_V1.md#f-gen-011-제작-불가-판정-p0) |
 | 진입 경로 | O08 |
 | 표시·입력 | 원결제·잔여 유료 토큰·환불 금액·판정/승인 이력 |
 | 버튼 및 이동 | 환불 목록 → O08 / 작업 상세 → O03 |
@@ -538,7 +538,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0), [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) |
+| 기능 참조 | [F-PAY-002](./functional-spec_V1.md#f-pay-002-결제-검증웹훅-p0), [F-PAY-003](./functional-spec_V1.md#f-pay-003-최소-결제-조회-p0) |
 | 진입 경로 | 역할별 메뉴 또는 관련 업무 흐름 |
 | 표시·입력 | 주문·PG 검증 상태·금액·유형·대조 결과 |
 | 버튼 및 이동 | 작업 상세 → O03 |
@@ -554,7 +554,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
+| 기능 참조 | [F-STAT-004](./functional-spec_V1.md#f-stat-004-운영자-대시보드-p1) |
 | 진입 경로 | 역할별 메뉴 또는 관련 업무 흐름 |
 | 표시·입력 | 오늘/7일/30일/이번 달·회원·챗봇·결제·환불·TOP10·네 결과 |
 | 버튼 및 이동 | 운영 현황 → O01 / 작업 목록 → O02 |
@@ -570,7 +570,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-CHAT-007](./functional-spec.md#f-chat-007-일반-문의-생성종료-p1), [F-CHAT-002](./functional-spec.md#f-chat-002-텍스트-송수신-p0) |
+| 기능 참조 | [F-CHAT-007](./functional-spec_V1.md#f-chat-007-일반-문의-생성종료-p1), [F-CHAT-002](./functional-spec_V1.md#f-chat-002-텍스트-송수신-p0) |
 | 진입 경로 | O13 |
 | 표시·입력 | 일반 상담·종료 |
 | 버튼 및 이동 | 문의 목록 → O13 |
@@ -586,7 +586,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-CHAT-001](./functional-spec.md#f-chat-001-상담방-목록입장-p0) |
+| 기능 참조 | [F-CHAT-001](./functional-spec_V1.md#f-chat-001-상담방-목록입장-p0) |
 | 진입 경로 | O12 |
 | 표시·입력 | 제작 5건/페이지, 일반 P1 5건/페이지 |
 | 버튼 및 이동 | 제작 → O04 / 일반 → O12 |
@@ -602,7 +602,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
+| 기능 참조 | [F-STAT-004](./functional-spec_V1.md#f-stat-004-운영자-대시보드-p1) |
 | 진입 경로 | 역할별 메뉴 또는 관련 업무 흐름 |
 | 표시·입력 | 회원 요약 조회 |
 | 버튼 및 이동 | 대시보드 → O01 |
@@ -618,7 +618,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 운영자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P1 |
-| 기능 참조 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
+| 기능 참조 | [F-STAT-004](./functional-spec_V1.md#f-stat-004-운영자-대시보드-p1) |
 | 진입 경로 | 역할별 메뉴 또는 관련 업무 흐름 |
 | 표시·입력 | 챗봇 상태·사용량 조회 |
 | 버튼 및 이동 | 대시보드 → O01 |
@@ -630,7 +630,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 
 ## 7. 외부 사이트 방문자 위젯
 
-**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec.md#26-설치질문) · [보안 정책 · 6. 위젯 및 방문자 접근](./security-policy_V1.md#6-위젯-및-방문자-접근)
+**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec_V1.md#26-설치질문) · [보안 정책 · 6. 위젯 및 방문자 접근](./security-policy_V1.md#6-위젯-및-방문자-접근)
 
 ### V01 — 외부 사이트 위젯
 
@@ -638,7 +638,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 |---|---|
 | 접근 대상 | 방문자 (보호 화면은 서버 권한 검증) |
 | 우선순위 | P0 |
-| 기능 참조 | [F-BOT-004](./functional-spec.md#f-bot-004-위젯-인증요청-제한-p0), [F-BOT-005](./functional-spec.md#f-bot-005-자료-기반-답변-처리-p0), [F-BOT-008](./functional-spec.md#f-bot-008-제한형-멀티-턴-p0), [F-BOT-009](./functional-spec.md#f-bot-009-임시-맥락-관리-p0), [F-BOT-010](./functional-spec.md#f-bot-010-방문자-위젯-ui-p0), [F-BOT-011](./functional-spec.md#f-bot-011-동시-ai-처리-제한-p0) |
+| 기능 참조 | [F-BOT-004](./functional-spec_V1.md#f-bot-004-위젯-인증요청-제한-p0), [F-BOT-005](./functional-spec_V1.md#f-bot-005-자료-기반-답변-처리-p0), [F-BOT-008](./functional-spec_V1.md#f-bot-008-제한형-멀티-턴-p0), [F-BOT-009](./functional-spec_V1.md#f-bot-009-임시-맥락-관리-p0), [F-BOT-010](./functional-spec_V1.md#f-bot-010-방문자-위젯-ui-p0), [F-BOT-011](./functional-spec_V1.md#f-bot-011-동시-ai-처리-제한-p0) |
 | 진입 경로 | 역할별 메뉴 또는 관련 업무 흐름 |
 | 표시·입력 | 환영 메시지·질문·답변·공식 문의처·새 대화(P0) |
 | 버튼 및 이동 | 현재 화면 내 동작 |
@@ -650,7 +650,7 @@ P0 먼저 구현, P1은 선택 표시. 화면 ID 및 메뉴는 유지하며 API 
 
 ## 8. 공통 상담 화면 및 업무 카드
 
-**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec.md#210-상담) · [상세설계서 · 5. 상담 및 담당자 관리](./detailed-design_V1.md#5-상담-및-담당자-관리) · [보안 정책 · 7. 상담 WebSocket/STOMP](./security-policy_V1.md#7-상담-websocketstomp)
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec_V1.md#210-상담) · [상세설계서 · 5. 상담 및 담당자 관리](./detailed-design_V1.md#5-상담-및-담당자-관리) · [보안 정책 · 7. 상담 WebSocket/STOMP](./security-policy_V1.md#7-상담-websocketstomp)
 
 PC 좌측 대화·입력, 우측 현재 업무 카드; 모바일 순차 배치. 일반 문의는 제작 카드 없음. 과거 카드는 읽기 전용, 현재 카드만 조작. REST 처리 후 STOMP 갱신.
 
@@ -712,7 +712,7 @@ flowchart TD
 
 ## 10. 상태별 버튼 및 접근 제한
 
-**관련 문서** · [PRD · 2.2 챗봇 제작 흐름](./prd_V1.md#22-챗봇-제작-흐름) · [ERD · 5. 상태 코드 (물리 코드 제안)](./erd_V1.md#5-상태-코드-물리-코드-제안)
+**관련 문서** · [PRD · 2.2 챗봇 제작 흐름](./prd_V2.md#22-챗봇-제작-흐름) · [ERD · 5. 상태 코드 (물리 코드 제안)](./erd_V1.md#5-상태-코드-물리-코드-제안)
 
 
 | 화면 | 조건 | 활성 동작 / 제한 |
