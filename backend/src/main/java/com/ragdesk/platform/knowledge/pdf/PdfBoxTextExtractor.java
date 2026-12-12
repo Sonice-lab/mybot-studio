@@ -72,6 +72,7 @@ public class PdfBoxTextExtractor implements PdfTextExtractor {
         try {
             return result.get(extractionTimeout.toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException exception) {
+            result.cancel(true);
             throw new PdfExtractionException(
                 TIMEOUT, "PDF 추출 제한 시간을 초과했습니다.", exception
             );
