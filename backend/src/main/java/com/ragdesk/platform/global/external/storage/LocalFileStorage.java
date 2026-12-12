@@ -65,7 +65,7 @@ public class LocalFileStorage implements FileStorage {
 
     // key가 저장 폴더 밖을 가리키면(예: "../secret") 거절
     private Path resolve(String key) {
-        Path path = root.resolve(key).normalize();
+        Path path = root.resolve(FileStorageKeys.require(key)).normalize();
         if (!path.startsWith(root) || path.equals(root)) {
             throw new IllegalArgumentException("허용되지 않는 파일 key");
         }
