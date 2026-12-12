@@ -95,6 +95,57 @@ public class SubmissionFacade {
         );
     }
 
+    @Transactional
+    public JobView requestRevision(LoginUser actor, Long jobId, String reason) {
+        accountService.requireActiveAdmin(actor);
+
+        Long roomId = productionJobRepository.findRoomIdByJobId(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        roomAssignmentService.claimForAction(actor, roomId);
+
+        ProductionJob job = productionJobRepository.findByIdForUpdate(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        JobTransitionPolicy.requireRevisionRequest(job.getStatus());
+
+        Long currentSubmissionId = job.getCurrentSubmissionId();
+        if (currentSubmissionId == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+
+        Long workspaceId = supportRoomService.requireWorkspaceId(roomId);
+        Long customerId = accountService.requireWorkspaceOwnerId(workspaceId);
+
+        job.changeStatus(ProductionJobStatus.REVISION_REQUIRED);
+        WorkEvent event = workEventRepository.save(WorkEvent.revisionRequested(
+            jobId, actor.id(), currentSubmissionId, reason.strip()
+        ));
+
+        notificationService.recordOnce(
+            customerId,
+            event.getEventKey(),
+            NotificationType.REVISION_REQUESTED,
+            new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, jobId),
+            "제출한 자료에 보완 요청이 있습니다."
+        );
+
+        // DB가 생성한 updatedAt을 응답에 반영한다.
+        productionJobRepository.flush();
+        workEventSignalService.appendWorkEventSignal(roomId, jobId);
+
+        return new JobView(
+            job.getId().toString(),
+            job.getKind(),
+            job.getBotId().toString(),
+            roomId.toString(),
+            job.getStatus(),
+            "자료 보완 필요",
+            actor.id().toString(),
+            job.getCreatedAt(),
+            job.getUpdatedAt()
+        );
+    }
+
     @Transactional(propagation = Propagation.NEVER)
     public SubmissionResult submit(
         LoginUser customer,

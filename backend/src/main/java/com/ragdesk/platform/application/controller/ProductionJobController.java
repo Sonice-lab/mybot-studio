@@ -1,9 +1,6 @@
 package com.ragdesk.platform.application.controller;
 
-import com.ragdesk.platform.application.dto.JobView;
-import com.ragdesk.platform.application.dto.SubmissionMetadata;
-import com.ragdesk.platform.application.dto.SubmissionResult;
-import com.ragdesk.platform.application.dto.SubmissionView;
+import com.ragdesk.platform.application.dto.*;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.application.error.InitialJobExistsException;
 import com.ragdesk.platform.application.service.ProductionJobQueryService;
@@ -44,6 +41,17 @@ public class ProductionJobController {
         @PathVariable("jobId") Long jobId
     ) {
         return ApiResponse.of(submissionFacade.requestSubmission(loginUser, jobId));
+    }
+
+    @PostMapping("/{jobId}/revision-request")
+    public ApiResponse<JobView> requestRevision(
+        @AuthenticationPrincipal LoginUser loginUser,
+        @PathVariable("jobId") Long jobId,
+        @Valid @RequestBody RevisionRequest request
+    ) {
+        return ApiResponse.of(
+            submissionFacade.requestRevision(loginUser, jobId, request.reason())
+        );
     }
 
     @PostMapping(

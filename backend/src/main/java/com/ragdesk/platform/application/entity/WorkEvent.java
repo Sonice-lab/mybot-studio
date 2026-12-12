@@ -47,6 +47,9 @@ public class WorkEvent {
     @Column(name = "to_status", length = 32)
     private ProductionJobStatus toStatus;
 
+    @Column(name = "reason", columnDefinition = "text")
+    private String reason;
+
     @Column(name = "event_key", nullable = false, length = 160)
     private String eventKey;
 
@@ -87,6 +90,24 @@ public class WorkEvent {
         event.fromStatus = Objects.requireNonNull(fromStatus, "fromStatus");
         event.toStatus = ProductionJobStatus.REVIEWING;
         event.eventKey = "SUBMISSION_RECEIVED:submission:"
+            + Objects.requireNonNull(submissionId, "submissionId");
+        return event;
+    }
+
+    public static WorkEvent revisionRequested(
+        Long jobId,
+        Long actorId,
+        Long submissionId,
+        String reason
+    ) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.actorId = Objects.requireNonNull(actorId, "actorId");
+        event.type = "REVISION_REQUESTED";
+        event.fromStatus = ProductionJobStatus.REVIEWING;
+        event.toStatus = ProductionJobStatus.REVISION_REQUIRED;
+        event.reason = Objects.requireNonNull(reason, "reason");
+        event.eventKey = "REVISION_REQUESTED:submission:"
             + Objects.requireNonNull(submissionId, "submissionId");
         return event;
     }
