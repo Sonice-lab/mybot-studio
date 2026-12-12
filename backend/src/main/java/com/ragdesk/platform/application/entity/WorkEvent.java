@@ -111,4 +111,21 @@ public class WorkEvent {
             + Objects.requireNonNull(submissionId, "submissionId");
         return event;
     }
+
+    public static WorkEvent jobCanceled(
+        Long jobId,
+        Long actorId,
+        ProductionJobStatus fromStatus,
+        String reason
+    ) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.actorId = Objects.requireNonNull(actorId, "actorId");
+        event.type = "JOB_CANCELED";
+        event.fromStatus = Objects.requireNonNull(fromStatus, "fromStatus");
+        event.toStatus = ProductionJobStatus.CANCELED;
+        event.reason = reason;
+        event.eventKey = "JOB_CANCELED:job:" + jobId;
+        return event;
+    }
 }

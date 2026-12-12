@@ -54,6 +54,16 @@ public class ProductionJobController {
         );
     }
 
+    @PostMapping("/{jobId}/cancel")
+    public ApiResponse<JobView> cancelJob(
+        @AuthenticationPrincipal LoginUser loginUser,
+        @PathVariable("jobId") Long jobId,
+        @RequestBody(required = false) CancelJobRequest request
+    ) {
+        String reason = request == null ? null : request.reason();
+        return ApiResponse.of(submissionFacade.cancelJob(loginUser, jobId, reason));
+    }
+
     @PostMapping(
         path = "/{jobId}/submissions",
         consumes = MediaType.MULTIPART_FORM_DATA_VALUE

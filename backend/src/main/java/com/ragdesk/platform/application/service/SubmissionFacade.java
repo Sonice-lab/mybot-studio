@@ -7,6 +7,7 @@ import com.ragdesk.platform.application.dto.SubmissionResult;
 import com.ragdesk.platform.application.entity.ProductionJob;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.application.entity.WorkEvent;
+import com.ragdesk.platform.application.error.ApplicationErrorCode;
 import com.ragdesk.platform.application.repository.ProductionJobRepository;
 import com.ragdesk.platform.application.repository.WorkEventRepository;
 import com.ragdesk.platform.global.auth.LoginUser;
@@ -17,6 +18,7 @@ import com.ragdesk.platform.notification.service.NotificationService;
 import com.ragdesk.platform.notification.service.NotificationTarget;
 import com.ragdesk.platform.notification.service.NotificationTargetType;
 import com.ragdesk.platform.notification.service.NotificationType;
+import com.ragdesk.platform.payment.service.ProductionPaymentQueryService;
 import com.ragdesk.platform.support.service.RoomAssignmentService;
 import com.ragdesk.platform.support.service.SupportRoomService;
 import com.ragdesk.platform.support.service.WorkEventSignalService;
@@ -29,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -48,6 +51,7 @@ public class SubmissionFacade {
     private final SubmissionPdfValidator submissionPdfValidator;
     private final FileStorage fileStorage;
     private final SubmissionTx submissionTx;
+    private final ProductionPaymentQueryService productionPaymentQueryService;
 
     @Transactional
     public JobView requestSubmission(LoginUser actor, Long jobId) {
@@ -141,6 +145,54 @@ public class SubmissionFacade {
             job.getStatus(),
             "자료 보완 필요",
             actor.id().toString(),
+            job.getCreatedAt(),
+            job.getUpdatedAt()
+        );
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public JobView cancelJob(LoginUser customer, Long jobId, String reason) {
+        Long customerWorkspaceId = accountService.requireWorkspace(customer);
+
+        Long roomId = productionJobRepository.findRoomIdByJobId(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        Long jobWorkspaceId = supportRoomService.requireWorkspaceId(roomId);
+        if (!customerWorkspaceId.equals(jobWorkspaceId)) {
+            throw new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND);
+        }
+
+        ProductionJob job = productionJobRepository.findByIdForUpdate(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        ProductionJobStatus fromStatus = job.getStatus();
+        JobTransitionPolicy.requireCancelable(fromStatus, job.getPaidPaymentId());
+
+        if (productionPaymentQueryService.hasUnresolvedOrder(jobId)) {
+            throw new BusinessException(ApplicationErrorCode.PAYMENT_PENDING);
+        }
+
+        String normalizedReason = reason == null || reason.isBlank()
+            ? null
+            : reason.strip();
+
+        job.cancel();
+        workEventRepository.save(
+            WorkEvent.jobCanceled(jobId, customer.id(), fromStatus, normalizedReason)
+        );
+
+        productionJobRepository.flush();
+        Long assignedAdminId = supportRoomService.findAssignedAdminId(roomId);
+        workEventSignalService.appendWorkEventSignal(roomId, jobId);
+
+        return new JobView(
+            job.getId().toString(),
+            job.getKind(),
+            job.getBotId().toString(),
+            roomId.toString(),
+            job.getStatus(),
+            "신청 취소",
+            assignedAdminId == null ? null : assignedAdminId.toString(),
             job.getCreatedAt(),
             job.getUpdatedAt()
         );

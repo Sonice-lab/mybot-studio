@@ -41,4 +41,19 @@ final class JobTransitionPolicy {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
     }
+
+    static void requireCancelable(
+        ProductionJobStatus current,
+        Long paidPaymentId
+    ) {
+        boolean beforePayment = switch (current) {
+            case CONSULTING, SUBMISSION_REQUIRED, REVIEWING,
+                 REVISION_REQUIRED, QUOTED, QUOTE_EXPIRED -> true;
+            default -> false;
+        };
+
+        if (!beforePayment || paidPaymentId != null) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
 }

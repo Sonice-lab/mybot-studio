@@ -49,6 +49,9 @@ public class ProductionJob {
     @Column(name = "current_submission_id")
     private Long currentSubmissionId;
 
+    @Column(name = "paid_payment_id", insertable = false, updatable = false)
+    private Long paidPaymentId;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
@@ -73,5 +76,10 @@ public class ProductionJob {
 
     public void changeCurrentSubmission(Long submissionId) {
         this.currentSubmissionId = Objects.requireNonNull(submissionId, "submissionId");
+    }
+
+    public void cancel() {
+        this.status = ProductionJobStatus.CANCELED;
+        this.openSlot = null;
     }
 }
