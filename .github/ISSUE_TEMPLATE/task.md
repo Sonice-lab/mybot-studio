@@ -21,7 +21,7 @@ assignees: ''
 | 만들 엔티티 (ERD) | 없음 |
 | 함께 쓰는 테이블 | — |
 | 사용하는 API | METHOD `/api/v1/...` — [API-00-00](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/api_V1.md) |
-| 먼저 읽을 기능 | [F-000-000 기능명](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/functional-spec.md) · 화면 [화면ID 화면명](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/screens.md) |
+| 먼저 읽을 기능 | [F-000-000 기능명](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/functional-spec_V1.md) · 화면 [화면ID 화면명](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/screens.md) |
 | 백엔드 | #이슈번호 (연결된 백엔드 작업) |
 | Git | [Git 규칙 한 장 요약](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/git-workflow.md) · 커밋 `#이슈번호 feat: 한 줄 설명` · PR 제목 `f/이슈번호-작업 내용`, 본문 `Closes #이슈번호` · 문서 위치 [docs/README.md](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/README.md) |
 
@@ -54,7 +54,7 @@ assignees: ''
 
 ## 관련 설계 문서
 - 기능: 
-- 완료 기준: [prd.md 5장](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/prd_V1.md#5-완료-기준) AC-
+- 완료 기준: [prd.md 5장](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/prd_V2.md#5-완료-기준) AC-
 - 화면: 
 - API: 
 - 규칙: [conventions.md](https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/conventions_V1.md)
