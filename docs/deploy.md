@@ -16,13 +16,13 @@ v* 태그 push
 
 | 구성 | 내용 |
 |---|---|
-| 도메인 | 플랫폼 `mybot-studio.duckdns.org` · 고객사 예시 `shop-a/b/c.mybot-studio.duckdns.org` |
+| 도메인 | 플랫폼 `mybot-studio.duckdns.org` · 고객사 예시 `shop-a/b/c.mybot-studio.duckdns.org` · 가상 운영기관 예시 `agency.mybot-studio.duckdns.org` |
 | EC2 | t4g.small (2 vCPU·2GiB), Ubuntu 24.04 Arm64, 시드니(ap-southeast-2), gp3 30GB, 탄력적 IP |
 | 컨테이너 | `mybot-app` (Spring Boot, 127.0.0.1:8080) · `mybot-nginx` (80·443, HTTPS·React·프록시) |
 | DB | RDS MySQL 8.4 db.t4g.micro (EC2에서만 접속, 자동 백업 7일) |
 | 파일 | S3 비공개 버킷 (EC2 IAM 역할로 접근, 액세스 키 없음) |
 | 이미지 | `ghcr.io/sonice-lab/mybot-studio-app` · `ghcr.io/sonice-lab/mybot-studio-web` (arm64·amd64) |
-| 인증서 | Let's Encrypt 1장 (주소 4개), 서버의 certbot이 자동 갱신 |
+| 인증서 | Let's Encrypt 1장 (주소 5개), 서버의 certbot이 자동 갱신 |
 
 | 파일 | 역할 |
 |---|---|
@@ -56,7 +56,7 @@ v* 태그 push
 | 5 | EC2 → 키 페어 | SSH 키 (예: `mybot-key`, .pem) | 받은 파일은 **저장소 폴더 밖**에 보관 (커밋·공유 금지) |
 | 6 | EC2 → 인스턴스 시작 | 서버 | **Ubuntu Server 24.04 LTS (64비트 Arm)**, **t4g.small**, 키 `mybot-key`, 보안 그룹 `mybot-web-sg`, 스토리지 **gp3 30GB**, 고급 세부 정보 → IAM 인스턴스 프로파일 `mybot-ec2-role` |
 | 7 | EC2 → 탄력적 IP | 할당 → 6번 인스턴스에 연결 | 이 IP가 `EC2_HOST` |
-| 8 | duckdns.org | `mybot-studio`의 IP를 **7번 IP로** 변경 | 하위 주소(shop-a 등)는 자동으로 같은 IP |
+| 8 | duckdns.org | `mybot-studio`의 IP를 **7번 IP로** 변경 | 하위 주소(shop-a·agency 등)는 자동으로 같은 IP |
 | 9 | RDS → 데이터베이스 생성 | DB | 아래 "RDS 설정" |
 
 **S3 권한 정책** (2번 역할에 인라인 정책으로 추가, `버킷이름`만 바꿈)
@@ -78,6 +78,10 @@ v* 태그 push
   ]
 }
 ```
+
+**EC2 메타데이터 옵션** (6번 인스턴스, EC2 → 작업 → 인스턴스 설정 → 인스턴스 메타데이터 옵션 수정)
+
+- IMDSv2 **필수**, HTTP PUT 응답 **홉 제한 2**. 컨테이너(`mybot-app`) 안의 AWS SDK가 위 IAM 역할의 자격 증명을 받으려면 홉 제한이 2 이상이어야 합니다 (1이면 컨테이너에서 S3 인증이 실패).
 
 **RDS 설정**
 
@@ -149,6 +153,7 @@ chmod 600 ~/mybot-studio/infra/.env
 | `JAVA_OPTS` | `-Xmx1g -XX:+ExitOnOutOfMemoryError` |
 | `DB_URL` | `jdbc:mysql://<RDS 엔드포인트>:3306/mybot?sslMode=REQUIRED` |
 | `DB_USERNAME` / `DB_PASSWORD` | RDS 마스터 사용자·비밀번호 |
+| `AWS_REGION` | `ap-southeast-2` (시드니) |
 | `S3_BUCKET` | 1번 버킷 이름 |
 | 그 밖의 키 | 담당자에게 1:1로 받아 입력 (OAuth·JWT). AI·결제 키는 실제 연동이 구현되기 전까지 비워 둠 |
 
@@ -172,6 +177,7 @@ chmod 600 ~/mybot-studio/infra/.env
 ```bash
 nslookup mybot-studio.duckdns.org          # 탄력적 IP가 나와야 함
 nslookup shop-a.mybot-studio.duckdns.org   # 같은 IP
+nslookup agency.mybot-studio.duckdns.org   # 같은 IP
 ```
 
 ```bash
@@ -183,6 +189,7 @@ sudo certbot certonly --standalone \
   -d shop-a.mybot-studio.duckdns.org \
   -d shop-b.mybot-studio.duckdns.org \
   -d shop-c.mybot-studio.duckdns.org \
+  -d agency.mybot-studio.duckdns.org \
   -m <팀장 메일> --agree-tos --no-eff-email
 ```
 
@@ -266,7 +273,8 @@ git push origin v0.0.1-rc1
 ## 7. 확인 체크리스트 (#23 테스트 항목)
 
 - [ ] `https://mybot-studio.duckdns.org/api/health` → 200
-- [ ] `https://shop-a/b/c.mybot-studio.duckdns.org` → 예시 페이지, 자물쇠 표시(인증서 정상)
+- [ ] `https://shop-a/b/c.mybot-studio.duckdns.org`, `https://agency.mybot-studio.duckdns.org` → 예시 페이지, 자물쇠 표시(인증서 정상)
+- [ ] 서버 `.env`에 `AWS_REGION`·`S3_BUCKET`이 있음 (`grep -c -E '^(AWS_REGION|S3_BUCKET)=' ~/mybot-studio/infra/.env` → 2). 없으면 prod 서버가 기동하지 않음
 - [ ] `http://` 주소 → `https://`로 이동
 - [ ] `https://mybot-studio.duckdns.org/login` → React 로그인 화면, 새로고침해도 화면 유지
 - [ ] `/actuator/health`만 응답하고 `/actuator/env` 등은 404
@@ -304,6 +312,7 @@ sudo certbot certonly --webroot -w /var/www/certbot \
   -d shop-a.mybot-studio.duckdns.org \
   -d shop-b.mybot-studio.duckdns.org \
   -d shop-c.mybot-studio.duckdns.org \
+  -d agency.mybot-studio.duckdns.org \
   --deploy-hook "docker exec mybot-nginx nginx -s reload" \
   --force-renewal
 sudo certbot renew --dry-run   # Congratulations, all simulated renewals succeeded
