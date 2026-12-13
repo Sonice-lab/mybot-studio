@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.global.external.ai.EmbeddingClient;
+import com.ragdesk.platform.global.external.ai.LlmClient;
 import com.ragdesk.platform.knowledge.chunk.ChunkDraft;
 import com.ragdesk.platform.knowledge.chunk.ChunkProperties;
 import com.ragdesk.platform.knowledge.chunk.Chunker;
@@ -11,18 +12,25 @@ import com.ragdesk.platform.knowledge.entity.Chunk;
 import com.ragdesk.platform.knowledge.eval.EvalChunking.Mode;
 import com.ragdesk.platform.knowledge.eval.EvalDataset.EvalQuestion;
 import com.ragdesk.platform.knowledge.eval.EvalDataset.Kind;
+import com.ragdesk.platform.knowledge.eval.EvalScoring.CosineTable;
+import com.ragdesk.platform.knowledge.eval.EvalScoring.OutsideTable;
 import com.ragdesk.platform.knowledge.eval.EvalScoring.Pages;
 import com.ragdesk.platform.knowledge.eval.EvalScoring.Search;
 import com.ragdesk.platform.knowledge.eval.EvalScoring.Table;
 import com.ragdesk.platform.knowledge.service.ChunkEmbeddingService;
 import com.ragdesk.platform.knowledge.service.DenseRetriever;
 import com.ragdesk.platform.knowledge.service.HybridRetriever;
+import com.ragdesk.platform.knowledge.service.HybridRetriever.RetrievedChunk;
+import com.ragdesk.platform.knowledge.service.HybridRetriever.SearchResult;
+import com.ragdesk.platform.knowledge.service.RagAnswerService;
+import com.ragdesk.platform.knowledge.service.RagAnswerService.RagAnswer;
 import com.ragdesk.platform.knowledge.service.SearchHit;
 import com.ragdesk.platform.knowledge.service.SparseRetriever;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,8 +41,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
-// #47 검색 품질 평가: 저장 → 검색 3가지 → 판정 → 결과표 (고객 질문 60개)
-// 지금은 test 프로필의 FakeEmbeddingClient라 의미 검색 점수에 뜻이 없음 → 흐름과 표 모양만 확인
+// #47 검색 품질 평가: 저장 → 검색 3가지 → 판정 → 결과표 (고객 질문 60개) + 범위 밖 질문 6개 거절률
+// 지금은 test 프로필의 Fake 임베딩·Fake LLM이라 숫자에 뜻이 없음 → 흐름과 표 모양만 확인
 // 진짜 Voyage 측정은 4~5단계에서 (키가 있을 때만)
 // @Transactional 롤백을 쓰지 않음: FULLTEXT는 커밋된 행만 검색 → 실제로 저장하고 끝나면 직접 지움 (HybridRetrieverTest와 같음)
 //
@@ -55,6 +63,8 @@ class SearchEvalTest {
     @Autowired DenseRetriever denseRetriever;
     @Autowired SparseRetriever sparseRetriever;
     @Autowired HybridRetriever hybridRetriever;
+    @Autowired RagAnswerService ragAnswerService; // 범위 밖 질문용 (실제 답변 흐름)
+    @Autowired LlmClient llmClient;               // 표에 어떤 LLM으로 쟀는지 적으려고
     @Autowired JdbcTemplate jdbc;
 
     // 지울 때 쓰려고 만든 행 id를 기억
@@ -67,7 +77,7 @@ class SearchEvalTest {
     private final List<Long> versionIds = new ArrayList<>();
 
     @Test
-    void 방식_3가지와_검색_3가지로_고객_질문을_채점해_결과표를_만든다() {
+    void 고객_질문_Recall과_범위_밖_거절률을_채점해_결과표를_만든다() {
         insertCustomer();
 
         // 1) 방식 × shop마다 지식 버전 1개 (9개). 그 shop 질문은 그 버전에서만 검색 → 다른 문서 청크가 섞이지 않음
@@ -89,11 +99,15 @@ class SearchEvalTest {
             .filter(q -> q.kind() == Kind.CUSTOMER) // 범위 밖 질문(거절 판정)은 4단계
             .toList();
         Table table = new Table();
+        CosineTable cosineTable = new CosineTable(); // 최고 코사인 (C-10 임계값용, hybrid 결과 기준)
         for (EvalQuestion q : questions) {
             for (Mode mode : Mode.values()) {
                 Long versionId = versionOf.get(mode).get(q.shop());
+                // settingId는 아직 쓰지 않는 값(HybridRetriever shortcut) → null. 최종 3개(TOP_K)를 그대로 받음
+                SearchResult hybrid = hybridRetriever.search(versionId, null, q.question());
+                recordTopCosine(cosineTable, mode, q, versionId, hybrid);
                 for (Search search : Search.values()) {
-                    List<Pages> top = top3(search, versionId, q.question(), pagesOf);
+                    List<Pages> top = top3(search, versionId, q.question(), pagesOf, hybrid);
                     table.record(mode, search, q.shop(), EvalScoring.pass(top, q.expectedPages()));
                 }
             }
@@ -101,6 +115,31 @@ class SearchEvalTest {
 
         String markdown = table.toMarkdown();
         System.out.println("[eval-search] Recall@3 (임베딩: " + embeddingClient.modelId() + ")\n" + markdown);
+
+        // 3) 범위 밖 질문 6개: 실제 답변 흐름(RagAnswerService = hybrid 검색 → 근거 판단 → LLM → 인용 검사)으로 물어
+        //    FALLBACK(제대로 거절)이면 성공. 청크 방식 3가지 버전에서 각각 물음
+        List<EvalQuestion> outside = EvalDataset.questions().stream()
+            .filter(q -> q.kind() == Kind.OUTSIDE)
+            .toList();
+        OutsideTable outsideTable = new OutsideTable();
+        for (EvalQuestion q : outside) {
+            for (Mode mode : Mode.values()) {
+                Long versionId = versionOf.get(mode).get(q.shop());
+                // settingId는 아직 쓰지 않는 값 → null (HybridRetriever shortcut)
+                RagAnswer answer = ragAnswerService.answer(versionId, null, q.question());
+                outsideTable.record(mode, q.shop(), EvalScoring.classify(answer.outcome(), answer.reason()));
+                // RagAnswerService는 점수를 밖으로 주지 않음 → 같은 검색을 한 번 더 해서 최고 코사인을 구함
+                recordTopCosine(cosineTable, mode, q, versionId, hybridRetriever.search(versionId, null, q.question()));
+            }
+        }
+        System.out.println("[eval-search] 범위 밖 거절률 (LLM: " + llmClient.getClass().getSimpleName() + ")\n"
+            + outsideTable.toMarkdown());
+        System.out.println("[eval-search] 최고 코사인 (hybrid 최종 3개 기준, 질문별 값은 위 [eval-cosine] 줄)\n"
+            + cosineTable.toMarkdown());
+        assertThat(outside).hasSize(6);
+        for (Mode mode : Mode.values()) {
+            assertThat(outsideTable.totalRefusal(mode).total()).isEqualTo(6); // 방식마다 6문항 모두 채점
+        }
 
         // Fake라 숫자는 확인하지 않음 → 9조합 모두 60문항(A·B·D 각 20)을 채점했는지만
         assertThat(questions).hasSize(60);
@@ -114,16 +153,27 @@ class SearchEvalTest {
         }
     }
 
-    // 검색 1번 → 상위 3개 청크의 쪽 범위
-    private List<Pages> top3(Search search, Long versionId, String question, Map<Long, Pages> pagesOf) {
+    // 검색 1번 → 상위 3개 청크의 쪽 범위 (hybrid는 이미 한 검색 결과를 그대로 씀)
+    private List<Pages> top3(Search search, Long versionId, String question, Map<Long, Pages> pagesOf,
+                             SearchResult hybrid) {
         return switch (search) {
             case DENSE -> pagesOfHits(denseRetriever.search(versionId, question, 3), pagesOf);
             case SPARSE -> pagesOfHits(sparseRetriever.search(versionId, question, 3), pagesOf);
-            // settingId는 아직 쓰지 않는 값(HybridRetriever shortcut) → null. 최종 3개(TOP_K)를 그대로 받음
-            case HYBRID -> hybridRetriever.search(versionId, null, question).chunks().stream()
+            case HYBRID -> hybrid.chunks().stream()
                 .map(c -> new Pages(c.pageStart(), c.pageEnd()))
                 .toList();
         };
+    }
+
+    // 근거 판단(HybridRetriever.isEvidenceSufficient)과 같은 값: 최종 3개 중 dense 후보 안 청크의 최고 코사인
+    // shortcut: 후보 수 10은 HybridRetriever.CANDIDATES(패키지 전용)를 그대로 옮긴 값. 그 값이 바뀌면 같이 바꾸기
+    private void recordTopCosine(CosineTable table, Mode mode, EvalQuestion q, Long versionId, SearchResult hybrid) {
+        List<Long> topIds = hybrid.chunks().stream().map(RetrievedChunk::chunkId).toList();
+        OptionalDouble cosine = EvalScoring.topCosine(topIds, denseRetriever.search(versionId, q.question(), 10));
+        table.record(mode, q.kind(), cosine);
+        // 질문별 상세 (표가 길어지지 않게 로그로)
+        System.out.println("[eval-cosine] " + mode + " " + q.id() + " " + q.kind() + " "
+            + (cosine.isPresent() ? "%.4f".formatted(cosine.getAsDouble()) : "없음"));
     }
 
     private static List<Pages> pagesOfHits(List<SearchHit> hits, Map<Long, Pages> pagesOf) {
