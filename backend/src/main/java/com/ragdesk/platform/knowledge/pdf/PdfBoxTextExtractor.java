@@ -136,6 +136,11 @@ public class PdfBoxTextExtractor implements PdfTextExtractor {
             PDFTextStripper stripper = new PDFTextStripper();
             List<PageText> pages = new ArrayList<>(pageCount);
             for (int pageNo = 1; pageNo <= pageCount; pageNo++) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new PdfExtractionException(
+                        TIMEOUT, "PDF 추출 작업이 취소되었습니다."
+                    );
+                }
                 pages.add(extractPage(document, stripper, pageNo));
             }
             return List.copyOf(pages);
