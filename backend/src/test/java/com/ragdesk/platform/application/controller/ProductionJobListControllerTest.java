@@ -3,6 +3,7 @@ package com.ragdesk.platform.application.controller;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,7 @@ import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.support.service.SupportRoomService;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -244,6 +246,60 @@ class ProductionJobListControllerTest {
             .andExpect(jsonPath("$.data.items", hasSize(1)))
             .andExpect(jsonPath("$.data.items[0].status").value("QUOTE_EXPIRED"))
             .andExpect(jsonPath("$.data.items[0].displayStatus").value("결제 확인 중"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "false, 견적 만료",
+        "true, 결제 확인 중"
+    })
+    void 견적_유효기간이_지나면_결제_미확정_여부에_따라_목록과_상세를_표시한다(
+        boolean paymentPending,
+        String expectedDisplay
+    ) throws Exception {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime quotedAt = now.minusDays(8);
+        LocalDateTime expiresAt = quotedAt.plusDays(7);
+        Job job = insertJob(customer, "INITIAL", "QUOTED", quotedAt.minusDays(1));
+        long quoteId = insertCurrentQuote(job, "AGREED");
+
+        // 고객 동의 후 7일의 유효기간이 지났고 상태 전이는 아직 반영되지 않은 작업이다.
+        jdbc.update("""
+            UPDATE quotes
+            SET created_at = ?, agreed_at = ?, expires_at = ?
+            WHERE id = ?
+            """, quotedAt, quotedAt.plusHours(1), expiresAt, quoteId);
+
+        if (paymentPending) {
+            // 유효기간 내 시작한 결제의 결과가 조회 시점에도 미확정인 경우다.
+            LocalDateTime orderCreatedAt = expiresAt.minusMinutes(10);
+            jdbc.update("""
+                INSERT INTO payment_orders (
+                    bot_id, quote_id, kind, amount, pg_payment_id, status,
+                    created_at, expires_at, pending_slot, product_name
+                )
+                VALUES (?, ?, 'INITIAL', 10000, ?, 'UNKNOWN', ?, ?, 1, '제작')
+                """, job.botId(), quoteId, UUID.randomUUID().toString(),
+                orderCreatedAt, orderCreatedAt.plusMinutes(30));
+        }
+
+        ResultActions list = mockMvc.perform(listAs(customer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items", hasSize(1)))
+            .andExpect(jsonPath("$.data.items[0].id").value(job.idText()));
+
+        ResultActions detail = mockMvc.perform(get(URL + "/{jobId}", job.id())
+                .header("X-Dev-User-Id", Long.toString(customer.memberId()))
+                .header("X-Dev-Role", "CLIENT"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value(job.idText()));
+
+        assertAll(
+            () -> list.andExpect(jsonPath("$.data.items[0].displayStatus")
+                .value(expectedDisplay)),
+            () -> detail.andExpect(jsonPath("$.data.displayStatus")
+                .value(expectedDisplay))
+        );
     }
 
     @ParameterizedTest
