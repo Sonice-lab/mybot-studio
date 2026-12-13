@@ -97,9 +97,8 @@ public class ProductionJobController {
         );
     }
 
-
     @GetMapping
-    public ApiResponse<CursorPage<JobView>> list(
+    public ApiResponse<CursorPage<?>> list(
         @AuthenticationPrincipal LoginUser loginUser,
         @RequestParam(name = "status", required = false) ProductionJobStatus status,
         @RequestParam(name = "kind", required = false) String kind,
@@ -107,7 +106,7 @@ public class ProductionJobController {
         @RequestParam(name = "limit", required = false) Integer limit
     ) {
         return ApiResponse.of(
-            productionJobQueryService.listCustomerJobs(loginUser, status, kind, cursor, limit)
+            productionJobQueryService.listJobs(loginUser, status, kind, cursor, limit)
         );
     }
 
