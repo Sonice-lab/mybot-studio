@@ -5,6 +5,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -30,5 +34,76 @@ public class ProductionPaymentQueryService {
             """, Boolean.class, jobId);
 
         return Boolean.TRUE.equals(exists);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<OrderSummary> findPendingOrder(Long quoteId) {
+        if (quoteId == null) {
+            return Optional.empty();
+        }
+
+        return jdbcTemplate.query("""
+            SELECT id, quote_id, status, amount, currency, expires_at
+            FROM payment_orders
+            WHERE quote_id = ?
+              AND status IN ('CREATED', 'PENDING', 'UNKNOWN')
+            ORDER BY pending_slot DESC, created_at DESC, id DESC
+            LIMIT 1
+            """, (row, rowNum) -> new OrderSummary(
+                row.getString("id"),
+                row.getString("quote_id"),
+                row.getString("status"),
+                row.getLong("amount"),
+                row.getString("currency"),
+                row.getObject("expires_at", LocalDateTime.class)
+                    .toInstant(ZoneOffset.UTC)
+            ), quoteId)
+            .stream()
+            .findFirst();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<PaymentSummary> findPaymentSummary(Long paymentId) {
+        if (paymentId == null) {
+            return Optional.empty();
+        }
+
+        return jdbcTemplate.query("""
+            SELECT payment.id, payment.order_id, payment.status, payment.amount,
+                   payment_order.currency, payment.paid_at
+            FROM payments payment
+            JOIN payment_orders payment_order ON payment_order.id = payment.order_id
+            WHERE payment.id = ?
+            """, (row, rowNum) -> new PaymentSummary(
+                row.getString("id"),
+                row.getString("order_id"),
+                row.getString("status"),
+                row.getLong("amount"),
+                row.getString("currency"),
+                row.getObject("paid_at", LocalDateTime.class)
+                    .toInstant(ZoneOffset.UTC)
+            ), paymentId)
+            .stream()
+            .findFirst();
+    }
+
+    public record OrderSummary(
+        String id,
+        String quoteId,
+        String status,
+        long amount,
+        String currency,
+        Instant expiresAt
+    ) {
+    }
+
+    public record PaymentSummary(
+        String id,
+        String orderId,
+        String status,
+        long amount,
+        String currency,
+        Instant paidAt
+    ) {
     }
 }

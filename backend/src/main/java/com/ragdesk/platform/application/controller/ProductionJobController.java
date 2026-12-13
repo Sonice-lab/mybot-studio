@@ -110,6 +110,14 @@ public class ProductionJobController {
         );
     }
 
+    @GetMapping("/{jobId}")
+    public ApiResponse<JobDetail> getJob(
+        @AuthenticationPrincipal LoginUser loginUser,
+        @PathVariable("jobId") Long jobId
+    ) {
+        return ApiResponse.of(productionJobQueryService.getJob(loginUser, jobId));
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<JobView>> apply(
         @AuthenticationPrincipal LoginUser loginUser

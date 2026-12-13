@@ -19,9 +19,12 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.ragdesk.platform.payment.service.ProductionPaymentQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.ragdesk.platform.application.dto.JobDetail;
+import com.ragdesk.platform.payment.service.ProductionPaymentQueryService;
 
 @Service
 @RequiredArgsConstructor
@@ -33,6 +36,8 @@ public class ProductionJobQueryService {
 
     private final AccountService accountService;
     private final ProductionJobQueryRepository queryRepository;
+    private final SubmissionQueryService submissionQueryService;
+    private final ProductionPaymentQueryService paymentQueryService;
 
     public CursorPage<?> listJobs(
         LoginUser loginUser,
@@ -41,12 +46,8 @@ public class ProductionJobQueryService {
         String cursor,
         Integer limit
     ) {
-        if (loginUser == null) {
-            throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
-        }
-
+        Long workspaceId = requireQueryWorkspace(loginUser);
         boolean admin = loginUser.role() == Role.ADMIN;
-        Long workspaceId;
         if (admin) {
             accountService.requireActiveAdmin(loginUser);
             workspaceId = null;
@@ -94,6 +95,45 @@ public class ProductionJobQueryService {
             pageRows.stream().map(this::toJobView).toList(), nextCursor
         );
     }
+
+    public JobDetail getJob(LoginUser loginUser, Long jobId) {
+        Long workspaceId = requireQueryWorkspace(loginUser);
+        JobRow row = queryRepository.findJob(jobId, workspaceId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        JobView job = toJobView(row);
+        var submission = submissionQueryService
+            .findCurrentSubmission(row.id(), row.currentSubmissionId())
+            .orElse(null);
+        var quote = queryRepository.findCurrentQuote(row.id(), row.currentQuoteId())
+            .orElse(null);
+        var pendingOrder = paymentQueryService.findPendingOrder(row.currentQuoteId())
+            .orElse(null);
+
+        List<String> allowedActions = List.of();
+
+        if (loginUser.role() == Role.ADMIN) {
+            var payment = paymentQueryService.findPaymentSummary(row.paidPaymentId())
+                .orElse(null);
+            return new JobDetail.Admin(
+                job, submission, quote, pendingOrder, payment, allowedActions
+            );
+        }
+
+        return new JobDetail.Customer(job, submission, quote, pendingOrder, allowedActions);
+    }
+
+    private Long requireQueryWorkspace(LoginUser loginUser) {
+        if (loginUser == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
+        }
+        if (loginUser.role() == Role.ADMIN) {
+            accountService.requireActiveAdmin(loginUser);
+            return null;
+        }
+        return Objects.requireNonNull(accountService.requireWorkspace(loginUser));
+    }
+
     private int resolvePageSize(Integer limit) {
         if (limit == null) {
             return DEFAULT_LIMIT;
