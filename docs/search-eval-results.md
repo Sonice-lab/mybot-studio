@@ -1,7 +1,7 @@
 # 검색 품질 평가 결과 (#47)
 
 > 대상: RAG 검색 설정을 정하거나 바꾸는 사람. 결론만 볼 때는 [1. 결론](#1-결론)만 읽으면 됩니다.
-> 관련: [prd 9장 평가 기준](prd_V1.md#9-미확정-사항-및-기술-검증-항목) · [F-OPS-002 검색 품질 평가](functional-spec.md#f-ops-002-검색-품질-평가-p0) · [상세설계 8장 검색](detailed-design_V1.md#8-검색-및-답변-생성-알고리즘) · 평가 코드 `backend/src/test/java/com/ragdesk/platform/knowledge/eval/` · 이슈 #47
+> 관련: [prd 9장 평가 기준](prd_V2.md#9-미확정-사항-및-기술-검증-항목) · [F-OPS-002 검색 품질 평가](functional-spec_V1.md#f-ops-002-검색-품질-평가-p0) · [상세설계 8장 검색](detailed-design_V1.md#8-검색-및-답변-생성-알고리즘) · 평가 코드 `backend/src/test/java/com/ragdesk/platform/knowledge/eval/` · 이슈 #47
 
 ## 1. 결론
 
