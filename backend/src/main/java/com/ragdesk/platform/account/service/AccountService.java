@@ -47,4 +47,8 @@ public interface AccountService {
     // 호출자는 권한 확인을 마친 업무에서 확인한 workspaceId를 전달한다.
     // - 워크스페이스 없음 → CommonErrorCode.RESOURCE_NOT_FOUND (404)
     Long requireWorkspaceOwnerId(Long workspaceId);
+
+    // 권한 확인을 마친 작업의 워크스페이스 ID로 소유 고객의 이름을 조회한다.
+    // 이름이 없는 고객과 조회되지 않은 워크스페이스는 결과에서 생략한다.
+    Map<Long, String> findWorkspaceOwnerNames(Collection<Long> workspaceIds);
 }

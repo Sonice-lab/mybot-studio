@@ -15,7 +15,7 @@ public class ProductionJobQueryRepository {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    public List<CustomerJobRow> findCustomerJobs(
+    public List<JobRow> findJobs(
         Long workspaceId,
         ProductionJobStatus status,
         String kind,
@@ -24,7 +24,7 @@ public class ProductionJobQueryRepository {
         int fetchSize
     ) {
         var params = new MapSqlParameterSource()
-            .addValue("workspaceId", workspaceId)
+            .addValue("workspaceId", workspaceId, Types.BIGINT)
             .addValue("status", status == null ? null : status.name(), Types.VARCHAR)
             .addValue("kind", kind, Types.VARCHAR)
             .addValue("cursorCreatedAt", cursorCreatedAt, Types.TIMESTAMP)
@@ -33,6 +33,7 @@ public class ProductionJobQueryRepository {
 
         return jdbc.query("""
             SELECT job.id, job.kind, job.bot_id, job.room_id, job.status,
+                   room.workspace_id, submission.site_name,
                    room.assigned_admin_id, job.created_at, job.updated_at,
                    quote.status AS quote_status,
                    EXISTS (
@@ -45,6 +46,7 @@ public class ProductionJobQueryRepository {
                    refund.auto_created AS refund_auto_created
             FROM production_jobs job
             JOIN support_rooms room ON room.id = job.room_id
+            LEFT JOIN submissions submission ON submission.id = job.current_submission_id
             LEFT JOIN quotes quote ON quote.id = job.current_quote_id
             LEFT JOIN refund_requests refund ON refund.id = (
                 SELECT request.id
@@ -54,7 +56,7 @@ public class ProductionJobQueryRepository {
                 ORDER BY request.created_at DESC, request.id DESC
                 LIMIT 1
             )
-            WHERE room.workspace_id = :workspaceId
+            WHERE (:workspaceId IS NULL OR room.workspace_id = :workspaceId)
               AND (:status IS NULL OR job.status = :status)
               AND (:kind IS NULL OR job.kind = :kind)
               AND (
@@ -64,7 +66,7 @@ public class ProductionJobQueryRepository {
               )
             ORDER BY job.created_at DESC, job.id DESC
             LIMIT :fetchSize
-            """, params, (row, rowNum) -> new CustomerJobRow(
+            """, params, (row, rowNum) -> new JobRow(
             row.getLong("id"),
             row.getString("kind"),
             row.getLong("bot_id"),
@@ -76,11 +78,13 @@ public class ProductionJobQueryRepository {
             row.getString("quote_status"),
             row.getBoolean("payment_confirmation_pending"),
             row.getString("refund_status"),
-            row.getBoolean("refund_auto_created")
+            row.getBoolean("refund_auto_created"),
+            row.getLong("workspace_id"),
+            row.getString("site_name")
         ));
     }
 
-    public record CustomerJobRow(
+    public record JobRow(
         Long id,
         String kind,
         Long botId,
@@ -92,7 +96,9 @@ public class ProductionJobQueryRepository {
         String quoteStatus,
         boolean paymentConfirmationPending,
         String refundStatus,
-        boolean refundAutoCreated
+        boolean refundAutoCreated,
+        Long workspaceId,
+        String siteName
     ) {
     }
 }
