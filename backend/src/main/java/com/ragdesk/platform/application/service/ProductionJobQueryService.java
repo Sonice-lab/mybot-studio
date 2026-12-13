@@ -204,7 +204,8 @@ public class ProductionJobQueryService {
                 return "결제 확인 중";
             }
             if (status == ProductionJobStatus.QUOTE_EXPIRED
-                || "EXPIRED".equals(row.quoteStatus())) {
+                || "EXPIRED".equals(row.quoteStatus())
+                || row.quoteExpiredByTime()) {
                 return "견적 만료";
             }
             if ("AGREED".equals(row.quoteStatus())) {
