@@ -1,5 +1,6 @@
 package com.ragdesk.platform.application.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
@@ -10,15 +11,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.support.service.SupportRoomService;
+import com.ragdesk.platform.support.service.WorkEventSignalService.WorkEventSignal;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -29,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @Transactional
+@RecordApplicationEvents
 class ProductionJobDetailControllerTest {
 
     private static final String URL = "/api/v1/production-jobs/{jobId}";
@@ -44,6 +53,9 @@ class ProductionJobDetailControllerTest {
 
     @Autowired
     private SupportRoomService supportRoomService;
+
+    @Autowired
+    private ApplicationEvents applicationEvents;
 
     private long ownerId;
     private long jobId;
@@ -140,6 +152,64 @@ class ProductionJobDetailControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.allowedActions",
                 containsInAnyOrder("SUBMIT_MATERIALS", "CANCEL_JOB")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ADMIN, false",
+        "ADMIN, true",
+        "CLIENT, false",
+        "CLIENT, true"
+    })
+    void 조회는_담당자와_업무_상태와_이력을_바꾸거나_변경_신호를_등록하지_않는다(
+        String role,
+        boolean detail
+    ) throws Exception {
+        long viewerId = "ADMIN".equals(role) ? insertMember("ADMIN") : ownerId;
+        JobReadSnapshot before = readSnapshot();
+        assertThat(before.room().get("assigned_admin_id")).isNull();
+
+        MockHttpServletRequestBuilder request = detail
+            ? get(URL, jobId)
+            : get("/api/v1/production-jobs");
+        String responseJobId = detail ? "$.data.id" : "$.data.items[0].id";
+
+        applicationEvents.clear();
+        mockMvc.perform(request
+                .header("X-Dev-User-Id", Long.toString(viewerId))
+                .header("X-Dev-Role", role))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(responseJobId).value(Long.toString(jobId)));
+
+        assertThat(readSnapshot()).isEqualTo(before);
+        assertThat(applicationEvents.stream(WorkEventSignal.class).toList()).isEmpty();
+    }
+
+    private JobReadSnapshot readSnapshot() {
+        return new JobReadSnapshot(
+            jdbc.queryForMap("""
+                SELECT status, open_slot, updated_at
+                FROM production_jobs WHERE id = ?
+                """, jobId),
+            jdbc.queryForMap("""
+                SELECT assigned_admin_id, assigned_at, last_admin_action_at
+                FROM support_rooms WHERE id = ?
+                """, roomId),
+            jdbc.queryForList("""
+                SELECT * FROM support_assignments WHERE room_id = ? ORDER BY id
+                """, roomId),
+            jdbc.queryForList("""
+                SELECT * FROM work_events WHERE job_id = ? ORDER BY id
+                """, jobId)
+        );
+    }
+
+    private record JobReadSnapshot(
+        Map<String, Object> job,
+        Map<String, Object> room,
+        List<Map<String, Object>> assignments,
+        List<Map<String, Object>> workEvents
+    ) {
     }
 
     private ResultActions expectNoRelatedData(ResultActions result) throws Exception {
