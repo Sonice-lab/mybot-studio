@@ -61,6 +61,8 @@ public class ProductionJobQueryRepository {
                    job.current_submission_id, job.current_quote_id, job.paid_payment_id,
                    room.assigned_admin_id, job.created_at, job.updated_at,
                    quote.status AS quote_status,
+                   COALESCE(quote.expires_at <= UTC_TIMESTAMP(6), FALSE)
+                       AS quote_expired_by_time,
                    EXISTS (
                        SELECT 1
                        FROM payment_orders payment_order
@@ -102,6 +104,7 @@ public class ProductionJobQueryRepository {
             row.getObject("created_at", LocalDateTime.class),
             row.getObject("updated_at", LocalDateTime.class),
             row.getString("quote_status"),
+            row.getBoolean("quote_expired_by_time"),
             row.getBoolean("payment_confirmation_pending"),
             row.getString("refund_status"),
             row.getBoolean("refund_auto_created"),
@@ -157,6 +160,7 @@ public class ProductionJobQueryRepository {
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         String quoteStatus,
+        boolean quoteExpiredByTime,
         boolean paymentConfirmationPending,
         String refundStatus,
         boolean refundAutoCreated,
