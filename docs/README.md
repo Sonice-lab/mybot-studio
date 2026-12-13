@@ -8,8 +8,8 @@
 
 | 문서 | 무엇을 보나 | 주요 ID |
 |---|---|---|
-| [prd.md](prd_V1.md) | 무엇을 만드나 — 요구사항, 완료 기준, 우선순위, 미확정 항목 | `AC-n`, `C-n` |
-| [functional-spec.md](functional-spec.md) | 기능별 입력·처리·출력·예외 | `F-XXX-nnn` |
+| [prd.md](prd_V2.md) | 무엇을 만드나 — 요구사항, 완료 기준, 우선순위, 미확정 항목 | `AC-n`, `C-n` |
+| [functional-spec.md](functional-spec_V1.md) | 기능별 입력·처리·출력·예외 | `F-XXX-nnn` |
 | [business-rules.md](business-rules.md) | 업무 정책, 상태 전이, 시나리오 | `BR-XXX-nn`, `ST-nn`, `SC-nn` |
 | [architecture.md](architecture_V1.md) | 시스템 구성, 모듈 경계, RAG·질문 처리 구조 | — |
 | [detailed-design.md](detailed-design_V1.md) | 클래스·서비스 계약, 잠금 순서, 의사코드 | — |
@@ -24,8 +24,8 @@
 
 | ID | 위치 |
 |---|---|
-| `AC-n` 완료 기준 | [prd.md 5장](prd_V1.md#5-완료-기준) |
-| `C-n` 미확정·검증 항목 | [prd.md 9장](prd_V1.md#9-미확정-사항-및-기술-검증-항목) |
+| `AC-n` 완료 기준 | [prd.md 5장](prd_V2.md#5-완료-기준) |
+| `C-n` 미확정·검증 항목 | [prd.md 9장](prd_V2.md#9-미확정-사항-및-기술-검증-항목) |
 | `BR-XXX-nn` 업무 규칙 | [business-rules.md 2장 (영역별 표)](business-rules.md#2-업무-규칙) |
 | `ST-nn` 상태 전이 | [business-rules.md 4장](business-rules.md#4-상태-전이-설계-논리-상태) |
 | `SC-nn` 시나리오 | [business-rules.md 5장](business-rules.md#5-기존-sc-식별자-매핑) |
@@ -43,7 +43,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-ACC-001](functional-spec.md#f-acc-001-서비스-소개-p0) · [F-ACC-002](functional-spec.md#f-acc-002-공통-google-로그인-p0) · [F-ACC-003](functional-spec.md#f-acc-003-필수정보-및-워크스페이스-p0) · [F-ACC-004](functional-spec.md#f-acc-004-운영자-로그인-p0) · [F-ACC-005](functional-spec.md#f-acc-005-회원정보-수정-p1) · [F-ACC-006](functional-spec.md#f-acc-006-회원-탈퇴-p1) · [F-ACC-007](functional-spec.md#f-acc-007-일반-가입로그인-p3-제외) |
+| 기능 | [F-ACC-001](functional-spec_V1.md#f-acc-001-서비스-소개-p0) · [F-ACC-002](functional-spec_V1.md#f-acc-002-공통-google-로그인-p0) · [F-ACC-003](functional-spec_V1.md#f-acc-003-필수정보-및-워크스페이스-p0) · [F-ACC-004](functional-spec_V1.md#f-acc-004-운영자-로그인-p0) · [F-ACC-005](functional-spec_V1.md#f-acc-005-회원정보-수정-p1) · [F-ACC-006](functional-spec_V1.md#f-acc-006-회원-탈퇴-p1) · [F-ACC-007](functional-spec_V1.md#f-acc-007-일반-가입로그인-p3-제외) |
 | 업무 규칙 | [2.1 계정 및 탈퇴](business-rules.md#21-계정-및-탈퇴) |
 | 테이블 | [`members`](erd_V1.md#41-members--acc) · [`workspaces`](erd_V1.md#42-workspaces--acc) · [`member_auth_sessions` (JWT 부록)](erd_V1.md#member_auth_sessions) |
 | API 장 | [4. 계정 및 인증 API](api_V1.md#4-계정-및-인증-api) |
@@ -56,7 +56,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-APP-001](functional-spec.md#f-app-001-제작-신청-p0) · [F-APP-002](functional-spec.md#f-app-002-자료-제출-요청-p0) · [F-APP-003](functional-spec.md#f-app-003-자료-제출-p0) · [F-APP-004](functional-spec.md#f-app-004-자료-조회검토-p0) · [F-APP-005](functional-spec.md#f-app-005-보완-요청재제출-p0) · [F-APP-006](functional-spec.md#f-app-006-신청-취소-p0) · [F-APP-007](functional-spec.md#f-app-007-운영자-제작-상세-p0) · [F-QUO-001](functional-spec.md#f-quo-001-견적-등록-p0) · [F-QUO-002](functional-spec.md#f-quo-002-견적-동의-p0) · [F-QUO-003](functional-spec.md#f-quo-003-견적-변경만료재안내-p0) · [F-REP-001](functional-spec.md#f-rep-001-pdf-교체-신청-p1) · [F-REP-002](functional-spec.md#f-rep-002-교체-견적결제생성-p1) · [F-REP-003](functional-spec.md#f-rep-003-교체-승인버전-전환-p1) |
+| 기능 | [F-APP-001](functional-spec_V1.md#f-app-001-제작-신청-p0) · [F-APP-002](functional-spec_V1.md#f-app-002-자료-제출-요청-p0) · [F-APP-003](functional-spec_V1.md#f-app-003-자료-제출-p0) · [F-APP-004](functional-spec_V1.md#f-app-004-자료-조회검토-p0) · [F-APP-005](functional-spec_V1.md#f-app-005-보완-요청재제출-p0) · [F-APP-006](functional-spec_V1.md#f-app-006-신청-취소-p0) · [F-APP-007](functional-spec_V1.md#f-app-007-운영자-제작-상세-p0) · [F-QUO-001](functional-spec_V1.md#f-quo-001-견적-등록-p0) · [F-QUO-002](functional-spec_V1.md#f-quo-002-견적-동의-p0) · [F-QUO-003](functional-spec_V1.md#f-quo-003-견적-변경만료재안내-p0) · [F-REP-001](functional-spec_V1.md#f-rep-001-pdf-교체-신청-p1) · [F-REP-002](functional-spec_V1.md#f-rep-002-교체-견적결제생성-p1) · [F-REP-003](functional-spec_V1.md#f-rep-003-교체-승인버전-전환-p1) |
 | 업무 규칙 | [2.2 제작 신청](business-rules.md#22-제작-신청) · [2.3 상담 및 자료 제출](business-rules.md#23-상담-및-자료-제출) · [2.4 견적](business-rules.md#24-견적) · [2.8 유료 PDF 교체](business-rules.md#28-유료-pdf-교체) |
 | 테이블 | [`production_jobs`](erd_V1.md#48-production_jobs--apprep) · [`submissions`](erd_V1.md#49-submissions--app) · [`test_questions`](erd_V1.md#410-test_questions--appgen) · [`quotes`](erd_V1.md#411-quotes--quo) · [`work_events`](erd_V1.md#431-work_events--appchat) |
 | API 장 | [5. 제작·자료·견적 API](api_V1.md#5-제작자료견적-api) |
@@ -69,7 +69,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-PAY-001](functional-spec.md#f-pay-001-제작-주문-및-결제-p0) · [F-PAY-002](functional-spec.md#f-pay-002-결제-검증웹훅-p0) · [F-PAY-003](functional-spec.md#f-pay-003-최소-결제-조회-p0) · [F-PAY-004](functional-spec.md#f-pay-004-전체-결제환불-내역-p1) · [F-PAY-005](functional-spec.md#f-pay-005-지연-결제-복구-p0) · [F-REF-001](functional-spec.md#f-ref-001-최초-제작-환불-신청-p0) · [F-REF-002](functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) · [F-REF-003](functional-spec.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0) · [F-REF-004](functional-spec.md#f-ref-004-일반-토큰-환불-p1) · [F-REF-005](functional-spec.md#f-ref-005-교체-환불-p1) |
+| 기능 | [F-PAY-001](functional-spec_V1.md#f-pay-001-제작-주문-및-결제-p0) · [F-PAY-002](functional-spec_V1.md#f-pay-002-결제-검증웹훅-p0) · [F-PAY-003](functional-spec_V1.md#f-pay-003-최소-결제-조회-p0) · [F-PAY-004](functional-spec_V1.md#f-pay-004-전체-결제환불-내역-p1) · [F-PAY-005](functional-spec_V1.md#f-pay-005-지연-결제-복구-p0) · [F-REF-001](functional-spec_V1.md#f-ref-001-최초-제작-환불-신청-p0) · [F-REF-002](functional-spec_V1.md#f-ref-002-환불-승인pg-처리-공통-p0) · [F-REF-003](functional-spec_V1.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0) · [F-REF-004](functional-spec_V1.md#f-ref-004-일반-토큰-환불-p1) · [F-REF-005](functional-spec_V1.md#f-ref-005-교체-환불-p1) |
 | 업무 규칙 | [2.5 결제](business-rules.md#25-결제) · [2.10 환불 및 정산](business-rules.md#210-환불-및-정산) · [3.1 최초 환불 정산 (BR-REF-05/06)](business-rules.md#31-최초-환불-정산-br-ref-0506) · [3.2 지연 결제 (BR-PAY-02)](business-rules.md#32-지연-결제-br-pay-02) |
 | 테이블 | [`payment_orders`](erd_V1.md#412-payment_orders--pay) · [`payments`](erd_V1.md#413-payments--pay) · [`pg_events`](erd_V1.md#414-pg_events--pay) · [`refund_requests`](erd_V1.md#427-refund_requests--ref) · [`refund_items`](erd_V1.md#428-refund_items--ref) · [`refund_attempts`](erd_V1.md#429-refund_attempts--ref) |
 | API 장 | [6. 결제 및 PG API](api_V1.md#6-결제-및-pg-api) · [10. 환불 API](api_V1.md#10-환불-api) |
@@ -82,7 +82,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-GEN-001](functional-spec.md#f-gen-001-생성-작업-등록실행-p0) · [F-GEN-002](functional-spec.md#f-gen-002-pdf-추출청킹-p0) · [F-GEN-003](functional-spec.md#f-gen-003-임베딩색인-p0) · [F-GEN-004](functional-spec.md#f-gen-004-하이브리드-검색-p0) · [F-GEN-005](functional-spec.md#f-gen-005-자동-테스트-p0) · [F-GEN-006](functional-spec.md#f-gen-006-설정-조정재테스트-p0) · [F-GEN-007](functional-spec.md#f-gen-007-실패-재시도-p0) · [F-GEN-008](functional-spec.md#f-gen-008-검수-채팅근거-조회-p0) · [F-GEN-009](functional-spec.md#f-gen-009-결제-후-보완-p0) · [F-GEN-010](functional-spec.md#f-gen-010-최초-최종-승인-p0) · [F-GEN-011](functional-spec.md#f-gen-011-제작-불가-판정-p0) |
+| 기능 | [F-GEN-001](functional-spec_V1.md#f-gen-001-생성-작업-등록실행-p0) · [F-GEN-002](functional-spec_V1.md#f-gen-002-pdf-추출청킹-p0) · [F-GEN-003](functional-spec_V1.md#f-gen-003-임베딩색인-p0) · [F-GEN-004](functional-spec_V1.md#f-gen-004-하이브리드-검색-p0) · [F-GEN-005](functional-spec_V1.md#f-gen-005-자동-테스트-p0) · [F-GEN-006](functional-spec_V1.md#f-gen-006-설정-조정재테스트-p0) · [F-GEN-007](functional-spec_V1.md#f-gen-007-실패-재시도-p0) · [F-GEN-008](functional-spec_V1.md#f-gen-008-검수-채팅근거-조회-p0) · [F-GEN-009](functional-spec_V1.md#f-gen-009-결제-후-보완-p0) · [F-GEN-010](functional-spec_V1.md#f-gen-010-최초-최종-승인-p0) · [F-GEN-011](functional-spec_V1.md#f-gen-011-제작-불가-판정-p0) |
 | 업무 규칙 | [2.6 RAG 생성 및 검수](business-rules.md#26-rag-생성-및-검수) |
 | 테이블 | [`knowledge_versions`](erd_V1.md#415-knowledge_versions--gen) · [`generation_runs`](erd_V1.md#416-generation_runs--gen) · [`chunks`](erd_V1.md#417-chunks--gen) · [`test_runs`](erd_V1.md#419-test_runs--gen) · [`test_results`](erd_V1.md#420-test_results--gen) |
 | API 장 | [7. RAG 생성·검수 API](api_V1.md#7-rag-생성검수-api) |
@@ -95,7 +95,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-BOT-001](functional-spec.md#f-bot-001-챗봇-목록상태-p0) · [F-BOT-002](functional-spec.md#f-bot-002-설치-코드안내-p0) · [F-BOT-003](functional-spec.md#f-bot-003-허용-도메인-관리-p0) · [F-BOT-004](functional-spec.md#f-bot-004-위젯-인증요청-제한-p0) · [F-BOT-005](functional-spec.md#f-bot-005-자료-기반-답변-처리-p0) · [F-BOT-006](functional-spec.md#f-bot-006-활성화비활성화-p0) · [F-BOT-007](functional-spec.md#f-bot-007-기본정보디자인-수정-p1) · [F-BOT-008](functional-spec.md#f-bot-008-제한형-멀티-턴-p0) · [F-BOT-009](functional-spec.md#f-bot-009-임시-맥락-관리-p0) · [F-BOT-010](functional-spec.md#f-bot-010-방문자-위젯-ui-p0) · [F-BOT-011](functional-spec.md#f-bot-011-동시-ai-처리-제한-p0) · [F-CACHE-001](functional-spec.md#f-cache-001-일치-캐시-조회저장-p2) · [F-CACHE-002](functional-spec.md#f-cache-002-캐시-만료무효화-p2) |
+| 기능 | [F-BOT-001](functional-spec_V1.md#f-bot-001-챗봇-목록상태-p0) · [F-BOT-002](functional-spec_V1.md#f-bot-002-설치-코드안내-p0) · [F-BOT-003](functional-spec_V1.md#f-bot-003-허용-도메인-관리-p0) · [F-BOT-004](functional-spec_V1.md#f-bot-004-위젯-인증요청-제한-p0) · [F-BOT-005](functional-spec_V1.md#f-bot-005-자료-기반-답변-처리-p0) · [F-BOT-006](functional-spec_V1.md#f-bot-006-활성화비활성화-p0) · [F-BOT-007](functional-spec_V1.md#f-bot-007-기본정보디자인-수정-p1) · [F-BOT-008](functional-spec_V1.md#f-bot-008-제한형-멀티-턴-p0) · [F-BOT-009](functional-spec_V1.md#f-bot-009-임시-맥락-관리-p0) · [F-BOT-010](functional-spec_V1.md#f-bot-010-방문자-위젯-ui-p0) · [F-BOT-011](functional-spec_V1.md#f-bot-011-동시-ai-처리-제한-p0) · [F-CACHE-001](functional-spec_V1.md#f-cache-001-일치-캐시-조회저장-p2) · [F-CACHE-002](functional-spec_V1.md#f-cache-002-캐시-만료무효화-p2) |
 | 업무 규칙 | [2.7 챗봇 설치 및 방문자 질문](business-rules.md#27-챗봇-설치-및-방문자-질문) · [2.14 답변 캐시](business-rules.md#214-답변-캐시) |
 | 테이블 | [`bots`](erd_V1.md#43-bots--bot) · [`bot_settings`](erd_V1.md#418-bot_settings--botgen) · [`bot_origins`](erd_V1.md#421-bot_origins--bot) · [`answer_cache`](erd_V1.md#432-answer_cache-p2--cache) |
 | API 장 | [8. 챗봇 관리 및 위젯 API](api_V1.md#8-챗봇-관리-및-위젯-api) |
@@ -108,7 +108,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-TOK-001](functional-spec.md#f-tok-001-지갑기본-토큰-지급-p0) · [F-TOK-002](functional-spec.md#f-tok-002-충전-p0) · [F-TOK-003](functional-spec.md#f-tok-003-예약확정반환-p0) · [F-TOK-004](functional-spec.md#f-tok-004-만료-예약-회수-p0) · [F-TOK-005](functional-spec.md#f-tok-005-잔액-및-거래-이력-p0) · [F-TOK-006](functional-spec.md#f-tok-006-부족-알림일별-사용량-p1) |
+| 기능 | [F-TOK-001](functional-spec_V1.md#f-tok-001-지갑기본-토큰-지급-p0) · [F-TOK-002](functional-spec_V1.md#f-tok-002-충전-p0) · [F-TOK-003](functional-spec_V1.md#f-tok-003-예약확정반환-p0) · [F-TOK-004](functional-spec_V1.md#f-tok-004-만료-예약-회수-p0) · [F-TOK-005](functional-spec_V1.md#f-tok-005-잔액-및-거래-이력-p0) · [F-TOK-006](functional-spec_V1.md#f-tok-006-부족-알림일별-사용량-p1) |
 | 업무 규칙 | [2.9 서비스 토큰](business-rules.md#29-서비스-토큰) |
 | 테이블 | [`token_wallets`](erd_V1.md#422-token_wallets--tok) · [`token_lots`](erd_V1.md#423-token_lots--tok) · [`token_reservations`](erd_V1.md#424-token_reservations--tok) · [`token_ledger`](erd_V1.md#425-token_ledger--tok) |
 | API 장 | [9. 토큰 API](api_V1.md#9-토큰-api) |
@@ -121,7 +121,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-CHAT-001](functional-spec.md#f-chat-001-상담방-목록입장-p0) · [F-CHAT-002](functional-spec.md#f-chat-002-텍스트-송수신-p0) · [F-CHAT-003](functional-spec.md#f-chat-003-재접속-복구-p0) · [F-CHAT-004](functional-spec.md#f-chat-004-업무-카드-p0) · [F-CHAT-005](functional-spec.md#f-chat-005-읽음미확인-수-p1) · [F-CHAT-006](functional-spec.md#f-chat-006-이전-메시지검색-p1) · [F-CHAT-007](functional-spec.md#f-chat-007-일반-문의-생성종료-p1) · [F-CHAT-008](functional-spec.md#f-chat-008-담당-운영자-이관-p0) |
+| 기능 | [F-CHAT-001](functional-spec_V1.md#f-chat-001-상담방-목록입장-p0) · [F-CHAT-002](functional-spec_V1.md#f-chat-002-텍스트-송수신-p0) · [F-CHAT-003](functional-spec_V1.md#f-chat-003-재접속-복구-p0) · [F-CHAT-004](functional-spec_V1.md#f-chat-004-업무-카드-p0) · [F-CHAT-005](functional-spec_V1.md#f-chat-005-읽음미확인-수-p1) · [F-CHAT-006](functional-spec_V1.md#f-chat-006-이전-메시지검색-p1) · [F-CHAT-007](functional-spec_V1.md#f-chat-007-일반-문의-생성종료-p1) · [F-CHAT-008](functional-spec_V1.md#f-chat-008-담당-운영자-이관-p0) |
 | 업무 규칙 | [2.11 실시간 채팅](business-rules.md#211-실시간-채팅) |
 | 테이블 | [`support_rooms`](erd_V1.md#44-support_rooms--chat) · [`support_messages`](erd_V1.md#45-support_messages--chat) · [`support_assignments`](erd_V1.md#46-support_assignments--chat) · [`support_read_states`](erd_V1.md#47-support_read_states-p1--chat) |
 | API 장 | [11. 상담 REST API](api_V1.md#11-상담-rest-api) · [12. WebSocket/STOMP 계약](api_V1.md#12-websocketstomp-계약) |
@@ -134,7 +134,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-NOT-001](functional-spec.md#f-not-001-핵심-사이트-알림-p0) · [F-NOT-002](functional-spec.md#f-not-002-알림-목록폴링-p0) · [F-NOT-003](functional-spec.md#f-not-003-전체-알림읽음이동-p1) |
+| 기능 | [F-NOT-001](functional-spec_V1.md#f-not-001-핵심-사이트-알림-p0) · [F-NOT-002](functional-spec_V1.md#f-not-002-알림-목록폴링-p0) · [F-NOT-003](functional-spec_V1.md#f-not-003-전체-알림읽음이동-p1) |
 | 업무 규칙 | [2.12 사이트 알림](business-rules.md#212-사이트-알림) · [3.3 알림 및 운영 화면 업무 조건](business-rules.md#33-알림-및-운영-화면-업무-조건) |
 | 테이블 | [`notifications`](erd_V1.md#430-notifications--not) |
 | API 장 | [13. 알림 및 통계 API](api_V1.md#13-알림-및-통계-api) |
@@ -146,7 +146,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-STAT-001](functional-spec.md#f-stat-001-운영자-대기-업무-p0) · [F-STAT-002](functional-spec.md#f-stat-002-질문-결과-기록-p0) · [F-STAT-003](functional-spec.md#f-stat-003-클라이언트-대시보드-p1) · [F-STAT-004](functional-spec.md#f-stat-004-운영자-대시보드-p1) |
+| 기능 | [F-STAT-001](functional-spec_V1.md#f-stat-001-운영자-대기-업무-p0) · [F-STAT-002](functional-spec_V1.md#f-stat-002-질문-결과-기록-p0) · [F-STAT-003](functional-spec_V1.md#f-stat-003-클라이언트-대시보드-p1) · [F-STAT-004](functional-spec_V1.md#f-stat-004-운영자-대시보드-p1) |
 | 업무 규칙 | [2.13 대시보드 및 통계](business-rules.md#213-대시보드-및-통계) |
 | 테이블 | [`question_outcomes`](erd_V1.md#426-question_outcomes--stat) |
 | API 장 | [13. 알림 및 통계 API](api_V1.md#13-알림-및-통계-api) |
@@ -158,7 +158,7 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-OPS-001](functional-spec.md#f-ops-001-권한보안-공통-p0) · [F-OPS-002](functional-spec.md#f-ops-002-검색-품질-평가-p0) · [F-OPS-003](functional-spec.md#f-ops-003-배포ci백업-p0) · [F-OPS-004](functional-spec.md#f-ops-004-기본-접근성위젯-반응형-p0) · [F-OPS-005](functional-spec.md#f-ops-005-성능부하-검증-p1) · [F-OPS-006](functional-spec.md#f-ops-006-브라우저클라이언트-반응형-p1) · [F-OPS-007](functional-spec.md#f-ops-007-보관-기간-관리-p1) |
+| 기능 | [F-OPS-001](functional-spec_V1.md#f-ops-001-권한보안-공통-p0) · [F-OPS-002](functional-spec_V1.md#f-ops-002-검색-품질-평가-p0) · [F-OPS-003](functional-spec_V1.md#f-ops-003-배포ci백업-p0) · [F-OPS-004](functional-spec_V1.md#f-ops-004-기본-접근성위젯-반응형-p0) · [F-OPS-005](functional-spec_V1.md#f-ops-005-성능부하-검증-p1) · [F-OPS-006](functional-spec_V1.md#f-ops-006-브라우저클라이언트-반응형-p1) · [F-OPS-007](functional-spec_V1.md#f-ops-007-보관-기간-관리-p1) |
 | 업무 규칙 | [2.15 데이터 보관](business-rules.md#215-데이터-보관) · [2.16 운영 및 품질](business-rules.md#216-운영-및-품질) |
 | 테이블 | [`deletion_tombstones`](erd_V1.md#433-deletion_tombstones-p3--ops) |
 | API 장 | [1. API 설계 원칙](api_V1.md#1-api-설계-원칙) · [2. 공통 요청·응답 계약](api_V1.md#2-공통-요청응답-계약) · [15. 오류 코드](api_V1.md#15-오류-코드) |
