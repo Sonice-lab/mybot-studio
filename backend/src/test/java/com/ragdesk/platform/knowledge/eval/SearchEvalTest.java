@@ -3,8 +3,12 @@ package com.ragdesk.platform.knowledge.eval;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
+import com.ragdesk.platform.global.external.ai.ClaudeLlmClient;
 import com.ragdesk.platform.global.external.ai.EmbeddingClient;
+import com.ragdesk.platform.global.external.ai.FakeEmbeddingClient;
+import com.ragdesk.platform.global.external.ai.FakeLlmClient;
 import com.ragdesk.platform.global.external.ai.LlmClient;
+import com.ragdesk.platform.global.external.ai.VoyageEmbeddingClient;
 import com.ragdesk.platform.knowledge.chunk.ChunkDraft;
 import com.ragdesk.platform.knowledge.chunk.ChunkProperties;
 import com.ragdesk.platform.knowledge.chunk.Chunker;
@@ -32,29 +36,138 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
-// #47 검색 품질 평가: 저장 → 검색 3가지 → 판정 → 결과표 (고객 질문 60개) + 범위 밖 질문 6개 거절률
-// 지금은 test 프로필의 Fake 임베딩·Fake LLM이라 숫자에 뜻이 없음 → 흐름과 표 모양만 확인
-// 진짜 Voyage 측정은 4~5단계에서 (키가 있을 때만)
+// #47 검색 품질 평가: 저장 → 검색 3가지 → 판정 → 결과표 (고객 질문 60개) + 범위 밖 질문 6개 거절률 + 최고 코사인
+// 기본은 test 프로필의 Fake 임베딩·Fake LLM (숫자에 뜻이 없음 → 흐름과 표 모양만 확인)
 // @Transactional 롤백을 쓰지 않음: FULLTEXT는 커밋된 행만 검색 → 실제로 저장하고 끝나면 직접 지움 (HybridRetrieverTest와 같음)
 //
-// 실행 방법 (평소 test·CI에서는 건너뜀, 약 1분 + Docker 필요):
-//   cd backend → $env:RUN_SEARCH_EVAL='true'; .\gradlew.bat test --tests '*SearchEvalTest*' --rerun
-//   (--rerun: 환경 변수만 바꾸면 Gradle이 "바뀐 것 없음"으로 보고 테스트를 다시 안 돌릴 수 있어서)
+// 실행 방법 (평소 test·CI에서는 건너뜀, Docker 필요). 결과는 build/test-results/test/TEST-*SearchEvalTest.xml의 system-out
+// (--rerun: 환경 변수만 바꾸면 Gradle이 "바뀐 것 없음"으로 보고 테스트를 다시 안 돌릴 수 있어서)
+// 1) Fake로 (약 1분):
+//   cd backend
+//   $env:RUN_SEARCH_EVAL='true'; .\gradlew.bat test --tests '*SearchEvalTest*' --rerun
+// 2) 진짜 Voyage·Claude로 (비용 발생). 별도 PowerShell 창에서, .env의 ANTHROPIC_API_KEY 줄만 그 창에 설정(전역 등록 금지)
+//    VOYAGE_API_KEY는 전역 환경 변수를 씀. --no-daemon: Gradle 데몬에 키가 남지 않게
+//   cd backend   # 저장소(mybot-studio) 루트에서
+//   $l = (Select-String -Path ..\infra\.env -Pattern '^ANTHROPIC_API_KEY=').Line; $env:ANTHROPIC_API_KEY = $l.Substring(18).Trim().Trim('"')
+//   $env:TEMP='C:\Temp'; $env:TMP='C:\Temp'; $env:RUN_SEARCH_EVAL='true'; $env:RUN_SEARCH_EVAL_REAL='true'
+//   .\gradlew.bat test --tests '*SearchEvalTest*' --rerun --no-daemon
+//   Remove-Item Env:ANTHROPIC_API_KEY, Env:RUN_SEARCH_EVAL_REAL
 // 키 여부(VOYAGE_API_KEY)로 켜지 않음: 이 PC처럼 키가 전역에 있으면 평소 test에서도 돌아 버리므로 명시적 스위치만
 @EnabledIfEnvironmentVariable(named = "RUN_SEARCH_EVAL", matches = "true")
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 class SearchEvalTest {
+
+    // 평가에서 쓰는 AI 클라이언트 (이 테스트 클래스에만 적용)
+    // - 평소(RUN_SEARCH_EVAL_REAL 꺼짐): test 프로필의 Fake를 그대로 씀
+    // - 진짜 측정(RUN_SEARCH_EVAL_REAL=true): 진짜 Voyage 임베딩·Claude. 운영 구현은 prod 프로필에만 있는데
+    //   prod를 켜면 DB·S3 설정까지 바뀌므로 이 두 개만 직접 만들어 끼움
+    // 두 경우 모두 호출 수를 세는 껍데기로 감싸 @Primary로 등록 → 질문 임베딩 캐시가 평소 Fake에서도 검증됨
+    @TestConfiguration
+    static class EvalAiConfig {
+
+        @Bean
+        @Primary
+        CountingEmbeddingClient evalEmbeddingClient(FakeEmbeddingClient fake,
+                                                    @Value("${RUN_SEARCH_EVAL_REAL:false}") boolean real,
+                                                    @Value("${VOYAGE_API_KEY:}") String key) {
+            return new CountingEmbeddingClient(real ? new VoyageEmbeddingClient(requireKey("VOYAGE_API_KEY", key)) : fake);
+        }
+
+        @Bean
+        @Primary
+        CountingLlmClient evalLlmClient(FakeLlmClient fake,
+                                        @Value("${RUN_SEARCH_EVAL_REAL:false}") boolean real,
+                                        @Value("${ANTHROPIC_API_KEY:}") String key) {
+            return new CountingLlmClient(real ? new ClaudeLlmClient(requireKey("ANTHROPIC_API_KEY", key)) : fake);
+        }
+
+        // 진짜 측정인데 키가 없으면 시작부터 실패 (조용히 Fake로 돌거나, 호출마다 오류로 표가 채워지지 않게)
+        private static String requireKey(String name, String key) {
+            if (key == null || key.isBlank()) {
+                throw new IllegalStateException("RUN_SEARCH_EVAL_REAL=true인데 " + name + " 환경 변수가 없습니다");
+            }
+            return key;
+        }
+    }
+
+    // 임베딩 껍데기: 같은 질문 문자열은 한 번만 임베딩(질문 임베딩만 기억), 실제로 나간 호출 수를 셈
+    // 청크 임베딩(embedDocuments)은 버전마다 내용이 달라 기억하지 않고 그대로 넘김
+    static final class CountingEmbeddingClient implements EmbeddingClient {
+        private final EmbeddingClient delegate;
+        private final Map<String, float[]> queryCache = new ConcurrentHashMap<>();
+        final AtomicInteger documentCalls = new AtomicInteger();
+        final AtomicInteger queryCalls = new AtomicInteger();
+
+        CountingEmbeddingClient(EmbeddingClient delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public List<float[]> embedDocuments(List<String> texts) {
+            documentCalls.incrementAndGet();
+            return delegate.embedDocuments(texts);
+        }
+
+        @Override
+        public float[] embedQuery(String text) {
+            // 같은 배열을 여러 번 돌려줌: DenseRetriever는 읽기만 함
+            return queryCache.computeIfAbsent(text, t -> {
+                queryCalls.incrementAndGet();
+                return delegate.embedQuery(t);
+            });
+        }
+
+        @Override
+        public String modelId() {
+            return delegate.modelId();
+        }
+
+        @Override
+        public int dimension() {
+            return delegate.dimension();
+        }
+    }
+
+    // LLM 껍데기: 호출 수만 셈 (답은 매번 새로 받음)
+    static final class CountingLlmClient implements LlmClient {
+        private final LlmClient delegate;
+        final AtomicInteger calls = new AtomicInteger();
+
+        CountingLlmClient(LlmClient delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public String complete(String systemPrompt, String userPrompt) {
+            calls.incrementAndGet();
+            return delegate.complete(systemPrompt, userPrompt);
+        }
+
+        // 결과 줄에 어떤 LLM으로 쟀는지 적으려고 (FakeLlmClient / ClaudeLlmClient)
+        String name() {
+            return delegate.getClass().getSimpleName();
+        }
+    }
+
+    @Autowired CountingEmbeddingClient countingEmbeddingClient; // 호출 수 출력용 (EmbeddingClient로 주입되는 것과 같은 빈)
+    @Autowired CountingLlmClient countingLlmClient;
 
     @Autowired Chunker chunker;
     @Autowired ChunkProperties chunkProperties;   // application.yml의 rag.chunk (운영과 같은 값)
@@ -64,7 +177,6 @@ class SearchEvalTest {
     @Autowired SparseRetriever sparseRetriever;
     @Autowired HybridRetriever hybridRetriever;
     @Autowired RagAnswerService ragAnswerService; // 범위 밖 질문용 (실제 답변 흐름)
-    @Autowired LlmClient llmClient;               // 표에 어떤 LLM으로 쟀는지 적으려고
     @Autowired JdbcTemplate jdbc;
 
     // 지울 때 쓰려고 만든 행 id를 기억
@@ -113,9 +225,6 @@ class SearchEvalTest {
             }
         }
 
-        String markdown = table.toMarkdown();
-        System.out.println("[eval-search] Recall@3 (임베딩: " + embeddingClient.modelId() + ")\n" + markdown);
-
         // 3) 범위 밖 질문 6개: 실제 답변 흐름(RagAnswerService = hybrid 검색 → 근거 판단 → LLM → 인용 검사)으로 물어
         //    FALLBACK(제대로 거절)이면 성공. 청크 방식 3가지 버전에서 각각 물음
         List<EvalQuestion> outside = EvalDataset.questions().stream()
@@ -132,14 +241,22 @@ class SearchEvalTest {
                 recordTopCosine(cosineTable, mode, q, versionId, hybridRetriever.search(versionId, null, q.question()));
             }
         }
-        System.out.println("[eval-search] 범위 밖 거절률 (LLM: " + llmClient.getClass().getSimpleName() + ")\n"
-            + outsideTable.toMarkdown());
-        System.out.println("[eval-search] 최고 코사인 (hybrid 최종 3개 기준, 질문별 값은 위 [eval-cosine] 줄)\n"
-            + cosineTable.toMarkdown());
+        // 4) 결과 출력: 실제로 나간 외부 호출 수 → 표 3개 (질문별 코사인은 위 [eval-cosine] 줄)
+        System.out.println("[eval-search] 호출 수 (임베딩 " + embeddingClient.modelId() + ", LLM " + countingLlmClient.name()
+            + "): 청크 임베딩 " + countingEmbeddingClient.documentCalls.get()
+            + "번, 질의 임베딩 " + countingEmbeddingClient.queryCalls.get()
+            + "번, LLM " + countingLlmClient.calls.get() + "번");
+        System.out.println("[eval-search] Recall@3\n" + table.toMarkdown());
+        System.out.println("[eval-search] 범위 밖 거절률\n" + outsideTable.toMarkdown());
+        System.out.println("[eval-search] 최고 코사인 (hybrid 최종 3개 기준)\n" + cosineTable.toMarkdown());
         assertThat(outside).hasSize(6);
         for (Mode mode : Mode.values()) {
             assertThat(outsideTable.totalRefusal(mode).total()).isEqualTo(6); // 방식마다 6문항 모두 채점
         }
+        // 질문 임베딩 캐시: 서로 다른 질문 문장 수만큼만 실제로 임베딩 (방식·검색을 바꿔도 다시 부르지 않음)
+        long distinctQuestions = EvalDataset.questions().stream().map(EvalQuestion::question).distinct().count();
+        assertThat(countingEmbeddingClient.queryCalls.get()).isEqualTo((int) distinctQuestions);
+        assertThat(countingEmbeddingClient.documentCalls.get()).isEqualTo(9); // 버전마다 1번
 
         // Fake라 숫자는 확인하지 않음 → 9조합 모두 60문항(A·B·D 각 20)을 채점했는지만
         assertThat(questions).hasSize(60);
