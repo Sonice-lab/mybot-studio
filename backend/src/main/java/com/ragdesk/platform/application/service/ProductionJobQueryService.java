@@ -15,10 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
-import java.util.Base64;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
+
 import com.ragdesk.platform.payment.service.ProductionPaymentQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -110,7 +108,7 @@ public class ProductionJobQueryService {
         var pendingOrder = paymentQueryService.findPendingOrder(row.currentQuoteId())
             .orElse(null);
 
-        List<String> allowedActions = List.of();
+        List<String> allowedActions = resolveAllowedActions(loginUser, row);
 
         if (loginUser.role() == Role.ADMIN) {
             var payment = paymentQueryService.findPaymentSummary(row.paidPaymentId())
@@ -121,6 +119,36 @@ public class ProductionJobQueryService {
         }
 
         return new JobDetail.Customer(job, submission, quote, pendingOrder, allowedActions);
+    }
+
+    private List<String> resolveAllowedActions(LoginUser loginUser, JobRow row) {
+        if (loginUser.role() == Role.ADMIN) {
+            // 미배정 작업은 최초 처리가 가능하다. 실제 배정은 변경 API에서 수행한다.
+            if (row.assignedAdminId() != null
+                && !row.assignedAdminId().equals(loginUser.id())) {
+                return List.of();
+            }
+
+            if (JobTransitionPolicy.canRequestSubmission(row.status())) {
+                return List.of("REQUEST_SUBMISSION");
+            }
+            if (JobTransitionPolicy.canRequestRevision(row.status())
+                && row.currentSubmissionId() != null) {
+                return List.of("REQUEST_REVISION");
+            }
+            return List.of();
+        }
+
+        // 고객의 작업 소유권은 상세 조회 범위에서 이미 확인했다.
+        List<String> actions = new ArrayList<>();
+        if (JobTransitionPolicy.canSubmit(row.status())) {
+            actions.add("SUBMIT_MATERIALS");
+        }
+        if (JobTransitionPolicy.canCancel(row.status(), row.paidPaymentId())
+            && !paymentQueryService.hasUnresolvedOrderForDisplay(row.id())) {
+            actions.add("CANCEL_JOB");
+        }
+        return List.copyOf(actions);
     }
 
     private Long requireQueryWorkspace(LoginUser loginUser) {

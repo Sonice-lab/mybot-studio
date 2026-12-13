@@ -16,9 +16,19 @@ public class ProductionPaymentQueryService {
 
     private final JdbcTemplate jdbcTemplate;
 
-    // 호출자가 같은 트랜잭션에서 제작 작업 행의 쓰기 잠금을 획득한 뒤 호출한다.
+    // 실제 취소 호출자는 같은 트랜잭션에서 제작 작업의 쓰기 잠금을 먼저 획득한다.
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean hasUnresolvedOrder(Long jobId) {
+        return existsUnresolvedOrder(jobId);
+    }
+
+    // 상세에서 취소 버튼 표시 여부를 계산할 때 현재 주문 상태를 읽는다.
+    @Transactional(readOnly = true)
+    public boolean hasUnresolvedOrderForDisplay(Long jobId) {
+        return existsUnresolvedOrder(jobId);
+    }
+
+    private boolean existsUnresolvedOrder(Long jobId) {
         Boolean exists = jdbcTemplate.queryForObject("""
             SELECT EXISTS (
                 SELECT 1

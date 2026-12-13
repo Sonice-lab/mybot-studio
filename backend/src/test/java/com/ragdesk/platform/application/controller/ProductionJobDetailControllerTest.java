@@ -1,5 +1,7 @@
 package com.ragdesk.platform.application.controller;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -86,7 +88,8 @@ class ProductionJobDetailControllerTest {
             .andExpect(jsonPath("$.data.id").value(Long.toString(jobId)))
             .andExpect(jsonPath("$.data.assignedAdminId").value(Long.toString(assigneeId)))
             .andExpect(jsonPath("$.data.paymentSummary").hasJsonPath())
-            .andExpect(jsonPath("$.data.paymentSummary").value(nullValue()));
+            .andExpect(jsonPath("$.data.paymentSummary").value(nullValue()))
+            .andExpect(jsonPath("$.data.allowedActions").isEmpty());
     }
 
     @Test
@@ -111,6 +114,32 @@ class ProductionJobDetailControllerTest {
         mockMvc.perform(get(URL, jobId))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void 미배정_작업은_운영자가_최초_자료_요청을_할_수_있다() throws Exception {
+        long adminId = insertMember("ADMIN");
+
+        mockMvc.perform(detailAs(jobId, adminId, "ADMIN"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.allowedActions",
+                contains("REQUEST_SUBMISSION")));
+
+        mockMvc.perform(detailAs(jobId, ownerId, "CLIENT"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.allowedActions", contains("CANCEL_JOB")));
+    }
+
+    @Test
+    void 자료_제출이_필요하면_고객에게_제출과_취소를_허용한다() throws Exception {
+        jdbc.update("""
+            UPDATE production_jobs SET status = 'SUBMISSION_REQUIRED' WHERE id = ?
+            """, jobId);
+
+        mockMvc.perform(detailAs(jobId, ownerId, "CLIENT"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.allowedActions",
+                containsInAnyOrder("SUBMIT_MATERIALS", "CANCEL_JOB")));
     }
 
     private ResultActions expectNoRelatedData(ResultActions result) throws Exception {
