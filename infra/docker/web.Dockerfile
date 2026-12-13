@@ -11,5 +11,5 @@ COPY infra/nginx/default.conf.template /etc/nginx/templates/default.conf.templat
 # 플랫폼 화면 (React)
 COPY frontend/dist /usr/share/nginx/html
 
-# 위젯 테스트용 고객사 예시 페이지 (shop-a·b·c)
+# 위젯 테스트용 고객사 예시 페이지 (shop-a·b·c·agency)
 COPY infra/web/shops /usr/share/nginx/shops
