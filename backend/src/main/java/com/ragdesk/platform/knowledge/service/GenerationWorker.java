@@ -10,7 +10,6 @@ import com.ragdesk.platform.knowledge.pdf.PdfExtractionException;
 import com.ragdesk.platform.knowledge.pdf.PdfTextExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -23,7 +22,6 @@ import java.util.function.Supplier;
 @RequiredArgsConstructor
 public class GenerationWorker {
 
-    static final String EXTRACTOR_NOT_READY = "PDF_EXTRACTOR_NOT_READY";
     static final String NO_TEXT = "NO_EXTRACTABLE_TEXT";
     static final String INTERNAL_ERROR = "INTERNAL_ERROR";
     static final String JOB_NOT_GENERATABLE = "JOB_NOT_GENERATABLE";
@@ -33,8 +31,7 @@ public class GenerationWorker {
     private final Chunker chunker;
     // shortcut: 지금 설정으로 자름. 등록 후 실행 전에 설정을 바꿔 재배포하면 버전에 기록된 값과 달라짐 → 그때 chunk_config를 읽어 쓰기
     private final ChunkProperties chunkProperties;
-    // shortcut: #35 구현 빈이 아직 없어 기동이 깨지지 않게 선택 주입(없으면 EXTRACTOR_NOT_READY). #35 머지 후 PdfTextExtractor 직접 주입으로
-    private final ObjectProvider<PdfTextExtractor> pdfTextExtractor;
+    private final PdfTextExtractor pdfTextExtractor;
     private final SubmissionSourceService submissionSourceService;
     private final ChunkEmbeddingService chunkEmbeddingService;
 
@@ -70,10 +67,6 @@ public class GenerationWorker {
 
     // 문서 단위 추출 실패는 #35 사유 이름을 그대로 실패 코드로 기록 (INVALID_PDF·TIMEOUT·STORAGE_READ_FAILED)
     private List<PageText> extractPages(Long runId) {
-        PdfTextExtractor extractor = pdfTextExtractor.getIfAvailable();
-        if (extractor == null) {
-            throw new GenerationFailure(EXTRACTOR_NOT_READY);
-        }
         String objectKey;
         try {
             objectKey = submissionSourceService.findObjectKey(generationTx.candidateVersion(runId).getSubmissionId());
@@ -81,7 +74,7 @@ public class GenerationWorker {
             throw new GenerationFailure(SOURCE_NOT_FOUND); // 원본 제출본이 없음 (RESOURCE_NOT_FOUND)
         }
         try {
-            return extractor.extract(objectKey);
+            return pdfTextExtractor.extract(objectKey);
         } catch (PdfExtractionException e) {
             throw new GenerationFailure(e.reason().name());
         }
