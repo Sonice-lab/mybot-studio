@@ -1,0 +1,121 @@
+/* 헤더 알림 (N01) — 공통 디자인 변수(index.css)만 사용 */
+.notification-bell {
+  position: relative;
+}
+
+.notification-bell__button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.notification-bell__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.notification-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.notification-panel__title {
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.notification-panel .state-view {
+  padding: 24px 16px;
+}
+
+.notification-panel__list {
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.notification-item {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notification-item:last-child {
+  border-bottom: none;
+}
+
+.notification-item--unread {
+  background: var(--code-bg);
+}
+
+.notification-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notification-item__title {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.notification-item__new {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.notification-item__message {
+  margin: 4px 0;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.notification-item__time {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.notification-panel__more {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
