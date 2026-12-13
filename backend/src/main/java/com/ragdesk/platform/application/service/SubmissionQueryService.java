@@ -72,10 +72,7 @@ public class SubmissionQueryService {
 
         List<Submission> pageRows = rows.subList(0, Math.min(limit, rows.size()));
         List<SubmissionView> items = pageRows.stream()
-            .map(submission -> SubmissionView.from(
-                submission,
-                testQuestionService.findSubmissionQuestions(submission.getId())
-            ))
+            .map(this::toSubmissionView)
             .toList();
 
         String nextCursor = rows.size() > limit
@@ -83,6 +80,23 @@ public class SubmissionQueryService {
             : null;
 
         return new CursorPage<>(items, nextCursor);
+    }
+
+    Optional<SubmissionView> findCurrentSubmission(Long jobId, Long submissionId) {
+        if (submissionId == null) {
+            return Optional.empty();
+        }
+
+        return submissionRepository.findById(submissionId)
+            .filter(submission -> jobId.equals(submission.getJobId()))
+            .map(this::toSubmissionView);
+    }
+
+    private SubmissionView toSubmissionView(Submission submission) {
+        return SubmissionView.from(
+            submission,
+            testQuestionService.findSubmissionQuestions(submission.getId())
+        );
     }
 
     public SubmissionFileView issueFileUrl(LoginUser actor, Long submissionId) {
