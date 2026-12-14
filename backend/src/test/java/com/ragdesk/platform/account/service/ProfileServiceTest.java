@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.sql.Timestamp;
 import java.time.Instant;
 
+import com.ragdesk.platform.account.AccountErrorCode;
+import com.ragdesk.platform.account.dto.ProfileUpdateRequest;
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.account.dto.MemberView;
 import com.ragdesk.platform.account.dto.ProfileRequest;
@@ -114,6 +116,38 @@ class ProfileServiceTest {
         Long id = jdbc.queryForObject("SELECT id FROM members WHERE subject = 'pf-me-2'", Long.class);
 
         assertThatThrownBy(() -> profileService.getMe(new LoginUser(id, Role.CLIENT)))
+            .isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.errorCode()).isEqualTo(CommonErrorCode.FORBIDDEN));
+    }
+
+    @Test
+    void updatesOnlySentFieldsAfterProfileIsComplete() {
+        Member member = newClient("pf-up-1");
+        LoginUser user = new LoginUser(member.getId(), Role.CLIENT);
+        profileService.completeProfile(user, REQUEST);
+
+        MemberView view = profileService.updateProfile(user, new ProfileUpdateRequest(null, "  새이름 ", null));
+
+        assertThat(view.name()).isEqualTo("새이름");            // 앞뒤 공백 제거
+        assertThat(view.email()).isEqualTo("new@example.com"); // 안 보낸 칸은 그대로
+        assertThat(view.phone()).isEqualTo("010-1234-5678");
+        assertThat(view.workspaceId()).isNotNull();
+    }
+
+    @Test
+    void updateBeforeProfileIsCompleteAsksForProfile() {
+        Member member = newClient("pf-up-2");
+
+        assertThatThrownBy(() -> profileService.updateProfile(
+            new LoginUser(member.getId(), Role.CLIENT), new ProfileUpdateRequest(null, "새이름", null)))
+            .isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.errorCode()).isEqualTo(AccountErrorCode.PROFILE_REQUIRED));
+    }
+
+    @Test
+    void adminCannotUpdateProfile() {
+        assertThatThrownBy(() -> profileService.updateProfile(
+            new LoginUser(1L, Role.ADMIN), new ProfileUpdateRequest(null, "새이름", null)))
             .isInstanceOfSatisfying(BusinessException.class,
                 e -> assertThat(e.errorCode()).isEqualTo(CommonErrorCode.FORBIDDEN));
     }
