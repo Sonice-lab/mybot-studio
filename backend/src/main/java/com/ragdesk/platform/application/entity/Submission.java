@@ -101,6 +101,10 @@ public class Submission {
         return submission;
     }
 
+    public void increaseQuestionRevision() {
+        this.questionRevision++;
+    }
+
     private static String normalizeContact(String value) {
         if (value == null) {
             return null;

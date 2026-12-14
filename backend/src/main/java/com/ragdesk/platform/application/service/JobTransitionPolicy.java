@@ -14,12 +14,20 @@ final class JobTransitionPolicy {
     static void requireGenerationTransition(
         ProductionJobStatus current, ProductionJobStatus target) {
         boolean allowed = switch (target) {
-            case GENERATING -> current == PAID || current == GENERATION_FAILED;
+            case GENERATING ->
+                current == PAID || current == GENERATION_FAILED || current == TEST_FAILED;
             case TESTING, GENERATION_FAILED -> current == GENERATING;
+            case INSPECTION, TEST_FAILED -> current == TESTING;
             default -> false;
         };
 
         if (!allowed) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    static void requireRetestTransition(ProductionJobStatus current) {
+        if (current != TEST_FAILED && current != INSPECTION) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
     }
