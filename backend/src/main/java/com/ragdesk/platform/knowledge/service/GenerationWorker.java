@@ -34,6 +34,7 @@ public class GenerationWorker {
     private final PdfTextExtractor pdfTextExtractor;
     private final SubmissionSourceService submissionSourceService;
     private final ChunkEmbeddingService chunkEmbeddingService;
+    private final AutoTestService autoTestService;
 
     public void run(Long runId) {
         process(runId, () -> extractPages(runId));
@@ -62,7 +63,10 @@ public class GenerationWorker {
             generationTx.finish(runId, (int) extracted.stream().filter(PageText::failed).count());
         } catch (RuntimeException e) {
             failQuietly(runId, e);
+            return;
         }
+        // 생성 성공(작업 TESTING) 뒤 자동 테스트 (#45). 테스트 오류는 생성 결과와 별개라 try 밖에서
+        autoTestService.runAfterGeneration(runId);
     }
 
     // 문서 단위 추출 실패는 #35 사유 이름을 그대로 실패 코드로 기록 (INVALID_PDF·TIMEOUT·STORAGE_READ_FAILED)

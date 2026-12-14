@@ -5,7 +5,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -81,5 +83,25 @@ class GenerationRunControllerTest {
                 .andExpect(jsonPath("$.data.items[0].finishedAt").exists())
                 .andExpect(jsonPath("$.data.items[0].errorCode").value("INTERRUPTED_BY_RESTART"))
                 .andExpect(jsonPath("$.data.nextCursor").value("next"));
+    }
+
+    @Test
+    void 생성_재시도는_202와_대기_중인_실행() throws Exception {
+        given(generationService.retryGeneration(any(), eq(100L))).willReturn(
+                new GenerationRunView("8", "4", GenerationRunStatus.QUEUED, null, null, null));
+
+        mockMvc.perform(as("ADMIN", post("/api/v1/production-jobs/100/generation-retry").with(csrf())))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.data.id").value("8"))
+                .andExpect(jsonPath("$.data.status").value("QUEUED"));
+    }
+
+    @Test
+    void 고객이면_재시도도_403이고_서비스를_부르지_않는다() throws Exception {
+        willThrow(new BusinessException(CommonErrorCode.FORBIDDEN)).given(accountService).requireActiveAdmin(any());
+
+        mockMvc.perform(as("CLIENT", post("/api/v1/production-jobs/100/generation-retry").with(csrf())))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(generationService);
     }
 }
