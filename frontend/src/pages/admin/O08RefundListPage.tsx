@@ -2,8 +2,8 @@
 // 상태·유형 필터는 주소(?status=&kind=)에 둠 → 대시보드 "환불 대기" 카드 링크로 바로 들어올 수 있음
 // 필터가 바뀌면 커서 없이 첫 페이지부터 (API 2장 "필터 변경 시 cursor 초기화")
 // 스타일: 화면 전용 CSS 없이 공통(index.css)만 사용
-import { useEffect, useState } from 'react';
-import { Link, generatePath, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { generatePath, Link, useSearchParams } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
@@ -11,12 +11,12 @@ import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import { refundApi } from '../../features/refund/refundApi';
 import {
-  KIND_LABELS,
-  STATUS_LABELS,
   formatDateTime,
   formatWon,
+  KIND_LABELS,
   kindLabel,
-  statusLabel,
+  STATUS_LABELS,
+  statusLabel
 } from '../../features/refund/refundFormat';
 import type { RefundView } from '../../features/refund/types';
 
@@ -58,9 +58,13 @@ export function O08RefundListPage() {
   const [state, setState] = useState<PageState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
   const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle');
+  // 목록 "세대" 번호. 필터·재시도로 첫 페이지를 새로 읽을 때마다 1 증가
+  // 더 보기 응답이 왔을 때 세대가 바뀌었으면 옛 필터의 응답이므로 버림 (리뷰 지적)
+  const generationRef = useRef(0);
 
   // 필터가 바뀌면 첫 페이지부터. 늦게 온 옛 필터의 응답은 버림
   useEffect(() => {
+    generationRef.current += 1;
     let cancelled = false;
     void (async () => {
       try {
@@ -101,6 +105,7 @@ export function O08RefundListPage() {
 
   const loadMore = async () => {
     if (state.status !== 'ready' || !state.nextCursor) return;
+    const generation = generationRef.current; // 누른 순간의 세대를 기억
     setMore('loading');
     try {
       const page = await refundApi.list({
@@ -108,6 +113,7 @@ export function O08RefundListPage() {
         kind,
         cursor: state.nextCursor,
       });
+      if (generationRef.current !== generation) return; // 그사이 필터가 바뀜 → 버림
       setState((prev) =>
         prev.status === 'ready'
           ? {
@@ -119,6 +125,7 @@ export function O08RefundListPage() {
       );
       setMore('idle');
     } catch {
+      if (generationRef.current !== generation) return;
       setMore('error');
     }
   };
@@ -178,9 +185,7 @@ export function O08RefundListPage() {
                   <th scope="col">사유</th>
                   <th scope="col">예상 금액</th>
                   <th scope="col">결제 건</th>
-                  <th scope="col">
-                    <span className="visually-hidden">상세</span>
-                  </th>
+                  <th scope="col">상세</th>
                 </tr>
               </thead>
               <tbody>
