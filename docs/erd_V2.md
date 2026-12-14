@@ -2,18 +2,19 @@
 
 | 항목 | 내용 |
 |---|---|
-| 버전 | v0.9 |
-| 작성일 | 2026-12-02 |
+| 버전 | v2 (2026-12-14, dev 구현 대조) |
+| 작성일 | 2026-12-02 (v0.9) / 개정 2026-12-14 |
+| 구현 기준 | `backend/src/main/resources/db/migration/V2__p0_schema.sql` (#22) — 31개 테이블 생성 완료 |
 | 기준 | prd_고정.md 및 순차 개정 문서 |
 | DB | MySQL 8.4 / Flyway, 로컬 Docker MySQL 8.4 / CI Testcontainers / 운영 RDS |
 
 ## 1. 설계 원칙
 
-회원·워크스페이스·챗봇으로 소유권을 추적한다. 운영자는 사전 등록된 Google issuer/sub로만 식별한다. 제작 상담방은 최초 제작 및 교체에서 재사용하며, 담당자는 상담방 단위로 지정한다. 결제·작업·운영 상태를 분리한다. 모든 금액은 KRW 정수, 시간은 UTC DATETIME(6), 표시·집계는 KST. 외부 호출은 DB 락 밖에서 수행한다. 아래 물리명 및 제약은 작성자 제안이며 실제 DDL 실행 검증 전이다.
+회원·워크스페이스·챗봇으로 소유권을 추적한다. 운영자는 사전 등록된 Google issuer/sub로만 식별한다. 제작 상담방은 최초 제작 및 교체에서 재사용하며, 담당자는 상담방 단위로 지정한다. 결제·작업·운영 상태를 분리한다. 모든 금액은 KRW 정수, 시간은 UTC DATETIME(6), 표시·집계는 KST. 외부 호출은 DB 락 밖에서 수행한다. 아래 물리명 및 제약은 Flyway `V2__p0_schema.sql`로 실제 생성되었으며(P0·P1 컬럼 포함, P1~P3 전용 테이블 3개 제외) 로컬 Docker MySQL 8.4와 CI Testcontainers MySQL 8.4에서 `ddl-auto: validate`로 엔티티와 일치 여부를 검사한다. 실제 DDL과의 차이·구현 규칙은 [부록 B](#부록-b-실제-ddl-및-엔티티-구현-현황-2026-12-14-dev-기준)를 본다.
 
 ## 2. 전체 ERD
 
-**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd_V2.md#8-주요-데이터-개념) · [시스템 아키텍처 · 4. 업무 모듈 설계](./architecture_V1.md#4-업무-모듈-설계)
+**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd_V3.md#8-주요-데이터-개념) · [시스템 아키텍처 · 4. 업무 모듈 설계](./architecture_V2.md#4-업무-모듈-설계)
 
 ```mermaid
 erDiagram
@@ -104,7 +105,7 @@ erDiagram
 | `support_rooms` | P0 (일부 확장 필드 P1) |
 | `support_messages` | P0 (일부 확장 필드 P1) |
 | `support_assignments` | P0 (일부 확장 필드 P1) |
-| `support_read_states` | P1 |
+| `support_read_states` | P1 (V2 미생성) |
 | `production_jobs` | P0 (일부 확장 필드 P1) |
 | `submissions` | P0 (일부 확장 필드 P1) |
 | `test_questions` | P0 (일부 확장 필드 P1) |
@@ -129,16 +130,16 @@ erDiagram
 | `refund_attempts` | P0 (일부 확장 필드 P1) |
 | `notifications` | P0 (일부 확장 필드 P1) |
 | `work_events` | P0 (일부 확장 필드 P1) |
-| `answer_cache` | P2 |
-| `deletion_tombstones` | P3 |
+| `answer_cache` | P2 (V2 미생성) |
+| `deletion_tombstones` | P3 (V2 미생성) |
 
 ## 4. 도메인별 테이블 명세 및 상세 ERD
 
-표기: `B` BIGINT, `I` INT, `S(n)` VARCHAR(n), `T` TEXT, `D` DATETIME(6), `J` JSON, `F` BOOLEAN, `H` BINARY(32). 모든 테이블의 `id B PK AUTO_INCREMENT`, `created_at D DEFAULT CURRENT_TIMESTAMP(6)` 공통(복합 PK 명시 테이블은 id 생략). `?`만 NULL 허용, 나머지 NOT NULL. 기본값 명시 없으면 애플리케이션 필수 입력. FK는 기본 RESTRICT, 탈퇴 삭제는 명시적 순서. 상태는 VARCHAR + Java Enum, DB CHECK 적용 검토. UK는 UNIQUE, IX는 INDEX. FK 컬럼 인덱스 필수. 변경 가능한 테이블에는 `updated_at D` 추가. P0 기본, P1/P2 표시 별도.
+표기: `B` BIGINT, `I` INT, `S(n)` VARCHAR(n), `T` TEXT, `D` DATETIME(6), `J` JSON, `F` BOOLEAN, `H` BINARY(32). 모든 테이블의 `id B PK AUTO_INCREMENT`, `created_at D DEFAULT CURRENT_TIMESTAMP(6)` 공통(복합 PK 명시 테이블은 id 생략). `?`만 NULL 허용, 나머지 NOT NULL. 기본값 명시 없으면 애플리케이션 필수 입력. FK는 기본 RESTRICT, 탈퇴 삭제는 명시적 순서. 상태는 VARCHAR + Java Enum, DB CHECK 적용 검토. UK는 UNIQUE, IX는 INDEX. FK 컬럼 인덱스 필수. 변경 가능한 테이블에는 `updated_at D` 추가(구현: `DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)`로 DB가 자동 갱신, 불변 테이블 8개는 제외 — 부록 B.2). P0 기본, P1/P2 표시 별도.
 
 ### 4.1 `members` — ACC
 
-**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec_V1.md#21-계정) · [화면 설계서 · 4. 비회원 및 계정 화면](./screens.md#4-비회원-및-계정-화면)
+**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec_V2.md#21-계정) · [화면 설계서 · 4. 비회원 및 계정 화면](./screens.md#4-비회원-및-계정-화면)
 
 | 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
 |---|---|---|---|---|
@@ -250,7 +251,7 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 
 ### 4.8 `production_jobs` — APP/REP
 
-**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec_V1.md#22-신청자료) · [API 명세서 · 5. 제작·자료·견적 API](api_V1.md#5-제작자료견적-api)
+**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec_V2.md#22-신청자료) · [API 명세서 · 5. 제작·자료·견적 API](api_V2.md#5-제작자료견적-api)
 
 | 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
 |---|---|---|---|---|
@@ -308,7 +309,7 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 
 ### 4.11 `quotes` — QUO
 
-**관련 문서** · [기능명세서 · 2.3 견적](./functional-spec_V1.md#23-견적) · [API 명세서 · 5. 제작·자료·견적 API](api_V1.md#5-제작자료견적-api)
+**관련 문서** · [기능명세서 · 2.3 견적](./functional-spec_V2.md#23-견적) · [API 명세서 · 5. 제작·자료·견적 API](api_V2.md#5-제작자료견적-api)
 
 | 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
 |---|---|---|---|---|
@@ -380,7 +381,7 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 
 ### 4.15 `knowledge_versions` — GEN
 
-**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec_V1.md#25-rag-생성검수) · [시스템 아키텍처 · 7. RAG 시스템 구조](./architecture_V1.md#7-rag-시스템-구조) · [보안 정책 · 8. PDF 및 RAG 보안](./security-policy_V1.md#8-pdf-및-rag-보안)
+**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec_V2.md#25-rag-생성검수) · [시스템 아키텍처 · 7. RAG 시스템 구조](./architecture_V2.md#7-rag-시스템-구조) · [보안 정책 · 8. PDF 및 RAG 보안](./security-policy_V2.md#8-pdf-및-rag-보안)
 
 | 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
 |---|---|---|---|---|
@@ -566,7 +567,7 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 
 ### 4.26 `question_outcomes` — STAT
 
-**관련 문서** · [기능명세서 · 2.12 통계](./functional-spec_V1.md#212-통계) · [상세설계서 · 13. 알림 및 통계](./detailed-design_V1.md#13-알림-및-통계)
+**관련 문서** · [기능명세서 · 2.12 통계](./functional-spec_V2.md#212-통계) · [상세설계서 · 13. 알림 및 통계](./detailed-design_V2.md#13-알림-및-통계)
 
 | 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
 |---|---|---|---|---|
@@ -634,7 +635,7 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 
 ### 4.30 `notifications` — NOT
 
-**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec_V1.md#211-알림) · [상세설계서 · 13. 알림 및 통계](./detailed-design_V1.md#13-알림-및-통계)
+**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec_V2.md#211-알림) · [상세설계서 · 13. 알림 및 통계](./detailed-design_V2.md#13-알림-및-통계)
 
 | 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
 |---|---|---|---|---|
@@ -675,7 +676,9 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 | `SUBMISSION_RECEIVED` | 고객의 자료 제출 또는 재제출 성공 | #34 |
 | `REVISION_REQUESTED` | 운영자의 자료 보완 요청 성공 | #34 |
 | `JOB_CANCELED` | 결제 전 신청 취소 성공 | #34 |
-| `QUOTE_REGISTERED` | 검토한 제출본에 대한 견적 등록 성공 | #37 |
+| `QUOTE_REGISTERED` | 검토한 제출본에 대한 견적 등록 성공 | #37 (미구현, 조회 목록에만 포함) |
+
+> 구현 현황(2026-12-14 dev): 위 5종 중 `QUOTE_REGISTERED`를 뺀 4종을 `WorkEvent` 정적 생성 메서드가 기록한다. 이 밖에 제작 신청 때 `JOB_APPLIED`(event_key `job-applied:{jobId}`)를 기록하지만 업무 카드 조회 대상(`WorkEventQueryService.CARD_EVENT_TYPES`)에는 넣지 않는다. 현재 event_key 형식: `SUBMISSION_REQUESTED:job:{jobId}`, `SUBMISSION_RECEIVED:submission:{submissionId}…`, `REVISION_REQUESTED:submission:{submissionId}…`, `JOB_CANCELED:job:{jobId}`.
 
 - 업무 상태 변경과 이력 저장은 동일 트랜잭션에서 처리합니다.
 - 제출과 재제출은 `SUBMISSION_RECEIVED`로 기록하고, 제출본 버전은 `submissions`에서 관리합니다.
@@ -686,7 +689,7 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 
 ### 4.32 `answer_cache (P2)` — CACHE
 
-**관련 문서** · [기능명세서 · 2.13 캐시](./functional-spec_V1.md#213-캐시) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design_V1.md#12-위젯pdf-교체캐시)
+**관련 문서** · [기능명세서 · 2.13 캐시](./functional-spec_V2.md#213-캐시) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design_V2.md#12-위젯pdf-교체캐시)
 
 | 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
 |---|---|---|---|---|
@@ -752,7 +755,7 @@ erDiagram
 
 ## 5. 상태 코드 (물리 코드 제안)
 
-**관련 문서** · [PRD · 2.2 챗봇 제작 흐름](./prd_V2.md#22-챗봇-제작-흐름) · [업무 규칙 · 4. 상태 전이 설계 (논리 상태)](./business-rules.md#4-상태-전이-설계-논리-상태) · [화면 설계서 · 10. 상태별 버튼 및 접근 제한](./screens.md#10-상태별-버튼-및-접근-제한)
+**관련 문서** · [PRD · 2.2 챗봇 제작 흐름](./prd_V3.md#22-챗봇-제작-흐름) · [업무 규칙 · 4. 상태 전이 설계 (논리 상태)](./business-rules_V1.md#4-상태-전이-설계-논리-상태) · [화면 설계서 · 10. 상태별 버튼 및 접근 제한](./screens.md#10-상태별-버튼-및-접근-제한)
 
 | 대상 | 코드 |
 |---|---|
@@ -776,17 +779,17 @@ erDiagram
 
 ## 6. 데이터 무결성 및 제약조건
 
-FK RESTRICT 기본, 명시적 삭제. 업무별 UK와 행 잠금 유지. CHECK는 MySQL 실제 적용 검증 후 확정. 동일 소유자·버전 교차 FK는 서비스 검증 필수.
+FK RESTRICT 기본, 명시적 삭제. 업무별 UK와 행 잠금 유지. CHECK는 V2에서 실제 적용했다(금액 양수·환불액 범위·지갑 음수 금지·슬롯 값 1·문의처 둘 중 하나·강제 인계 사유 등, 부록 B.3). 상태 컬럼에는 DB CHECK를 두지 않고 Java Enum으로만 검증한다. 동일 소유자·버전 교차 FK는 서비스 검증 필수.
 
 ## 7. 트랜잭션과 동시성
 
-**관련 문서** · [시스템 아키텍처 · 9. 동시성 및 데이터 무결성](./architecture_V1.md#9-동시성-및-데이터-무결성) · [상세설계서 · 16. 트랜잭션 및 잠금 순서](./detailed-design_V1.md#16-트랜잭션-및-잠금-순서) · [개발 컨벤션 · 4. 백엔드 개발 규칙](./conventions_V1.md#4-백엔드-개발-규칙)
+**관련 문서** · [시스템 아키텍처 · 9. 동시성 및 데이터 무결성](./architecture_V2.md#9-동시성-및-데이터-무결성) · [상세설계서 · 16. 트랜잭션 및 잠금 순서](./detailed-design_V2.md#16-트랜잭션-및-잠금-순서) · [개발 컨벤션 · 4. 백엔드 개발 규칙](./conventions_V2.md#4-백엔드-개발-규칙)
 
 공통 락 순서 제안: workspace(탈퇴/생성 시) → bot → support_room → production_job → quote → payment_order → payment → refund_request → refund_item → wallet → lot(id 오름차순) → reservation. 필요한 행만 잠그고 역순 획득 금지. 상담 메시지만 처리할 때는 room만 잠그며 bot/job 추가 접근이 필요한 업무는 처음부터 순서를 준수한다. 외부 PG/AI/S3 호출 중 락 금지. 데드락은 짧은 제한 재시도 및 멱등키 재사용. MySQL 통합 테스트 필수.
 
 ### 7.1 최초 상담 담당자 / 인계
 
-**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec_V1.md#210-상담) · [보안 정책 · 7. 상담 WebSocket/STOMP](./security-policy_V1.md#7-상담-websocketstomp)
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec_V2.md#210-상담) · [보안 정책 · 7. 상담 WebSocket/STOMP](./security-policy_V2.md#7-상담-websocketstomp)
 
 1. 인증·방 접근 검증, room SELECT FOR UPDATE.
 2. 일반 문의 CLOSED이면 거절. 담당자 NULL이면 최초 성공 조작과 동일 트랜잭션에서 ADMIN ID 지정 및 이력 삽입. 기존 담당자가 다르면 409 후보(상세 API에서 확정).
@@ -797,25 +800,25 @@ FK RESTRICT 기본, 명시적 삭제. 업무별 UK와 행 잠금 유지. CHECK�
 
 ### 7.2 견적 및 결제
 
-**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec_V1.md#24-결제) · [상세설계서 · 6. 결제 및 PG 연동](./detailed-design_V1.md#6-결제-및-pg-연동) · [시스템 아키텍처 · 6.1 제작 및 결제](./architecture_V1.md#61-제작-및-결제)
+**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec_V2.md#24-결제) · [상세설계서 · 6. 결제 및 PG 연동](./detailed-design_V2.md#6-결제-및-pg-연동) · [시스템 아키텍처 · 6.1 제작 및 결제](./architecture_V2.md#61-제작-및-결제)
 
 유효 견적 동의 및 7일 이내 주문 생성, 주문 expires_at=시작+30분. 작업/견적 락으로 최신 여부 및 진행 주문 검증. PG 콜백·웹훅은 서버 조회 결과로만 확정. 금액·통화·대상 불일치 거절. 주문/결제 UK로 중복 방지. 확정과 생성 작업 등록 또는 충전 lot/원장 반영 동일 트랜잭션. 주문 만료 이후 신규 시도 차단, UNKNOWN 유지 후 대조. 포트원 V2 수동 승인(기술 검증 조건), 유효시간 내 서버 승인 처리 확정 시각 기준; 예외 늦은 결제 미반영 및 운영자 승인 후 전액 환불(반려 불가), 환불 완료 전 동일 작업·동일 챗봇 충전 재결제 차단. 충전 주문도 최초 환불 차단과 경합하므로 환불 신청 전 진행 중 충전의 PG 결과를 정산 대상으로 대조해야 함(세부 API 검토).
 
 ### 7.3 토큰 예약·확정
 
-**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec_V1.md#28-토큰) · [시스템 아키텍처 · 9.1 토큰 및 환불 구조](./architecture_V1.md#91-토큰-및-환불-구조)
+**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec_V2.md#28-토큰) · [시스템 아키텍처 · 9.1 토큰 및 환불 구조](./architecture_V2.md#91-토큰-및-환불-구조)
 
 bot/wallet 락에서 운영 가능 여부와 잔액 확인, 활성 지식/설정 ID 고정, 기본 lot 먼저 유료 FIFO(생성시각,id). 잠긴 lot 제외. available은 환불 잠금분을 포함한 미사용·미예약 잔량으로 정의하며 실제 사용 가능량은 잠긴 lot 제외 합계. wallet/lot 합 일치, 예약 시 available -1, reserved +1, 확정 reserved -1 및 used +1, 반환 reserved -1 및 available +1. 모든 변경 원장과 동일 트랜잭션. bot_id+request_key 유일, 양쪽 테이블 bot 락 검사. AI 외부 호출 후 예약 상태 및 만료 검증, 정상 답변만 확정. 만료 회수와 늦은 답변 경쟁에서 한쪽만 성공. 1분 회수 스케줄러, 예약 90초, 개별 AI 호출 30초, 전체 요청 60초. 최종 결과 기록도 같은 트랜잭션, 부족은 별도 결과 1건. 인증/입력/빈도/동시 제한 거절은 집계 제외. 기본 100은 grant_key=bot ID 기반 고정값, 충전은 payment ID 기반 고정값. 교체 승인 추가 지급 없음.
 
 ### 7.4 환불
 
-**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec_V1.md#29-환불) · [상세설계서 · 11. 환불 및 정산](./detailed-design_V1.md#11-환불-및-정산) · [보안 정책 · 9. 결제·토큰·환불 보안](./security-policy_V1.md#9-결제토큰환불-보안)
+**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec_V2.md#29-환불) · [상세설계서 · 11. 환불 및 정산](./detailed-design_V2.md#11-환불-및-정산) · [보안 정책 · 9. 결제·토큰·환불 보안](./security-policy_V2.md#9-결제토큰환불-보안)
 
 최초 제작 환불 접수 트랜잭션에서 bot.refund_block=true, 신규 질문/충전/교체/일반 환불 차단. 기존 예약 및 접수 전 미확정 충전 주문 결과 확정 후 성공 충전분까지 포함하여 환불 대상 스냅샷 확정. 최초 환불 정산 대상은 최초 제작비 전액, 미환불 유료 잔여 토큰 비례액, 진행 중 결제 완료·미완료 교체 비용의 미환불 전액이다. 과거 정상 완료 교체 제외. 기존 예약·충전/교체 주문·진행 환불·지연 결제 취소 결과를 확정하고 성공 환불분 제외. PG 실행 시작 TX에서 미결제 교체 CANCELED, 결제 완료 미완료 교체 REFUNDING(해당 비용 환불 성공 시 REFUNDED), 과거 COMPLETED 유지. 신규 일반 환불만 차단하며 정산에 필요한 기존 PG 대조 및 지연 결제 운영자 승인 환불/확정 실패 재시도는 허용한다. 유료 lot별 내림(실결제액×잔여/최초 수량), 미환불액 상한. 기본 회수는 현금 환불 없음. 일반 토큰 환불은 전체 미사용 lot만 잠금, 예약 존재 시 제한 제안. 교체 환불은 해당 교체 결제만, 기존 봇·지갑 유지. 자동 제작 불가 등록은 job 상태와 request_key로 한 번만; PG 시작 전 판정 철회만 허용, 일반 반려/취소 불가. 승인과 철회는 동일 행 락. 항목별 PROCESSING을 먼저 커밋 후 PG 호출, 결과 대조 후 SUCCEEDED 확정 및 원장/결제 반영. 성공 건 재실행 금지, UNKNOWN은 조회 후 확정 실패인 경우만 재시도. 모든 대상 성공 시 전체 완료. 일부 실패는 PARTIAL 및 차단 유지. 최초 환불 완료 후 REVOKED 및 기본 회수, 반려/정상 철회 시 기존 수동 상태 유지하며 차단 해제. 일반 환불 확정 실패 시 잠금 해제 및 기존 요청 종료, 새 요청에서 재검증. 기존 실패 항목 retry 금지. PG 부분 취소 지원 확인 필요.
 
 ### 7.5 지식 버전·캐시
 
-**관련 문서** · [기능명세서 · 2.7 PDF 교체](./functional-spec_V1.md#27-pdf-교체) · [시스템 아키텍처 · 7.3 지식 버전 전환 (P1 교체)](./architecture_V1.md#73-지식-버전-전환-p1-교체)
+**관련 문서** · [기능명세서 · 2.7 PDF 교체](./functional-spec_V2.md#27-pdf-교체) · [시스템 아키텍처 · 7.3 지식 버전 전환 (P1 교체)](./architecture_V2.md#73-지식-버전-전환-p1-교체)
 
 후보 버전과 설정의 최신 자동 테스트 통과 확인 후 bot 활성 포인터 원자 변경. 교체 승인 시 bot 락 아래 최신 운영 표시 설정(siteName/contactText/contactUrl/botName/color/welcomeMessage)과 검수 후보 검색 설정을 병합한 새 불변 revision을 생성하고 활성 지식·설정 포인터를 원자 전환한다. 검색 설정 변경 시 재테스트, 표시값만 변경 시 기존 검색 테스트 유효.. 이전 버전 보존, 진행 요청은 예약에 고정한 버전/설정으로 완료. 새 요청은 새 포인터 사용. 공개 ID 및 지갑 유지. 최초 승인과 기본 지급 원자 처리. 설정 수정은 불변 revision 추가 후 포인터 교체. P2 캐시 키 bot/version/setting/HMAC 정규화 질문(키 관리 별도 검증), 7일 TTL, 독립 첫 질문만. 이전 버전 캐시를 새 요청에 사용하지 않음. 캐시 저장 시 현재 포인터 재검증하여 전환 뒤 구 캐시 생성 방지. 인증/제한/잔액 우회 금지, 정상 캐시도 1개 차감. 개인정보 가능 답변 제외. P0 맥락은 React 메모리 최근 5쌍, 접기 유지, 새로고침/새 대화 초기화, 서버 DB·로그 원문 없음.
 
@@ -888,19 +891,29 @@ bot/wallet 락에서 운영 가능 여부와 잔액 확인, 활성 지식/설정
 
 ## 9. 데이터 보존 및 탈퇴 처리
 
-**관련 문서** · [보안 정책 · 10. 데이터 보존·탈퇴 (탈퇴 및 데이터 보존)](./security-policy_V1.md#10-데이터-보존탈퇴-탈퇴-및-데이터-보존) · [업무 규칙 · 2.15 데이터 보관](./business-rules.md#215-데이터-보관)
+**관련 문서** · [보안 정책 · 10. 데이터 보존·탈퇴 (탈퇴 및 데이터 보존)](./security-policy_V2.md#10-데이터-보존탈퇴-탈퇴-및-데이터-보존) · [업무 규칙 · 2.15 데이터 보관](./business-rules_V1.md#215-데이터-보관)
 
 8장 보존 기준 적용. 탈퇴 P1과 삭제 자동화 P3를 분리한다. 법정 보존·재가입·백업 재삭제 물리 구현 미확정.
 
 ## 10. Flyway 및 마이그레이션
 
-**관련 문서** · [기술 스택 · 4. 데이터베이스](./tech-stack_V1.md#4-데이터베이스) · [개발 컨벤션 · 7. DB 및 개발 환경](./conventions_V1.md#7-db-및-개발-환경)
+**관련 문서** · [기술 스택 · 4. 데이터베이스](./tech-stack_V2.md#4-데이터베이스) · [개발 컨벤션 · 7. DB 및 개발 환경](./conventions_V2.md#7-db-및-개발-환경)
 
-MySQL 8.4 기준, 순환 FK는 후속 ALTER. 실제 DDL은 ERD 검토 후 별도 작성.
+MySQL 8.4 기준, 순환 FK는 후속 ALTER.
+
+| 파일 | 내용 | 적용 환경 |
+|---|---|---|
+| `db/migration/V1__init.sql` | 빈 초기 마이그레이션 | 전체 |
+| `db/migration/V2__p0_schema.sql` | P0 스키마 31개 테이블(#22) + 순환 FK 5개 ALTER | 전체 |
+| `db/seed/local/R__local_seed_members.sql` | 개발용 가상 회원 5명·워크스페이스 2개(반복 실행 시드, issuer `local-seed`) | `local` 프로파일만 |
+
+- `application.yml`: `spring.flyway.locations=classpath:db/migration`, `spring.jpa.hibernate.ddl-auto=validate`, `hibernate.jdbc.time_zone=UTC`.
+- `application-local.yml`만 `classpath:db/seed/local`을 추가한다. 운영(`prod`)·테스트에는 시드가 없다.
+- 적용된 마이그레이션은 고치지 않고 `V3__…`부터 새 버전으로 추가한다. P1 테이블(`support_read_states`)·P2(`answer_cache`)·P3(`deletion_tombstones`)는 해당 기능 착수 시 새 버전으로 만든다.
 
 ## 11. 기능 추적 및 검증
 
-**관련 문서** · [PRD · 5. 완료 기준](./prd_V2.md#5-완료-기준) · [API 명세서 · 16. 기능·화면·업무 규칙 추적](api_V1.md#16-기능화면업무-규칙-추적) · [보안 정책 · 12. 보안 검증 및 추적](./security-policy_V1.md#12-보안-검증-및-추적)
+**관련 문서** · [PRD · 5. 완료 기준](./prd_V3.md#5-완료-기준) · [API 명세서 · 16. 기능·화면·업무 규칙 추적](api_V2.md#16-기능화면업무-규칙-추적) · [보안 정책 · 12. 보안 검증 및 추적](./security-policy_V2.md#12-보안-검증-및-추적)
 
 | 기능 그룹 | 테이블 | 검증 |
 |---|---|---|
@@ -916,23 +929,25 @@ MySQL 8.4 기준, 순환 FK는 후속 ALTER. 실제 DDL은 ERD 검토 후 별도
 | F-CACHE | answer_cache | AC53,61 |
 | F-OPS | 전체, deletion_tombstones | AC32,34,35,54,55,68 |
 
-P0 우선: 일반 문의/읽음 P1, 교체·설정 UI P1(기본 설정 스냅샷 테이블 P0), 통계 차트 P1(결과 저장 P0), 캐시 P2. DDL 및 Flyway는 승인 후 작성. 테스트 필수: 동시 최초 응답/인계 경합, 마지막 토큰 동시 예약, 예약 만료/확정, 환불/충전/질문 경합, 중복 웹훅, 부분 환불 실패, 버전 교체 중 질문, 소유권 우회, 복원 후 탈퇴 재삭제. 실제 DB·PG·STOMP·Mermaid 렌더링은 미검증. 테이블명·물리 타입·락 순서·상태 코드·tombstone은 작성자 설계 제안이며 팀 승인 필요.
+P0 우선: 일반 문의/읽음 P1, 교체·설정 UI P1(기본 설정 스냅샷 테이블 P0), 통계 차트 P1(결과 저장 P0), 캐시 P2. DDL 및 Flyway는 V2(#22)로 작성 완료. 테스트 필수: 동시 최초 응답/인계 경합, 마지막 토큰 동시 예약, 예약 만료/확정, 환불/충전/질문 경합, 중복 웹훅, 부분 환불 실패, 버전 교체 중 질문, 소유권 우회, 복원 후 탈퇴 재삭제. 실제 DB 스키마·잠금·FULLTEXT는 Testcontainers MySQL 8.4 통합 테스트로 일부 검증됨(부록 B.5). PG·Mermaid 렌더링은 미검증. 테이블명·물리 타입·락 순서·상태 코드·tombstone은 작성자 설계 제안이며 팀 승인 필요.
 
 
 
 ## 12. 미결정 사항 및 기술 검증
 
-- C-12 JWT 저장·회전·폐기 및 신규 인증 테이블: 보안 회의 대기.
+- ~~C-12 JWT 저장·회전·폐기 및 신규 인증 테이블: 보안 회의 대기.~~ → **결정·적용**: 부록 JWT의 `member_auth_sessions`를 V2에서 생성(#10). 1차 구현은 회전 없는 단순 갱신이며 회전·폐기는 P1 #66.
 - C-13 요청 키 보존, C-14 법적 보존, C-15 캐시 개인정보·경합: 미결정.
-- PG 수동 승인·부분 취소, 벡터 모델/차원, CHECK·복합 FK·인덱스 및 DDL 검증 필요.
-- 신규 탈퇴 필드 및 일반방 슬롯은 구현 제안이며 실제 DDL 전 검토한다.
-- `work_events.event_key`: UK가 있으므로 동일 조작의 재시도는 중복 이력을 만들지 않고 별개의 재제출은 각각 기록할 수 있도록 이벤트별 키 생성과 중복 처리 규칙을 쓰기 구현(#34·#37) 전에 확정한다.
+- PG 수동 승인·부분 취소는 미검증. 벡터 모델/차원은 확정(Voyage `voyage-4`, 1024차원, float32 little-endian BLOB — 부록 B.4). CHECK·인덱스는 V2에 적용, 복합 FK는 쓰지 않고 서비스 검증으로 유지.
+- 신규 탈퇴 필드(`withdrawal_requested_at`·`withdrawn_at`·`remaining_token_waiver_at`)와 일반방 슬롯(`general_open_slot`)은 P1 컬럼으로 V2에 이미 생성됨. 기능 구현은 P1.
+- `work_events.event_key`: UK가 있으므로 동일 조작의 재시도는 중복 이력을 만들지 않고 별개의 재제출은 각각 기록할 수 있도록 이벤트별 키 생성과 중복 처리 규칙을 쓰기 구현 시 확정한다. 자료 제출 요청·보완 요청·제출·취소(#34)는 구현됨, 견적(#37)은 미구현.
 - `work_events` 조회 인덱스: 기존 IX(job_id,id)를 유지한 채 업무 카드 이력의 `created_at DESC, id DESC` 페이지 분할(production_jobs.room_id 조인)을 적용하므로 실제 조회 쿼리의 실행 계획을 확인한다.
+- 충전 주문은 `quote_id`가 NULL이라 `uk_payment_orders_quote_id_pending_slot`로 진행 주문 중복이 막히지 않는다(DDL 주석). 결제 구현(#38) 때 챗봇 잠금 아래 서비스 검사로 막거나 별도 키를 추가한다.
 
 ## 13. 변경 이력
 
 - v0.9: 인터뷰 1~9 A 반영. 기존 33개 테이블 유지, 상세 컬럼 표 및 FK 관계 확장, 최신 정책 통합. 기존 원문은 누적 이관 목록에 보존.
 - v1 (2026-12-08): 4.31 `work_events`에 업무 카드 이력 유형 5종과 저장 규칙 추가, 12장에 `event_key` 규칙·조회 실행 계획 확인 항목 추가. 컬럼·제약 변경 없음(V2__p0_schema.sql과 일치 확인).
+- v2 (2026-12-14): dev 최신 코드 대조. 머리말·1장·3장·6장·10장·11장·12장을 실제 Flyway 적용 상태로 갱신, 부록 B(실제 DDL·엔티티 구현 현황) 추가. 4장 컬럼 표는 V2 DDL과 컬럼명·자료형·NULL이 모두 일치해 변경 없음(차이는 변경 가능한 테이블의 `updated_at`뿐이며 4장 표기 규칙에 이미 포함).
 
 ## 부록. JWT 인증 데이터 계약
 
@@ -949,6 +964,93 @@ C-12의 토큰 회전·폐기 및 이전 로그인 무효화를 위한 물리 �
 | `expires_at` | DATETIME(6) | N | UTC 절대 만료 시각. `created_at`부터 7일 |
 | `revoked_at` | DATETIME(6) | Y | UTC 폐기 시각. NULL은 폐기 기록 없음 |
 
-회원 행을 먼저 잠그는 순서로 새 로그인·갱신·폐기를 직렬화한다. 새 로그인은 현재 인증 행의 식별자·해시·기간을 교체하고 폐기 시각을 초기화한다. 갱신은 잠금 안에서 현재 해시와 만료·폐기 상태를 재검사하고 해시만 교체한다. 폐기는 현재 인증 식별자가 일치하는 행에만 기록한다. Access Token 원문과 Refresh Token 원문은 DB에 저장하지 않는다. DDL 실행과 경합 검증은 구현 단계에서 수행한다.
+회원 행을 먼저 잠그는 순서로 새 로그인·갱신·폐기를 직렬화한다. 새 로그인은 현재 인증 행의 식별자·해시·기간을 교체하고 폐기 시각을 초기화한다. 갱신은 잠금 안에서 현재 해시와 만료·폐기 상태를 재검사하고 해시만 교체한다. 폐기는 현재 인증 식별자가 일치하는 행에만 기록한다. Access Token 원문과 Refresh Token 원문은 DB에 저장하지 않는다. DDL은 V2에서 생성했고(복합 PK 대신 `member_id` PK, `updated_at` 없음), 첫 로그인 동시 요청 경합은 `LoginSessionService`가 회원 행을 먼저 잠가 직렬화한다(#10, `LoginSessionServiceTest`). 1차 구현은 갱신 때 해시를 교체하지 않는 단순 갱신이며, 회전·로그아웃 시 폐기 기록은 P1 #66이다.
 
-[JWT 적용 기준](./security-policy_V1.md#부록-jwt-인증-적용-기준)
+[JWT 적용 기준](./security-policy_V2.md#부록-jwt-인증-적용-기준)
+
+---
+
+## 부록 B. 실제 DDL 및 엔티티 구현 현황 (2026-12-14 dev 기준)
+
+> 대상 코드: `backend/src/main/resources/db/migration/V2__p0_schema.sql`, 모듈별 `entity` 패키지. 본문 4장 표와 다른 점·본문에 없던 구현 규칙만 적는다.
+
+### B.1 생성된 테이블
+
+- V2가 만든 테이블은 31개다: 본문 4장 33개 중 `support_read_states`(P1)·`answer_cache`(P2)·`deletion_tombstones`(P3)를 빼고, JWT 부록의 `member_auth_sessions`를 더했다.
+- 컬럼명·자료형·NULL 허용은 본문 4장과 모두 같다. P1 표시 컬럼(`members.withdrawal_*`, `support_rooms.*_read_seq`·`general_open_slot`)도 이미 생성돼 있다.
+- 테이블 기본 설정: `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`.
+
+### B.2 공통 구현 규칙
+
+| 규칙 | 구현 |
+|---|---|
+| `created_at` | `DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)` (UTC) |
+| `updated_at` | 변경 가능한 23개 테이블에 `DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)` — DB가 자동 갱신 |
+| 불변 테이블 (`updated_at` 없음) | `support_messages`, `support_assignments`, `work_events`, `token_ledger`, `bot_settings`, `chunks`, `test_results`, `member_auth_sessions` |
+| 대소문자 구분 컬럼 | 공개 ID·요청 키·중복 방지 키·외부 식별자는 `COLLATE utf8mb4_bin`: `members.issuer/subject`, `notifications.event_key`, `bots.public_id`, `bot_origins.origin`, `support_messages.client_message_id`, `work_events.event_key`, `submissions.object_key`, `payment_orders.pg_payment_id`, `payments.pg_transaction_id`, `pg_events.provider_event_key`, `token_lots.grant_key`, `token_reservations.request_key`, `token_ledger.event_key`, `question_outcomes.request_key`, `refund_requests.request_key`, `refund_items.execution_key`, `refund_attempts.pg_cancel_id` |
+| 이름 규칙 | `fk_테이블_컬럼`, `uk_테이블_컬럼들`, `ix_테이블_컬럼들`, `ck_테이블_내용`, FULLTEXT는 `ft_chunks_content` |
+| FK | 모두 기본 RESTRICT (CASCADE·SET NULL 없음) |
+| 순환 FK | 파일 끝 ALTER 5개: `bots.active_version_id`, `bots.active_setting_id`, `production_jobs.current_submission_id`, `current_quote_id`, `paid_payment_id` |
+| 상태 컬럼 | VARCHAR + Java Enum, DB CHECK 없음 |
+| 테이블 주인(리뷰 담당) | DDL 머리 주석에 기록 — 박준형: members·workspaces·member_auth_sessions·token_*·refund_* / 이수현: support_*·production_jobs·submissions·quotes·work_events·payment_* / 이용희: bots·bot_*·knowledge_versions·chunks·generation_runs·test_*·question_outcomes / 김도현: notifications |
+
+### B.3 CHECK 제약 (실제 적용)
+
+| 이름 | 조건 |
+|---|---|
+| `ck_bot_settings_contact`, `ck_submissions_contact` | 문의처 텍스트·URL 중 하나 이상 |
+| `ck_token_wallets_non_negative` | `available >= 0 AND reserved >= 0` |
+| `ck_support_rooms_general_open_slot` | NULL 또는 1 |
+| `ck_support_assignments_forced_reason` | 강제 인계면 사유 필수 |
+| `ck_production_jobs_open_slot`, `ck_payment_orders_pending_slot`, `ck_generation_runs_running_slot`, `ck_test_runs_running_slot` | NULL 또는 1 (진행 중 슬롯) |
+| `ck_quotes_amount_positive` | `amount > 0` |
+| `ck_payments_refunded_amount` | `0 <= refunded_amount <= amount` |
+
+### B.4 저장 형식 결정
+
+- `chunks.embedding`: float32 배열을 **little-endian** 바이트로 저장(`knowledge.embedding.EmbeddingCodec`). 길이 = 차원 × 4. 현재 모델 Voyage `voyage-4`, 1024차원. 모델·차원은 `knowledge_versions`에 기록하고 다르면 저장·검색하지 않는다(`EMBEDDING_MODEL_MISMATCH`).
+- `chunks.content`: `FULLTEXT ... WITH PARSER ngram` (ngram_token_size 기본 2).
+- `knowledge_versions.chunk_config`: 생성 시점의 `rag.chunk.size`(800)·`overlap`(100)을 고정 기록.
+- `submissions.object_key`: 서버가 만든 `submissions/<UUID>.pdf`만 허용(`FileStorageKeys`가 빈 구간·`.`·`..`·역슬래시·NUL 거절).
+- `member_auth_sessions.session_id`: BINARY(16), Access Token의 `sid` 클레임에는 base64url 문자열로 넣는다. `refresh_token_hash`: Refresh Token(43자 base64url) 원문의 SHA-256.
+
+### B.5 JPA 엔티티 매핑 현황
+
+| 상태 | 테이블 (엔티티) |
+|---|---|
+| 매핑 완료 (26개) | members(Member), member_auth_sessions(MemberAuthSession), workspaces(Workspace), notifications(Notification), bots(Bot), bot_settings(BotSetting), bot_origins(BotOrigin), token_wallets·token_lots·token_reservations·token_ledger(Token*), support_rooms·support_messages·support_assignments(Support*), production_jobs(ProductionJob), submissions(Submission), work_events(WorkEvent), test_questions(TestQuestion), knowledge_versions(KnowledgeVersion), chunks(Chunk), generation_runs(GenerationRun), test_runs(TestRun), test_results(TestResult), refund_requests·refund_items·refund_attempts(Refund*) |
+| 빈 클래스 (5개, `@Entity` 없음) | quotes(`application.entity.Quote`), payment_orders(`payment.entity.PaymentOrder`), payments(`Payment`), pg_events(`PgEvent`), question_outcomes(`statistics.entity.QuestionOutcome`) |
+
+- 매핑하지 않은 테이블은 다른 모듈이 읽기 전용 SQL로만 읽는다: `ProductionPaymentQueryService`(payment_orders·payments 요약), `ProductionJobQueryRepository`(제작 상세의 견적·주문·환불 상태 요약), `AdminDashboardQueryService`(통계 예외, NamedParameterJdbcTemplate).
+- `ddl-auto: validate`라 빈 클래스에 `@Entity`를 붙일 때는 컬럼 매핑을 DDL과 맞춰야 서버·테스트가 뜬다.
+
+### B.6 상태·유형 코드 실제 값
+
+본문 5장 표와 같다. 본문에 없던 코드만 추가로 적는다.
+
+| 대상 | 실제 코드 (Java) |
+|---|---|
+| 제작 작업 유형 `production_jobs.kind` | `INITIAL` (문자열, 교체 `REPLACEMENT`는 P1) |
+| 상담방 유형 | `PRODUCTION`, `GENERAL` (`SupportRoomType`) |
+| 토큰 묶음 | `BASIC`, `PAID` (`TokenLotKind`) |
+| 토큰 원장 | `BASIC_GRANT`, `PURCHASE_GRANT`, `RESERVE`, `CONFIRM`, `RETURN` (`TokenLedgerKind`) |
+| 테스트 질문 | `CUSTOMER`, `OUTSIDE` (`TestQuestionKind`) |
+| 테스트 판정 | `EXPECTED_PAGE_MATCH`, `EXPECTED_PAGE_MISSING`, `INSUFFICIENT_EVIDENCE`, `OUTSIDE_FALLBACK`, `OUTSIDE_NOT_FALLBACK`, `SEARCH_ERROR` (`TestReasonCode`) |
+| 환불 유형 | `INITIAL`, `REPLACEMENT`, `GENERAL_TOKEN`, `LATE_PAYMENT` (`RefundKind`) |
+| 업무 이력 | `JOB_APPLIED`, `SUBMISSION_REQUESTED`, `SUBMISSION_RECEIVED`, `REVISION_REQUESTED`, `JOB_CANCELED` (+ 계획 `QUOTE_REGISTERED`) |
+| 알림 유형 | 운영자: `PRODUCTION_REQUESTED`, `SUBMISSION_COMPLETED`, `GENERATION_FAILED`, `AUTO_TEST_FAILED`, `REFUND_REQUESTED` / 고객: `SUBMISSION_REQUESTED`, `REVISION_REQUESTED`, `QUOTE_OFFERED`, `PAYMENT_COMPLETED`, `PRODUCTION_COMPLETED` |
+| 알림 대상 `resource_type` | `PRODUCTION_JOB`, `QUOTE`, `PAYMENT`, `BOT`, `REFUND_REQUEST` |
+| 생성 실패 `generation_runs.error_code` | `NO_EXTRACTABLE_TEXT`, `INVALID_PDF`, `TIMEOUT`, `STORAGE_READ_FAILED`, `SOURCE_NOT_FOUND`, `JOB_NOT_GENERATABLE`, `EMBEDDING_INVALID`, `EMBEDDING_FAILED`, `EMBEDDING_MODEL_MISMATCH`, `INTERRUPTED_BY_RESTART`, `INTERNAL_ERROR` |
+
+주문(`CREATED`…), 견적(`OFFERED`…), PG 이벤트, 질문 결과 코드는 엔티티가 아직 없어(B.5) Java Enum이 없다. 본문 5장 값을 그대로 쓴다.
+
+### B.7 로컬 시드 (`R__local_seed_members.sql`)
+
+| 회원 ID | 역할·상태 | 워크스페이스 | 개발용 로그인 헤더 |
+|---|---|---|---|
+| 1, 2 | CLIENT · ACTIVE | 1, 2 | `X-Dev-User-Id: 1` |
+| 3, 4 | ADMIN · ACTIVE | 없음 | `X-Dev-User-Id: 3` + `X-Dev-Role: ADMIN` |
+| 5 | CLIENT · PROFILE_REQUIRED | 없음 | `X-Dev-User-Id: 5` (필수정보 입력 테스트) |
+
+가상 정보만 쓰며 issuer를 `local-seed`로 두어 실제 Google 계정과 겹치지 않는다. 개발용 헤더(`DevLoginFilter`)는 `local`·`test` 프로파일에서만 등록된다.
+

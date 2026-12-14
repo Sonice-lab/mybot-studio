@@ -1,7 +1,7 @@
 # 이슈·브랜치·커밋·PR 규칙 (한 장 요약)
 
-> 근거: 루트 `CLAUDE.md` Git 규칙, [conventions.md 8·9장](conventions_V1.md#8-이슈-및-git-관리), `.github/pull_request_template.md`, `.github/workflows/approval-rule.yml`, `.github/workflows/ci.yml`
-> 설계 문서 위치는 [README.md](README.md)를 봅니다.
+> 근거: 루트 `CLAUDE.md` Git 규칙, [conventions.md 8·9장](conventions_V2.md#8-이슈-및-git-관리), `.github/pull_request_template.md`, `.github/workflows/approval-rule.yml`, `.github/workflows/ci.yml`
+> 설계 문서 위치는 [README.md](README_V1.md)를 봅니다.
 
 ## 1. 전체 흐름
 
@@ -26,7 +26,7 @@
 |---|---|
 | 라벨 | 오른쪽 Labels — `백엔드 구현` `프론트엔드 구현` `설계` `테스트` `기술 검증` `보안` `QA 피드백` |
 | 시작일·완료예정일 | 오른쪽 Projects 칸 펼치기 → `시작일`, `완료예정일` (이슈를 시작하는 사람이 입력) |
-| 관련 설계 문서 | 예) `docs/prd.md` AC-21, `docs/functional-spec.md` F-TOK-003 — 위치는 [README.md](README.md) 참고 |
+| 관련 설계 문서 | 예) `docs/prd.md` AC-21, `docs/functional-spec.md` F-TOK-003 — 위치는 [README.md](README_V1.md) 참고 |
 | 구현 항목 | 무엇을 만드나 (API, 테이블, 화면) |
 | 구현 단계 | 순서대로 1, 2, 3 … |
 | 테스트 항목 | 무엇을 어떻게 확인하나 (성공·실패·권한·경합) |
