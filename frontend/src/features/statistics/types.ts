@@ -7,12 +7,16 @@ export type PendingCard =
   | 'INSPECTION'
   | 'REFUND_PENDING';
 
+// 화면 카드 = 최근 목록에 나오는 업무 + 개수만 보여 주는 미배정 문의
+export type DashboardCard = PendingCard | 'UNASSIGNED_INQUIRY';
+
 export interface PendingCounts {
   newApplication: number;
   materialReview: number;
   generationFailed: number;
   inspection: number;
   refundPending: number;
+  unassignedInquiry: number; // 담당자 없는 제작 상담방 (1차)
 }
 
 // targetId는 문자열 (BIGINT 정밀도 보호), createdAt은 ISO-8601 UTC
