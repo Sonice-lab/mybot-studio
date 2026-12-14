@@ -108,7 +108,7 @@ class GenerationDispatcherTest {
     void 등록이_커밋되면_백그라운드에서_실행된다() throws InterruptedException {
         runId = transaction.execute(status -> generationService.enqueueGeneration(jobId, botId, submissionId));
 
-        // PDF 추출기(#35) 전이라 실행은 PDF_EXTRACTOR_NOT_READY로 끝남. 끝났다는 것 = 누군가 실행했다는 것
+        // 테스트 제출본의 원본 파일이 저장소에 없어 실행은 STORAGE_READ_FAILED로 끝남. 끝났다는 것 = 누군가 실행했다는 것
         waitUntilRunEnds();
         assertThat(query("SELECT status FROM generation_runs WHERE id = ?", runId)).isEqualTo("FAILED");
         assertThat(query("SELECT error_code FROM generation_runs WHERE id = ?", runId))
