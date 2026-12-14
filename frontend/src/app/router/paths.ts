@@ -1,7 +1,7 @@
 // 화면 ID → 주소 (주소는 문서에 없어 #27에서 제안한 값, 변경 시 이 파일만 수정)
 // 화면에서는 문자열 대신 이 상수를 사용. 주소에 값이 들어가면 react-router의 generatePath 사용
 //   예) generatePath(paths.C04, { roomId })
-// P1 화면(C13~C17, O11·O12·O14·O15)은 1차 범위가 아니라 없음
+// P1 화면(C13~C17, O11·O12·O14·O15)은 1차 범위가 아니라 없음 (C16은 시연 B로 수정만 추가)
 
 import type { Role } from '../../shared/types/member';
 
@@ -25,6 +25,7 @@ export const paths = {
   C10: '/app/token-purchase', // 토큰 결제 (독립 메뉴)
   C11: '/app/payments', // 결제 및 환불 내역
   C12: '/app/refunds/:refundId', // 환불 신청·상세
+  C16: '/app/me', // 회원정보 (1차는 수정만, 탈퇴는 P1)
 
   // 운영자
   O01: '/admin', // 대시보드
