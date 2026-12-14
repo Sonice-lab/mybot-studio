@@ -13,7 +13,7 @@
 
 ## 2. 저장소 및 폴더 구조
 
-**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd_V1.md#8-주요-데이터-개념) · [상세설계서 · 2. 모듈 구조 및 서비스 의존성](./detailed-design_V1.md#2-모듈-구조-및-서비스-의존성)
+**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd_V2.md#8-주요-데이터-개념) · [상세설계서 · 2. 모듈 구조 및 서비스 의존성](./detailed-design_V1.md#2-모듈-구조-및-서비스-의존성)
 
 단일 저장소를 사용한다. 실제 저장소 이름과 기본 Java 패키지는 팀에서 확정한다.
 
@@ -67,7 +67,7 @@ repository/
 | 일반 TS 파일 | camelCase.ts | paymentApi.ts |
 | DB 테이블/컬럼 | snake_case | knowledge_version_id |
 | REST JSON | camelCase | chatbotId |
-| 환경변수 | UPPER_SNAKE_CASE | AI_API_KEY |
+| 환경변수 | UPPER_SNAKE_CASE | ANTHROPIC_API_KEY |
 
 Java 4칸, TS/CSS 2칸 들여쓰기 제안. UTF-8, LF, 마지막 줄 개행. Java 포맷 도구는 Spotless를 사용하고 google-java-format 등 실제 포맷 엔진은 호환성 검증 후 하나로 고정(포맷터 설정이 수동 들여쓰기보다 우선). TS는 ESLint와 Prettier. 포맷 변경만 대량 수행하는 커밋은 기능 변경과 분리한다. 주석은 코드의 반복 설명보다 업무 규칙·예외·의도를 기록한다. 의미 없는 약어, 사용하지 않는 코드, 디버그 출력은 제거한다.
 
@@ -154,7 +154,7 @@ PR 제목은 브랜치 이름 형식(예: `f/12-결제 검증 및 중복 처리 
 
 ## 10. 테스트 및 CI
 
-**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec.md#214-운영품질) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture_V1.md#11-장애-대응-및-운영)
+**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec_V1.md#214-운영품질) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture_V1.md#11-장애-대응-및-운영)
 
 JUnit/MockMvc, Fake 외부 연동, 고정 Clock, Testcontainers MySQL 사용. 프론트 테스트 도구는 첫 주 선택(예: Vitest/React Testing Library). 핵심 로직 단위 테스트, API 성공/실패 통합 테스트, 권한·격리·중복 결제·토큰 경합·환불 상태 전이 검증. P1/P2는 구현 범위에 따라 별도 QA. 실제 외부 결제나 AI 호출을 기본 CI에서 수행하지 않는다. 검색 품질 수동 평가와 실제 연동 PoC는 CI와 구분한다.
 
@@ -164,7 +164,7 @@ Spotless 검사와 ESLint·Prettier 검사 및 MySQL 통합 테스트를 CI에 �
 
 ## 11. 작업 완료 기준
 
-**관련 문서** · [PRD · 5. 완료 기준](./prd_V1.md#5-완료-기준) · [보안 정책 · 12. 보안 검증 및 추적](./security-policy_V1.md#12-보안-검증-및-추적)
+**관련 문서** · [PRD · 5. 완료 기준](./prd_V2.md#5-완료-기준) · [보안 정책 · 12. 보안 검증 및 추적](./security-policy_V1.md#12-보안-검증-및-추적)
 
 완료 기준:
 - [ ] 기능 ID 및 관련 AC/QA 케이스 충족

@@ -23,4 +23,51 @@ final class JobTransitionPolicy {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
     }
+
+    static boolean canRequestSubmission(ProductionJobStatus current) {
+        return current == CONSULTING;
+    }
+
+    static void requireSubmissionRequest(ProductionJobStatus current) {
+        if (!canRequestSubmission(current)) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    static boolean canRequestRevision(ProductionJobStatus current) {
+        return current == REVIEWING;
+    }
+
+    static void requireRevisionRequest(ProductionJobStatus current) {
+        if (!canRequestRevision(current)) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    static boolean canSubmit(ProductionJobStatus current) {
+        return current == SUBMISSION_REQUIRED || current == REVISION_REQUIRED;
+    }
+
+    static void requireSubmittable(ProductionJobStatus current) {
+        if (!canSubmit(current)) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    static boolean canCancel(ProductionJobStatus current, Long paidPaymentId) {
+        return paidPaymentId == null && switch (current) {
+            case CONSULTING, SUBMISSION_REQUIRED, REVIEWING,
+                 REVISION_REQUIRED, QUOTED, QUOTE_EXPIRED -> true;
+            default -> false;
+        };
+    }
+
+    static void requireCancelable(
+        ProductionJobStatus current,
+        Long paidPaymentId
+    ) {
+        if (!canCancel(current, paidPaymentId)) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
 }

@@ -4,6 +4,7 @@ import com.ragdesk.platform.application.entity.ProductionJob;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.support.service.WorkEventSignalService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.LockModeType;
@@ -16,9 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductionJobGenerationService {
 
     private final EntityManager entityManager;
+    private final WorkEventSignalService workEventSignalService;
 
-    public ProductionJobGenerationService(EntityManager entityManager) {
+    public ProductionJobGenerationService(
+        EntityManager entityManager,
+        WorkEventSignalService workEventSignalService
+    ) {
         this.entityManager = entityManager;
+        this.workEventSignalService = workEventSignalService;
     }
 
     public void markGenerating(Long jobId) {
@@ -47,5 +53,6 @@ public class ProductionJobGenerationService {
 
         JobTransitionPolicy.requireGenerationTransition(job.getStatus(), target);
         job.changeStatus(target);
+        workEventSignalService.appendWorkEventSignal(job.getRoomId(), job.getId());
     }
 }

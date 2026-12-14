@@ -1,14 +1,23 @@
 package com.ragdesk.platform.knowledge.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.ArgumentMatchers.anyLong;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
+import com.ragdesk.platform.application.service.SubmissionSourceService;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.knowledge.entity.GenerationRun;
 import com.ragdesk.platform.knowledge.entity.GenerationRunStatus;
 import com.ragdesk.platform.knowledge.entity.KnowledgeVersion;
 import com.ragdesk.platform.knowledge.entity.KnowledgeVersionStatus;
 import com.ragdesk.platform.knowledge.pdf.PageText;
+import com.ragdesk.platform.knowledge.pdf.PdfExtractionException;
+import com.ragdesk.platform.knowledge.pdf.PdfTextExtractor;
+import com.ragdesk.platform.knowledge.repository.ChunkRepository;
 import com.ragdesk.platform.knowledge.repository.GenerationRunRepository;
 import com.ragdesk.platform.knowledge.repository.KnowledgeVersionRepository;
 import jakarta.persistence.EntityManager;
@@ -17,14 +26,18 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
-// 생성 실행 흐름 (#42 GenerationWorker). PDF 추출(#35) 전이라 가짜 페이지를 넣어 확인. Docker 필요
+// 생성 실행 흐름 (#42 GenerationWorker). PDF 추출기(#35)는 가짜(Mock)로 대신함. Docker 필요
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
@@ -55,7 +68,18 @@ class GenerationWorkerTest {
     @Autowired
     private EntityManager entityManager;
 
+    @Autowired
+    private ChunkRepository chunkRepository;
+
+    @MockitoBean
+    private PdfTextExtractor pdfTextExtractor;
+
+    // 평소엔 진짜 구현(submissions 행에서 object_key 조회), 한 테스트에서만 "없음"을 흉내 냄
+    @MockitoSpyBean
+    private SubmissionSourceService submissionSourceService;
+
     private Long runId;
+    private String objectKey;
 
     @BeforeEach
     void setUp() {
@@ -79,7 +103,7 @@ class GenerationWorkerTest {
                                          sha256, site_name, contact_text, submitted_by)
                 VALUES (?, 1, ?, 'guide.pdf', 1000, 3, ?, '테스트 상점', '010-0000-0000', ?)
                 """,
-                jobId, UUID.randomUUID().toString(), new byte[32], memberId);
+                jobId, objectKey = UUID.randomUUID().toString(), new byte[32], memberId);
         Long submissionId = lastId();
 
         runId = generationService.enqueueGeneration(jobId, botId, submissionId);
@@ -106,11 +130,39 @@ class GenerationWorkerTest {
         assertFailedWith(GenerationWorker.NO_TEXT);
     }
 
+    // 제출본의 object_key로 추출기를 부르고, 받은 페이지로 다음 단계(청킹)까지 진행
     @Test
-    void PDF_추출기가_아직_없으면_실패로_기록된다() {
+    void 제출본_PDF를_추출해_생성을_끝낸다() {
+        given(pdfTextExtractor.extract(objectKey)).willReturn(List.of(
+                new PageText(1, "제1조 (목적) 이 약관은 서비스 조건을 정한다.", false)));
+
         generationWorker.run(runId);
 
-        assertFailedWith(GenerationWorker.EXTRACTOR_NOT_READY);
+        GenerationRun run = reloadRun();
+        assertThat(run.getStatus()).isEqualTo(GenerationRunStatus.SUCCEEDED);
+        // 청킹 → 임베딩(Fake) → chunks 저장까지 이어짐
+        assertThat(chunkRepository.findVectors(run.getKnowledgeVersionId())).isNotEmpty();
+    }
+
+    @Test
+    void 원본_제출본을_못_찾으면_SOURCE_NOT_FOUND로_실패한다() {
+        willThrow(new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND))
+                .given(submissionSourceService).findObjectKey(anyLong());
+
+        generationWorker.run(runId);
+
+        assertFailedWith(GenerationWorker.SOURCE_NOT_FOUND);
+    }
+
+    // 문서를 못 읽으면 #35 사유 이름이 그대로 실패 코드로 남음
+    @ParameterizedTest
+    @EnumSource(PdfExtractionException.Reason.class)
+    void PDF_추출_실패_사유가_실패_코드로_기록된다(PdfExtractionException.Reason reason) {
+        given(pdfTextExtractor.extract(objectKey)).willThrow(new PdfExtractionException(reason, "추출 실패"));
+
+        generationWorker.run(runId);
+
+        assertFailedWith(reason.name());
     }
 
     @Test
