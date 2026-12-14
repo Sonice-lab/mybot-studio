@@ -28,6 +28,10 @@ export const refundApi = {
   // API-07-03
   get: (refundId: string) => apiClient.get<RefundView>(refundPath(refundId)),
 
+  // API-07-04. 고객만, 승인 전까지 (요청 본문 없음)
+  cancel: (refundId: string) =>
+    apiClient.post<RefundView>(`${refundPath(refundId)}/cancel`),
+
   // API-07-05. 202: 승인만 기록, 환불 실행은 별도
   approve: (refundId: string) =>
     apiClient.post<RefundView>(`${refundPath(refundId)}/approve`),
