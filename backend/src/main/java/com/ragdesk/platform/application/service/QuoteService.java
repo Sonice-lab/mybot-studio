@@ -28,6 +28,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -53,6 +55,23 @@ public class QuoteService {
     private final NotificationService notificationService;
     private final WorkEventSignalService workEventSignalService;
     private final Clock clock;
+
+    @Transactional(readOnly = true)
+    public List<QuoteView> listHistory(LoginUser actor, Long jobId) {
+        if (actor == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
+        }
+
+        Long roomId = productionJobRepository.findRoomIdByJobId(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        supportRoomService.requireRoomAccess(roomId, actor);
+
+        return quoteRepository.findByJobIdOrderByCreatedAtDescIdDesc(jobId)
+            .stream()
+            .map(this::toQuoteView)
+            .toList();
+    }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public QuoteView offer(
@@ -135,6 +154,10 @@ public class QuoteService {
 
         workEventSignalService.appendWorkEventSignal(roomId, jobId);
 
+        return toQuoteView(quote);
+    }
+
+    private QuoteView toQuoteView(Quote quote) {
         return new QuoteView(
             quote.getId().toString(),
             quote.getJobId().toString(),
