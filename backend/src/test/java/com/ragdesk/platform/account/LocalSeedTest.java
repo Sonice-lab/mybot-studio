@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 // application-local.yml과 같은 위치로 Flyway를 돌려, 시드 회원이 계약 기준으로 바로 쓸 수 있는지 확인
-// 설정이 달라 새 컨텍스트 = 새 MySQL 컨테이너 (다른 테스트 데이터와 섞이지 않음, 대신 조금 느림)
+// 설정이 달라 새 컨텍스트 = 새 데이터베이스(스키마) (다른 테스트 데이터와 섞이지 않음)
 @SpringBootTest(properties = "spring.flyway.locations=classpath:db/migration,classpath:db/seed/local")
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
