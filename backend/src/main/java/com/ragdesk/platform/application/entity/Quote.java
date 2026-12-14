@@ -110,4 +110,17 @@ public class Quote {
         this.agreedAt = agreementTime;
         this.status = QuoteStatus.AGREED;
     }
+
+    public boolean canExpireAt(Instant now) {
+        return (status == QuoteStatus.OFFERED || status == QuoteStatus.AGREED)
+            && !now.isBefore(expiresAt);
+    }
+
+    public void expire(Instant now) {
+        if (!canExpireAt(now)) {
+            throw new IllegalStateException("Quote is not eligible for expiration");
+        }
+
+        this.status = QuoteStatus.EXPIRED;
+    }
 }

@@ -222,6 +222,34 @@ public class QuoteService {
         return new PayableQuote(quote.getId(), job.getId(), quote.getAmount(), CURRENCY);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void expire(Long quoteId) {
+        Long jobId = quoteRepository.findJobIdByQuoteId(quoteId).orElse(null);
+        if (jobId == null) {
+            return;
+        }
+
+        LockedQuote locked = lockJobAndQuote(jobId, quoteId);
+        ProductionJob job = locked.job();
+        Quote quote = locked.quote();
+
+        Instant now = clock.instant();
+        if (job.getStatus() != ProductionJobStatus.QUOTED
+            || !quote.getId().equals(job.getCurrentQuoteId())
+            || !quote.canExpireAt(now)) {
+            return;
+        }
+
+        if (productionPaymentQueryService.hasUnresolvedOrder(job.getId())) {
+            return;
+        }
+
+        quote.expire(now);
+        job.changeStatus(ProductionJobStatus.QUOTE_EXPIRED);
+        workEventRepository.save(WorkEvent.quoteExpired(job.getId(), quote.getId()));
+        workEventSignalService.appendWorkEventSignal(job.getRoomId(), job.getId());
+    }
+
     private Long requireJobIdByQuoteId(Long quoteId) {
         return quoteRepository.findJobIdByQuoteId(quoteId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));

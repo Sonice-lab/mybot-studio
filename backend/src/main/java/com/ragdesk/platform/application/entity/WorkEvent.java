@@ -136,6 +136,17 @@ public class WorkEvent {
         return event;
     }
 
+    public static WorkEvent quoteExpired(Long jobId, Long quoteId) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.type = "QUOTE_EXPIRED";
+        event.fromStatus = ProductionJobStatus.QUOTED;
+        event.toStatus = ProductionJobStatus.QUOTE_EXPIRED;
+        event.eventKey = "QUOTE_EXPIRED:quote:"
+            + Objects.requireNonNull(quoteId, "quoteId");
+        return event;
+    }
+
     public static WorkEvent jobCanceled(
         Long jobId,
         Long actorId,
