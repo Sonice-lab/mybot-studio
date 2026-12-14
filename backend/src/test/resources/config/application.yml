@@ -8,6 +8,9 @@ app:
   token:
     recovery:
       enabled: false   # 테스트 중 1분마다 끼어들지 않게. 회수는 테스트가 직접 호출
+  generation:
+    scheduler:
+      enabled: false   # 테스트 중 다른 테스트의 생성 실행을 집어 가지 않게. 재확인은 테스트가 직접 호출
 
 spring:
   security:

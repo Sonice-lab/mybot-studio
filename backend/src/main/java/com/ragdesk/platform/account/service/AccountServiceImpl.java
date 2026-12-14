@@ -98,4 +98,49 @@ class AccountServiceImpl implements AccountService {
 
         return names;
     }
+
+    // 워크스페이스에 등록된 소유자 ID를 반환한다. 소유자의 활성 상태는 확인하지 않는다.
+    @Override
+    public Long requireWorkspaceOwnerId(Long workspaceId) {
+        return workspaceRepository.findById(workspaceId)
+            .map(Workspace::getMemberId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    /**
+     * 권한 확인을 마친 작업의 워크스페이스 ID별로 소유 고객의 이름을 조회한다.
+     * 이름이 없거나 조회되지 않은 워크스페이스는 결과에서 생략한다.
+     */
+    @Override
+    public Map<Long, String> findWorkspaceOwnerNames(Collection<Long> workspaceIds) {
+        if (workspaceIds.isEmpty()) {
+            return Map.of();
+        }
+
+        // 목록에 포함된 워크스페이스를 한 번에 조회하고 소유자 ID를 모은다.
+        List<Workspace> workspaces = workspaceRepository.findAllById(workspaceIds);
+        List<Long> ownerIds = workspaces.stream()
+            .map(Workspace::getMemberId)
+            .distinct()
+            .toList();
+
+        // 소유자도 일괄 조회해 워크스페이스마다 회원 조회가 반복되는 것을 피한다.
+        Map<Long, String> namesByOwnerId = new HashMap<>();
+        for (Member member : memberRepository.findAllById(ownerIds)) {
+            if (member.getName() != null) {
+                namesByOwnerId.put(member.getId(), member.getName());
+            }
+        }
+
+        // 제작 목록이 가진 워크스페이스 ID로 고객명을 꺼낼 수 있게 매핑한다.
+        Map<Long, String> namesByWorkspaceId = new HashMap<>();
+        for (Workspace workspace : workspaces) {
+            String name = namesByOwnerId.get(workspace.getMemberId());
+            if (name != null) {
+                namesByWorkspaceId.put(workspace.getId(), name);
+            }
+        }
+
+        return namesByWorkspaceId;
+    }
 }

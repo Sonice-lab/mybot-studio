@@ -36,9 +36,19 @@ class LocalFileStorageTest {
         LocalFileStorage storage = new LocalFileStorage(tempDir.resolve("root"));
 
         assertThatThrownBy(() -> storage.store("../escape.pdf", new ByteArrayInputStream(new byte[0])))
-                .isInstanceOf(IllegalArgumentException.class);
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> storage.load("a/../../escape.pdf"))
-                .isInstanceOf(IllegalArgumentException.class);
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // 빈 값·절대 경로 같은 key도 저장 전에 거절 (S3 구현과 같은 규칙)
+    @Test
+    void rejectsMalformedKey() {
+        LocalFileStorage storage = new LocalFileStorage(tempDir.resolve("root"));
+
+        assertThatThrownBy(() -> storage.load("")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.load("/abs.pdf")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.delete("a//b.pdf")).isInstanceOf(IllegalArgumentException.class);
     }
 
 }

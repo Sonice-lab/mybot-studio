@@ -47,6 +47,7 @@ app:
   widget:
     token-secret: ${app.auth.jwt-secret}  # JWT_SECRET을 함께 씀 (코드에서 위젯 전용 키로 파생)
     token-ttl: 10m                  # 위젯 토큰 10분 (security-policy 74행)
+    base-url: http://localhost:8080  # 설치 코드의 loader.js 서버 주소, 끝에 / 없이 (로컬·테스트). 운영은 application-prod.yml
 
 # 청킹 (#43). 지식 버전의 chunk_config에 그대로 기록
 rag:

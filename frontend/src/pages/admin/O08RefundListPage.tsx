@@ -1,6 +1,229 @@
-import { PlaceholderPage } from '../../shared/ui/PlaceholderPage';
+// O08 환불 목록 (#31, F-REF-002, API-07-02)
+// 상태·유형 필터는 주소(?status=&kind=)에 둠 → 대시보드 "환불 대기" 카드 링크로 바로 들어올 수 있음
+// 필터가 바뀌면 커서 없이 첫 페이지부터 (API 2장 "필터 변경 시 cursor 초기화")
+// 스타일: 화면 전용 CSS 없이 공통(index.css)만 사용
+import { useEffect, useState } from 'react';
+import { Link, generatePath, useSearchParams } from 'react-router';
+import { paths } from '../../app/router/paths';
+import { ApiError } from '../../shared/api/ApiError';
+import { EmptyView } from '../../shared/ui/EmptyView';
+import { ErrorView } from '../../shared/ui/ErrorView';
+import { LoadingView } from '../../shared/ui/LoadingView';
+import { refundApi } from '../../features/refund/refundApi';
+import {
+  KIND_LABELS,
+  STATUS_LABELS,
+  formatDateTime,
+  formatWon,
+  kindLabel,
+  statusLabel,
+} from '../../features/refund/refundFormat';
+import type { RefundView } from '../../features/refund/types';
 
-// O08 환불 — 담당자가 이 파일을 채움 (#27 빈 자리)
+type PageState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; items: RefundView[]; nextCursor: string | null };
+
+const REASON_PREVIEW = 40;
+
+function toMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 400)
+      return '필터 값이 올바르지 않습니다. 필터를 다시 선택해 주세요.';
+    return error.message; // 401은 apiClient가 처리, 403은 서버 문구
+  }
+  return '환불 목록을 불러오지 못했습니다.';
+}
+
+// 알려진 값만 서버로 보냄 (주소에 엉뚱한 값이 있으면 "전체"로)
+function knownOrNull(
+  value: string | null,
+  labels: Record<string, string>,
+): string | null {
+  return value && value in labels ? value : null;
+}
+
+function shorten(text: string): string {
+  return text.length <= REASON_PREVIEW
+    ? text
+    : `${text.slice(0, REASON_PREVIEW)}…`;
+}
+
 export function O08RefundListPage() {
-  return <PlaceholderPage screenId="O08" title="환불" />;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const status = knownOrNull(searchParams.get('status'), STATUS_LABELS);
+  const kind = knownOrNull(searchParams.get('kind'), KIND_LABELS);
+
+  const [state, setState] = useState<PageState>({ status: 'loading' });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle');
+
+  // 필터가 바뀌면 첫 페이지부터. 늦게 온 옛 필터의 응답은 버림
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const page = await refundApi.list({ status, kind });
+        if (!cancelled) {
+          setState({
+            status: 'ready',
+            items: page.items,
+            nextCursor: page.nextCursor,
+          });
+        }
+      } catch (error) {
+        if (!cancelled)
+          setState({ status: 'error', message: toMessage(error) });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [status, kind, reloadKey]);
+
+  const changeFilter = (name: 'status' | 'kind', value: string) => {
+    setState({ status: 'loading' });
+    setMore('idle');
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(name, value);
+      else next.delete(name);
+      return next;
+    });
+  };
+
+  const retry = () => {
+    setState({ status: 'loading' });
+    setMore('idle');
+    setReloadKey((key) => key + 1);
+  };
+
+  const loadMore = async () => {
+    if (state.status !== 'ready' || !state.nextCursor) return;
+    setMore('loading');
+    try {
+      const page = await refundApi.list({
+        status,
+        kind,
+        cursor: state.nextCursor,
+      });
+      setState((prev) =>
+        prev.status === 'ready'
+          ? {
+              ...prev,
+              items: [...prev.items, ...page.items],
+              nextCursor: page.nextCursor,
+            }
+          : prev,
+      );
+      setMore('idle');
+    } catch {
+      setMore('error');
+    }
+  };
+
+  return (
+    <section>
+      <header>
+        <h1>환불</h1>
+      </header>
+
+      <p>
+        <label>
+          상태{' '}
+          <select
+            value={status ?? ''}
+            onChange={(e) => changeFilter('status', e.target.value)}
+          >
+            <option value="">전체</option>
+            {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        <label>
+          유형{' '}
+          <select
+            value={kind ?? ''}
+            onChange={(e) => changeFilter('kind', e.target.value)}
+          >
+            <option value="">전체</option>
+            {Object.entries(KIND_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </p>
+
+      {state.status === 'loading' && <LoadingView />}
+      {state.status === 'error' && (
+        <ErrorView message={state.message} onRetry={retry} />
+      )}
+      {state.status === 'ready' && (
+        <>
+          {state.items.length === 0 ? (
+            <EmptyView message="조건에 맞는 환불 요청이 없습니다." />
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">신청일</th>
+                  <th scope="col">유형</th>
+                  <th scope="col">상태</th>
+                  <th scope="col">사유</th>
+                  <th scope="col">예상 금액</th>
+                  <th scope="col">결제 건</th>
+                  <th scope="col">
+                    <span className="visually-hidden">상세</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.items.map((refund) => (
+                  <tr key={refund.id}>
+                    <td>{formatDateTime(refund.requestedAt)}</td>
+                    <td>{kindLabel(refund.kind)}</td>
+                    <td>{statusLabel(refund.status)}</td>
+                    <td title={refund.reason}>{shorten(refund.reason)}</td>
+                    <td>{formatWon(refund.estimatedAmount)}</td>
+                    <td>{refund.items.length}건</td>
+                    <td>
+                      <Link
+                        to={generatePath(paths.O09, { refundId: refund.id })}
+                      >
+                        상세
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {state.nextCursor && (
+            <p>
+              <button
+                type="button"
+                className="button"
+                disabled={more === 'loading'}
+                onClick={() => void loadMore()}
+              >
+                {more === 'loading' ? '불러오는 중…' : '더 보기'}
+              </button>
+            </p>
+          )}
+          {more === 'error' && (
+            <p role="alert">
+              목록을 더 불러오지 못했습니다. 다시 시도해 주세요.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
 }

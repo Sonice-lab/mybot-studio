@@ -127,7 +127,9 @@ class BotManagementServiceTest {
         String publicId = botRepository.findById(botId).orElseThrow().getPublicId();
 
         assertThat(view.publicId()).isEqualTo(publicId);
-        assertThat(view.scriptCode()).contains(publicId);
+        // loader.js가 읽는 주소·속성 이름 그대로 (테스트는 application.yml의 로컬 주소)
+        assertThat(view.scriptCode()).isEqualTo(
+                "<script src=\"http://localhost:8080/widget/loader.js\" data-public-id=\"" + publicId + "\" async></script>");
         assertThat(view.origins()).containsExactly("https://shop.com:443");
     }
 

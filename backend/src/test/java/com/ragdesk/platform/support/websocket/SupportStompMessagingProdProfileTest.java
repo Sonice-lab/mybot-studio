@@ -15,6 +15,7 @@ import com.ragdesk.platform.account.repository.MemberAuthSessionRepository;
 import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.global.external.storage.FileStorage;
 import com.ragdesk.platform.support.service.ChatMessageService;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
@@ -51,6 +52,7 @@ import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.WebSocketHttpHeaders;
@@ -69,6 +71,9 @@ class SupportStompMessagingProdProfileTest {
 
     @LocalServerPort
     private int port;
+
+    @MockitoBean(enforceOverride = true)
+    private FileStorage fileStorage;
 
     @Autowired
     private JdbcTemplate jdbc;

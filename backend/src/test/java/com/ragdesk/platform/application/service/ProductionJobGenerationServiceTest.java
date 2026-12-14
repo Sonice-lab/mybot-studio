@@ -2,6 +2,9 @@ package com.ragdesk.platform.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.application.entity.ProductionJob;
@@ -9,6 +12,8 @@ import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.support.service.WorkEventSignalService.WorkEventSignal;
+import com.ragdesk.platform.support.websocket.WorkEventSignalPublisher;
 import jakarta.persistence.EntityManager;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +26,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -44,6 +50,9 @@ class ProductionJobGenerationServiceTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @MockitoSpyBean
+    private WorkEventSignalPublisher workEventSignalPublisher;
 
     private TransactionTemplate transaction;
     private TransactionTemplate separateTransaction;
@@ -108,34 +117,31 @@ class ProductionJobGenerationServiceTest {
     @EnumSource(
         value = ProductionJobStatus.class,
         names = {"PAID", "GENERATION_FAILED"})
-    void 생성_시작과_재시도는_GENERATING으로_저장된다(
+    void 생성_시작과_재시도는_GENERATING으로_저장되고_커밋_후_신호를_보낸다(
         ProductionJobStatus initialStatus) {
         updateJobStatus(initialStatus);
 
-        transaction.executeWithoutResult(status ->
-            generationService.markGenerating(jobId));
-
-        assertThat(readJobStatus()).isEqualTo("GENERATING");
+        assertCommittedTransition(
+            () -> generationService.markGenerating(jobId),
+            ProductionJobStatus.GENERATING);
     }
 
     @Test
-    void 생성_성공은_TESTING으로_저장된다() {
+    void 생성_성공은_TESTING으로_저장되고_커밋_후_신호를_보낸다() {
         updateJobStatus(ProductionJobStatus.GENERATING);
 
-        transaction.executeWithoutResult(status ->
-            generationService.markTesting(jobId));
-
-        assertThat(readJobStatus()).isEqualTo("TESTING");
+        assertCommittedTransition(
+            () -> generationService.markTesting(jobId),
+            ProductionJobStatus.TESTING);
     }
 
     @Test
-    void 생성_실패는_GENERATION_FAILED로_저장된다() {
+    void 생성_실패는_GENERATION_FAILED로_저장되고_커밋_후_신호를_보낸다() {
         updateJobStatus(ProductionJobStatus.GENERATING);
 
-        transaction.executeWithoutResult(status ->
-            generationService.markGenerationFailed(jobId));
-
-        assertThat(readJobStatus()).isEqualTo("GENERATION_FAILED");
+        assertCommittedTransition(
+            () -> generationService.markGenerationFailed(jobId),
+            ProductionJobStatus.GENERATION_FAILED);
     }
 
     @Test
@@ -150,7 +156,6 @@ class ProductionJobGenerationServiceTest {
     @Test
     void 환불_중인_작업은_INVALID_STATE가_발생하고_상태가_유지된다() {
         updateJobStatus(ProductionJobStatus.REFUNDING);
-
         assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
             generationService.markGenerating(jobId)))
             .isInstanceOfSatisfying(BusinessException.class, exception ->
@@ -158,10 +163,11 @@ class ProductionJobGenerationServiceTest {
                     .isEqualTo(CommonErrorCode.INVALID_STATE));
 
         assertThat(readJobStatus()).isEqualTo("REFUNDING");
+        verify(workEventSignalPublisher, never()).publishWorkChanged(any());
     }
 
     @Test
-    void 호출자가_롤백하면_이미_SQL로_반영된_상태도_되돌아간다() {
+    void 호출자가_롤백하면_상태가_되돌아가고_신호를_보내지_않는다() {
         transaction.executeWithoutResult(status -> {
             generationService.markGenerating(jobId);
 
@@ -172,6 +178,7 @@ class ProductionJobGenerationServiceTest {
         });
 
         assertThat(readJobStatus()).isEqualTo("PAID");
+        verify(workEventSignalPublisher, never()).publishWorkChanged(any());
     }
 
     @Test
@@ -182,13 +189,24 @@ class ProductionJobGenerationServiceTest {
 
             separateTransaction.executeWithoutResult(otherStatus ->
                 updateJobStatus(ProductionJobStatus.REFUNDING));
-
             generationService.markGenerating(jobId);
         })).isInstanceOfSatisfying(BusinessException.class, exception ->
             assertThat(exception.errorCode())
                 .isEqualTo(CommonErrorCode.INVALID_STATE));
 
         assertThat(readJobStatus()).isEqualTo("REFUNDING");
+    }
+
+    private void assertCommittedTransition(
+        Runnable transition, ProductionJobStatus expectedStatus) {
+        transaction.executeWithoutResult(status -> {
+            transition.run();
+            verify(workEventSignalPublisher, never()).publishWorkChanged(any());
+        });
+
+        assertThat(readJobStatus()).isEqualTo(expectedStatus.name());
+        verify(workEventSignalPublisher)
+            .publishWorkChanged(new WorkEventSignal(roomId, jobId));
     }
 
     private void updateJobStatus(ProductionJobStatus status) {

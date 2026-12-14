@@ -55,6 +55,13 @@ public class TestQuestionServiceImpl implements TestQuestionService {
     }
 
     @Override
+    public List<TestQuestionView> findSubmissionQuestions(Long submissionId) {
+        return testQuestionRepository.findBySubmissionIdOrderByIdAsc(submissionId).stream()
+            .map(TestQuestionView::from)
+            .toList();
+    }
+
+    @Override
     public List<TestQuestion> findForTest(Long submissionId) {
         List<TestQuestion> testQuestions = testQuestionRepository.findBySubmissionIdAndEnabledTrue(submissionId);
         checkRules(testQuestions, CommonErrorCode.INVALID_STATE);

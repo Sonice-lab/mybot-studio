@@ -1,0 +1,205 @@
+# 운영 배포 (CD) — PR 테스트는 ci.yml이 따로 합니다
+#  - 자동: v* 태그를 push하면 → 빌드 → GHCR에 이미지 → EC2에 SSH로 배포 → 헬스체크
+#  - 수동: Actions → deploy → Run workflow → 태그 입력 → 빌드 없이 그 태그로 다시 배포 (= 롤백)
+#
+# 태그 규칙
+#  - 정식: v0.1.0  → main에 있는 커밋만 배포 (다른 브랜치 커밋이면 거절)
+#  - 시험: v0.1.0-rc1 → 작업 브랜치에서도 배포 허용 (머지 전 시험 배포·롤백 시험용)
+#
+# 준비: Settings → Secrets and variables → Actions → Secrets
+#       EC2_HOST    = EC2 탄력적 IP
+#       EC2_SSH_KEY = EC2 키 페어(.pem) 내용 전체   (채팅·코드에 붙여 넣지 말 것)
+#       자세한 절차: docs/deploy.md
+name: deploy
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '다시 배포할 태그 (예: v0.1.0). 이미 빌드된 태그만 가능 — 롤백할 때 사용'
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+# 배포는 한 번에 하나씩 (앞의 배포가 끝날 때까지 기다림)
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  APP_IMAGE: ghcr.io/sonice-lab/mybot-studio-app
+  WEB_IMAGE: ghcr.io/sonice-lab/mybot-studio-web
+  EC2_USER: ubuntu
+  REMOTE_DIR: mybot-studio/infra
+
+jobs:
+  # 1) 배포해도 되는 태그인지 확인
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: 코드 가져오기 (전체 이력)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 태그 확인
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then TAG="$INPUT_TAG"; else TAG="$GITHUB_REF_NAME"; fi
+
+          if ! echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$'; then
+            echo "::error::태그 형식이 아닙니다: '$TAG' (예: v0.1.0, v0.1.0-rc1)"
+            exit 1
+          fi
+          if ! git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            echo "::error::저장소에 없는 태그입니다: $TAG"
+            exit 1
+          fi
+
+          # 정식 태그는 main에 있는 커밋만 허용
+          if ! echo "$TAG" | grep -q -- '-rc'; then
+            git fetch origin main --quiet
+            if ! git merge-base --is-ancestor "$TAG^{commit}" origin/main; then
+              echo "::error::정식 태그($TAG)는 main에 머지된 커밋에만 붙일 수 있습니다. 시험 배포는 -rc 태그를 쓰세요."
+              exit 1
+            fi
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "배포할 태그: $TAG"
+
+  # 2) 이미지 빌드 → GHCR (태그 push일 때만. 수동 실행은 이미 있는 이미지를 씀)
+  build:
+    needs: check
+    if: github.event_name == 'push'
+    # Arm 실행기: arm64 이미지를 빠르게 빌드 (공개 저장소 무료)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: 코드 가져오기 (태그 시점)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+
+      - name: JDK 21 설치
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle 설정 (캐시 포함)
+        uses: gradle/actions/setup-gradle@v4
+
+      # 테스트는 PR·main CI(ci.yml)에서 이미 통과한 코드라 여기서는 jar만 만듦
+      - name: 백엔드 jar 만들기
+        working-directory: backend
+        run: |
+          chmod +x ./gradlew
+          ./gradlew bootJar
+
+      - name: Node 설치 (.nvmrc 버전)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 프론트 빌드
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      # amd64 이미지(c7i-flex 상향 대비)를 Arm 실행기에서 만들기 위한 에뮬레이터
+      - name: QEMU 설정
+        uses: docker/setup-qemu-action@v3
+
+      - name: Buildx 설정
+        uses: docker/setup-buildx-action@v3
+
+      - name: GHCR 로그인
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 앱 이미지 빌드·push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/app.Dockerfile
+          platforms: linux/arm64,linux/amd64
+          push: true
+          tags: ${{ env.APP_IMAGE }}:${{ needs.check.outputs.tag }}
+
+      - name: 웹 이미지 빌드·push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          platforms: linux/arm64,linux/amd64
+          push: true
+          tags: ${{ env.WEB_IMAGE }}:${{ needs.check.outputs.tag }}
+
+  # 3) EC2에 배포 (deploy.sh가 헬스체크 실패 시 이전 태그로 되돌림)
+  deploy:
+    needs: [ check, build ]
+    # 수동 실행이면 build가 건너뛰어져도 진행
+    if: always() && needs.check.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 코드 가져오기 (태그 시점의 Compose·deploy.sh 사용)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+
+      - name: SSH 준비
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "::error::Secrets EC2_HOST·EC2_SSH_KEY가 없습니다 (docs/deploy.md 참고)"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -T 15 -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: 배포 파일 복사 (Compose·deploy.sh)
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$EC2_USER@$EC2_HOST" "mkdir -p ~/$REMOTE_DIR"
+          scp -i ~/.ssh/deploy_key infra/docker-compose.prod.yml infra/deploy.sh "$EC2_USER@$EC2_HOST:~/$REMOTE_DIR/"
+
+      - name: 배포 실행 (헬스체크 실패 시 이전 태그로 복귀)
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$EC2_USER@$EC2_HOST" \
+            "cd ~/$REMOTE_DIR && chmod +x deploy.sh && ./deploy.sh '$TAG'"
+
+      - name: 결과 요약
+        if: always()
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+          RESULT: ${{ job.status }}
+        run: |
+          echo "### 배포 결과: $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 태그: \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 확인: https://mybot-studio.duckdns.org/api/health" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: SSH 키 지우기
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

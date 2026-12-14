@@ -12,3 +12,8 @@ spring:
 # X-Forwarded-* 헤더는 운영 nginx만 믿을 수 있으므로 prod에서만 사용
 server:
   forward-headers-strategy: framework
+
+# 설치 코드의 loader.js 서버 주소 (끝에 / 없이). 서버 .env에 WIDGET_BASE_URL이 없어도 기동되게 기본값
+app:
+  widget:
+    base-url: ${WIDGET_BASE_URL:https://mybot-studio.duckdns.org}

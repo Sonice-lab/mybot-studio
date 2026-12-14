@@ -1,0 +1,47 @@
+# 운영(EC2) 전용 Compose — 앱(Spring Boot) + 웹(Nginx: HTTPS, React 정적 파일, 프록시)
+#   DB는 RDS를 쓰므로 MySQL 컨테이너가 없습니다 (로컬 개발용은 docker-compose.yml)
+#   EC2의 ~/mybot-studio/infra/ 에 이 파일·deploy.sh·.env(권한 600)를 둡니다
+#   배포는 deploy.sh가 합니다. 직접 실행할 때도 이 폴더에서:
+#     docker compose -f docker-compose.prod.yml ps
+#     docker compose -f docker-compose.prod.yml logs -f app
+name: mybot-studio
+
+x-logging: &logging
+  # 컨테이너 로그가 디스크를 채우지 않게 크기 제한 (10MB × 5개)
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+services:
+  app:
+    # APP_TAG는 .env에 있고 deploy.sh가 바꿉니다
+    image: ghcr.io/sonice-lab/mybot-studio-app:${APP_TAG:?APP_TAG가 비어 있습니다 (.env 확인)}
+    container_name: mybot-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    ports:
+      # 이 서버 안에서만 접속 (헬스체크용). 외부 공개는 Nginx(80·443)만
+      - '127.0.0.1:8080:8080'
+    logging: *logging
+
+  web:
+    image: ghcr.io/sonice-lab/mybot-studio-web:${APP_TAG:?APP_TAG가 비어 있습니다 (.env 확인)}
+    container_name: mybot-nginx
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      # Nginx 설정의 ${APP_DOMAIN} 자리에 들어감 (예: mybot-studio.duckdns.org)
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN이 비어 있습니다 (.env 확인)}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      # 인증서는 서버(certbot)가 관리하고, Nginx는 읽기만 함
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      # 인증서 갱신 확인 파일 (certbot --webroot)
+      - /var/www/certbot:/var/www/certbot:ro
+    logging: *logging

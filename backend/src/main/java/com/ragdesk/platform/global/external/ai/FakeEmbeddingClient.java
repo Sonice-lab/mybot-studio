@@ -29,6 +29,11 @@ public class FakeEmbeddingClient implements EmbeddingClient {
         return "fake-embedding-" + DIMENSION;
     }
 
+    @Override
+    public int dimension() {
+        return DIMENSION;
+    }
+
     private static float[] vectorOf(String text) {
         Random random = new Random(text.hashCode());
         float[] vector = new float[DIMENSION];
