@@ -56,4 +56,10 @@ class TokenProductCatalogTest {
         assertThat(catalog.find("TOKEN_999")).isEmpty();
         assertThat(catalog.find(null)).isEmpty();
     }
+
+    @Test
+    void 상품명은_수량에서_만든다() {
+        assertThat(new TokenProduct("TOKEN_500", 500, 10_000, "KRW").productName()).isEqualTo("토큰 500개");
+        assertThat(new TokenProduct("TOKEN_1000", 1000, 20_000, "KRW").productName()).isEqualTo("토큰 1,000개");
+    }
 }

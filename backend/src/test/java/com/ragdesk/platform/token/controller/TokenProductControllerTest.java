@@ -29,7 +29,8 @@ class TokenProductControllerTest {
             .andExpect(jsonPath("$.data.products[0].code").value("TOKEN_500"))
             .andExpect(jsonPath("$.data.products[0].quantity").value(500))
             .andExpect(jsonPath("$.data.products[0].amount").value(10000))
-            .andExpect(jsonPath("$.data.products[0].currency").value("KRW"));
+            .andExpect(jsonPath("$.data.products[0].currency").value("KRW"))
+            .andExpect(jsonPath("$.data.products[0].productName").doesNotExist());;
     }
 
     @Test
@@ -37,5 +38,6 @@ class TokenProductControllerTest {
         mockMvc.perform(get("/api/v1/token-products"))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
     }
 }
