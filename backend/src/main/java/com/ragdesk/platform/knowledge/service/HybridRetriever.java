@@ -3,6 +3,7 @@ package com.ragdesk.platform.knowledge.service;
 import com.ragdesk.platform.knowledge.entity.Chunk;
 import com.ragdesk.platform.knowledge.repository.ChunkRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -10,11 +11,13 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 // 키워드 검색 + 의미 검색을 순위로 섞어 근거 청크를 고름 (#44, 상세설계 8장)
 // 쓰는 곳: #45 자동 테스트, #46 검수, #49 방문자 질문 (RagAnswerService를 거쳐)
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class HybridRetriever {
@@ -23,8 +26,9 @@ public class HybridRetriever {
     static final int CANDIDATES = 10;   // 각 검색에서 가져올 후보 수
     static final int RRF_K = 60;        // 순위 차이를 얼마나 완만하게 볼지 (클수록 완만)
     static final int TOP_K = 3;         // 최종 근거 수
-    // shortcut: 근거 임계값(C-10) 미정 → 코사인 최솟값(-1)으로 꺼 둠. #47 평가 후 설정값으로
-    static final double MIN_DENSE_SCORE = -1.0;
+    // 근거 임계값(C-10): 고객 질문 최저 0.38과 범위 밖 0.32의 가운데 (docs/search-eval-results.md 3장)
+    // shortcut: 여유가 0.03뿐이라 실제 거절 로그를 보고 조정. bot_settings.retrieval_config가 정해지면 settingId로 읽기
+    static final double MIN_DENSE_SCORE = 0.35;
 
     private final DenseRetriever denseRetriever;
     private final SparseRetriever sparseRetriever;
@@ -60,7 +64,12 @@ public class HybridRetriever {
                 result.add(new RetrievedChunk(c.getId(), c.getHeadingPath(), c.getContent(), c.getPageStart(), c.getPageEnd(), f.score()));
             }
         }
-        return new SearchResult(result, isEvidenceSufficient(result, dense));
+        double max = maxDenseScore(result, dense);
+        if (max < MIN_DENSE_SCORE) {
+            // 질문 원문은 남기지 않음 (숫자만)
+            log.info("근거 부족으로 FALLBACK (version {}, 최고 코사인 {})", knowledgeVersionId, max);
+        }
+        return new SearchResult(result, max >= MIN_DENSE_SCORE);
     }
 
     // RRF: 점수 = Σ 1/(k + 순위), 한쪽에만 나오면 그쪽 항만 (가중치 1:1)
@@ -80,11 +89,13 @@ public class HybridRetriever {
             .toList();
     }
 
-    // 순위 융합 점수만으로 판단하지 않음(상세설계 8장) → 최종 청크 중 의미 검색 점수(코사인)가 가장 높은 값으로 판단
-    private static boolean isEvidenceSufficient(List<RetrievedChunk> result, List<SearchHit> dense) {
+    // 순위 융합 점수만으로 판단하지 않음(상세설계 8장) → 최종 청크 중 의미 검색 점수(코사인)의 최댓값
+    // 키워드 검색에만 걸린 청크는 코사인이 없어 빼고, 하나도 없으면 -1 (= 근거 부족)
+    static double maxDenseScore(List<RetrievedChunk> result, List<SearchHit> dense) {
         Map<Long, Double> denseScore = dense.stream().collect(Collectors.toMap(SearchHit::chunkId, SearchHit::score));
         return result.stream()
             .map(c -> denseScore.get(c.chunkId()))
-            .anyMatch(s -> s != null && s >= MIN_DENSE_SCORE);
+            .filter(Objects::nonNull)
+            .mapToDouble(Double::doubleValue).max().orElse(-1.0);
     }
 }
