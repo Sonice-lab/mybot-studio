@@ -16,8 +16,14 @@ import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.knowledge.dto.InspectionAnswerView;
 import com.ragdesk.platform.knowledge.dto.InspectionAnswerView.Source;
+import com.ragdesk.platform.application.dto.JobView;
+import com.ragdesk.platform.application.entity.ProductionJobStatus;
+import com.ragdesk.platform.knowledge.KnowledgeErrorCode;
+import com.ragdesk.platform.knowledge.dto.ApprovalView;
+import com.ragdesk.platform.knowledge.service.ApprovalService;
 import com.ragdesk.platform.knowledge.service.InspectionService;
 import com.ragdesk.platform.knowledge.service.RagAnswerService.Outcome;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +46,7 @@ class InspectionControllerTest {
     @Autowired MockMvc mockMvc;
     @MockitoBean AccountService accountService;
     @MockitoBean InspectionService inspectionService;
+    @MockitoBean ApprovalService approvalService;
 
     private static MockHttpServletRequestBuilder ask(String role, String body) {
         return post(URL).with(csrf()).header("X-Dev-User-Id", "1").header("X-Dev-Role", role)
@@ -89,5 +96,39 @@ class InspectionControllerTest {
         mockMvc.perform(ask("ADMIN", "{\"question\":\"질문\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    }
+
+    private static MockHttpServletRequestBuilder approve(String body) {
+        return post("/api/v1/production-jobs/100/approve").with(csrf()).header("X-Dev-User-Id", "1").header("X-Dev-Role", "ADMIN")
+                .contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    @Test
+    void 검수_확인_체크가_없거나_false면_400이고_승인하지_않는다() throws Exception {
+        mockMvc.perform(approve("{}")).andExpect(status().isBadRequest());
+        mockMvc.perform(approve("{\"manualInspectionConfirmed\":false}")).andExpect(status().isBadRequest());
+        verifyNoInteractions(approvalService);
+    }
+
+    @Test
+    void 승인하면_작업과_챗봇_활성_버전을_돌려준다() throws Exception {
+        Instant now = Instant.parse("2026-12-15T00:00:00Z");
+        JobView job = new JobView("100", "INITIAL", "7", "8", ProductionJobStatus.COMPLETED, "제작 완료", "1", now, now);
+        given(approvalService.approve(any(), eq(100L))).willReturn(new ApprovalView(job, "7", "3"));
+
+        mockMvc.perform(approve("{\"manualInspectionConfirmed\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.job.id").value("100"))
+                .andExpect(jsonPath("$.data.botId").value("7"))
+                .andExpect(jsonPath("$.data.activeVersionId").value("3"));
+    }
+
+    @Test
+    void 테스트_미통과면_409_TEST_NOT_PASSED() throws Exception {
+        given(approvalService.approve(any(), eq(100L))).willThrow(new BusinessException(KnowledgeErrorCode.TEST_NOT_PASSED));
+
+        mockMvc.perform(approve("{\"manualInspectionConfirmed\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TEST_NOT_PASSED"));
     }
 }
