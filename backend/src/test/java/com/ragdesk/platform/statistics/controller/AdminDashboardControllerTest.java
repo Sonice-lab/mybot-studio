@@ -46,7 +46,7 @@ class AdminDashboardControllerTest {
     @Test
     void adminSeesCountsAndWorkItems() throws Exception {
         given(queryService.getPending()).willReturn(new PendingDashboardView(
-            new PendingCounts(3, 2, 1, 0, 1),
+            new PendingCounts(3, 2, 1, 0, 1, 2),
             List.of(new PendingWorkItem(PendingCard.MATERIAL_REVIEW, "41", "REVIEWING",
                 Instant.parse("2026-12-10T03:00:00Z")))));
 
@@ -54,6 +54,7 @@ class AdminDashboardControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.counts.newApplication").value(3))
             .andExpect(jsonPath("$.data.counts.refundPending").value(1))
+            .andExpect(jsonPath("$.data.counts.unassignedInquiry").value(2))
             .andExpect(jsonPath("$.data.workItems[0].card").value("MATERIAL_REVIEW"))
             .andExpect(jsonPath("$.data.workItems[0].targetId").value("41"))
             .andExpect(jsonPath("$.data.workItems[0].createdAt").value("2026-12-10T03:00:00Z"));

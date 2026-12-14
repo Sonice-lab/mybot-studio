@@ -22,6 +22,8 @@ import java.util.Map;
 public class AdminDashboardQueryService {
 
     static final int WORK_ITEM_LIMIT = 20;
+    // 미배정 문의 1차 범위: 제작 상담방만 (일반 문의는 P1). 제작방은 닫히지 않아 상태 조건 없음 (#32 댓글 합의)
+    static final String PRODUCTION_ROOM = "PRODUCTION";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -54,12 +56,19 @@ public class AdminDashboardQueryService {
             Map.of("statuses", PendingCard.statusesOf(Source.REFUND)),
             Long.class);
 
+        // 담당자 없는 방. 인덱스 (assigned_admin_id, status)의 앞 컬럼 사용
+        Long unassignedInquiry = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM support_rooms WHERE type = :type AND assigned_admin_id IS NULL",
+            Map.of("type", PRODUCTION_ROOM),
+            Long.class);
+
         return new PendingCounts(
             sum(jobsByStatus, PendingCard.NEW_APPLICATION),
             sum(jobsByStatus, PendingCard.MATERIAL_REVIEW),
             sum(jobsByStatus, PendingCard.GENERATION_FAILED),
             sum(jobsByStatus, PendingCard.INSPECTION),
-            refundPending == null ? 0 : refundPending);
+            refundPending == null ? 0 : refundPending,
+            unassignedInquiry == null ? 0 : unassignedInquiry);
     }
 
     // 제작·환불 대기 중 최신 20건. 각 쪽에서 먼저 20건으로 줄인 뒤 합쳐 다시 20건

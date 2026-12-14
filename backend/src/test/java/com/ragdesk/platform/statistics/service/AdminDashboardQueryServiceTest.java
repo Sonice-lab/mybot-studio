@@ -4,6 +4,7 @@ import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.statistics.dto.PendingCard;
 import com.ragdesk.platform.statistics.dto.PendingCounts;
+import com.ragdesk.platform.support.entity.SupportRoomType;
 
 import java.time.Instant;
 import java.util.List;
@@ -58,7 +59,7 @@ class AdminDashboardQueryServiceTest {
         // FK 역순
         jdbc.update("DELETE FROM refund_requests WHERE bot_id = ?", botId);
         jdbc.update("DELETE FROM production_jobs WHERE bot_id = ?", botId);
-        jdbc.update("DELETE FROM support_rooms WHERE id = ?", roomId);
+        jdbc.update("DELETE FROM support_rooms WHERE workspace_id = ?", workspaceId);
         jdbc.update("DELETE FROM bots WHERE id = ?", botId);
         jdbc.update("DELETE FROM workspaces WHERE id = ?", workspaceId);
         jdbc.update("DELETE FROM members WHERE id = ?", memberId);
@@ -105,6 +106,25 @@ class AdminDashboardQueryServiceTest {
     }
 
     @Test
+    void 미배정_문의는_담당자_없는_제작_상담방만_센다() {
+        long before = service.countPending().unassignedInquiry();
+
+        insertRoom("PRODUCTION", null);      // 셈
+        insertRoom("PRODUCTION", memberId);  // 담당자 있음 → 안 셈
+        insertRoom("GENERAL", null);         // 일반 문의는 P1 → 1차는 안 셈
+
+        long after = service.countPending().unassignedInquiry();
+
+        assertThat(after - before).isEqualTo(1);
+    }
+
+    @Test
+    void 미배정_문의에_쓰는_상담방_유형_이름이_상담_모듈_enum과_같다() {
+        assertThatCode(() -> SupportRoomType.valueOf(AdminDashboardQueryService.PRODUCTION_ROOM))
+            .doesNotThrowAnyException();
+    }
+
+    @Test
     void 최근_목록은_대기_업무만_최신순으로_보여준다() {
         long oldJob = insertJobAt("REVIEWING", "2099-01-01 00:00:00");
         long newRefund = insertRefundAt("REQUESTED", "2099-01-03 00:00:00");
@@ -147,6 +167,15 @@ class AdminDashboardQueryServiceTest {
                 INSERT INTO refund_requests (bot_id, kind, status, reason, request_key)
                 VALUES (?, 'INITIAL', ?, 'test', ?)
                 """, botId, status, UUID.randomUUID().toString());
+    }
+
+    // 제작방은 챗봇당 1개(bot_id UNIQUE)라 추가 방은 bot_id 없이 넣음. 집계는 유형·담당자만 봄
+    // assigned_admin_id는 FK만 있어 테스트 회원 ID를 그대로 씀
+    private void insertRoom(String type, Long assignedAdminId) {
+        jdbc.update("""
+                INSERT INTO support_rooms (workspace_id, type, status, assigned_admin_id, last_activity_at)
+                VALUES (?, ?, 'OPEN', ?, CURRENT_TIMESTAMP(6))
+                """, workspaceId, type, assignedAdminId);
     }
 
     private long lastId() {
