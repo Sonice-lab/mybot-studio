@@ -34,6 +34,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.ragdesk.platform.application.dto.PayableQuote;
+import com.ragdesk.platform.application.entity.QuoteStatus;
+import com.ragdesk.platform.global.auth.Role;
+import org.springframework.transaction.annotation.Propagation;
 
 @Service
 @RequiredArgsConstructor
@@ -155,6 +159,96 @@ public class QuoteService {
         workEventSignalService.appendWorkEventSignal(roomId, jobId);
 
         return toQuoteView(quote);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public QuoteView agree(LoginUser actor, Long quoteId) {
+        if (actor == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
+        }
+        if (actor.role() != Role.CLIENT) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
+
+        Long jobId = requireJobIdByQuoteId(quoteId);
+        Long roomId = productionJobRepository.findRoomIdByJobId(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        supportRoomService.requireRoomAccess(roomId, actor);
+
+        LockedQuote locked = lockJobAndQuote(jobId, quoteId);
+        ProductionJob job = locked.job();
+        Quote quote = locked.quote();
+
+        Instant now = clock.instant();
+        requireCurrentUnexpiredQuote(job, quote, now);
+
+        if (job.getStatus() != ProductionJobStatus.QUOTED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+
+        if (quote.getStatus() == QuoteStatus.AGREED) {
+            return toQuoteView(quote);
+        }
+        if (quote.getStatus() != QuoteStatus.OFFERED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+
+        quote.agree(actor.id(), now.truncatedTo(ChronoUnit.MICROS));
+        workEventRepository.save(WorkEvent.quoteAgreed(job.getId(), actor.id(), quote.getId()));
+        workEventSignalService.appendWorkEventSignal(job.getRoomId(), job.getId());
+
+        return toQuoteView(quote);
+    }
+
+    /**
+     * #38 신규 제작 주문 트랜잭션에서 봇을 잠근 뒤 호출한다.
+     * 작업 및 견적 잠금은 호출한 트랜잭션이 끝날 때까지 유지된다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public PayableQuote validatePayableQuote(Long quoteId) {
+        Long jobId = requireJobIdByQuoteId(quoteId);
+        LockedQuote locked = lockJobAndQuote(jobId, quoteId);
+        ProductionJob job = locked.job();
+        Quote quote = locked.quote();
+
+        requireCurrentUnexpiredQuote(job, quote, clock.instant());
+
+        if (job.getStatus() != ProductionJobStatus.QUOTED
+            || quote.getStatus() != QuoteStatus.AGREED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+
+        return new PayableQuote(quote.getId(), job.getId(), quote.getAmount(), CURRENCY);
+    }
+
+    private Long requireJobIdByQuoteId(Long quoteId) {
+        return quoteRepository.findJobIdByQuoteId(quoteId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private LockedQuote lockJobAndQuote(Long jobId, Long quoteId) {
+        ProductionJob job = productionJobRepository.findByIdForUpdate(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        Quote quote = quoteRepository.findByIdForUpdate(quoteId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        return new LockedQuote(job, quote);
+    }
+
+    private void requireCurrentUnexpiredQuote(ProductionJob job, Quote quote, Instant now) {
+        if (!quote.getId().equals(job.getCurrentQuoteId())
+            || quote.getStatus() == QuoteStatus.INVALIDATED) {
+            throw new BusinessException(ApplicationErrorCode.QUOTE_INVALIDATED);
+        }
+
+        if (quote.getStatus() == QuoteStatus.EXPIRED || !now.isBefore(quote.getExpiresAt())) {
+            throw new BusinessException(ApplicationErrorCode.QUOTE_EXPIRED);
+        }
+    }
+
+    private record LockedQuote(ProductionJob job, Quote quote) {
     }
 
     private QuoteView toQuoteView(Quote quote) {

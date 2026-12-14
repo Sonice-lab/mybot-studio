@@ -12,6 +12,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequiredArgsConstructor
@@ -45,5 +48,18 @@ public class QuoteController {
         return ApiResponse.of(
             CursorPage.of(quoteService.listHistory(loginUser, jobId))
         );
+    }
+
+    @PostMapping("/quotes/{quoteId}/agree")
+    public ApiResponse<QuoteView> agree(
+        @AuthenticationPrincipal LoginUser loginUser,
+        @PathVariable("quoteId") Long quoteId,
+        @RequestBody JsonNode request
+    ) {
+        if (!request.isObject() || request.size() != 0) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+
+        return ApiResponse.of(quoteService.agree(loginUser, quoteId));
     }
 }

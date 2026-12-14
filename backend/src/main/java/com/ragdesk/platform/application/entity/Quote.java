@@ -97,4 +97,17 @@ public class Quote {
         quote.status = QuoteStatus.OFFERED;
         return quote;
     }
+
+    public void agree(Long customerId, Instant agreedAt) {
+        if (status != QuoteStatus.OFFERED) {
+            throw new IllegalStateException("Only an offered quote can be agreed");
+        }
+
+        Long agreedBy = Objects.requireNonNull(customerId, "customerId");
+        Instant agreementTime = Objects.requireNonNull(agreedAt, "agreedAt");
+
+        this.agreedBy = agreedBy;
+        this.agreedAt = agreementTime;
+        this.status = QuoteStatus.AGREED;
+    }
 }

@@ -124,6 +124,18 @@ public class WorkEvent {
         return event;
     }
 
+    public static WorkEvent quoteAgreed(Long jobId, Long actorId, Long quoteId) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.actorId = Objects.requireNonNull(actorId, "actorId");
+        event.type = "QUOTE_AGREED";
+        event.fromStatus = ProductionJobStatus.QUOTED;
+        event.toStatus = ProductionJobStatus.QUOTED;
+        event.eventKey = "QUOTE_AGREED:quote:"
+            + Objects.requireNonNull(quoteId, "quoteId");
+        return event;
+    }
+
     public static WorkEvent jobCanceled(
         Long jobId,
         Long actorId,
