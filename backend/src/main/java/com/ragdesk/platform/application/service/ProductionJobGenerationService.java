@@ -8,6 +8,7 @@ import com.ragdesk.platform.support.service.WorkEventSignalService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.LockModeType;
+import java.util.function.Consumer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +40,28 @@ public class ProductionJobGenerationService {
         transition(jobId, ProductionJobStatus.GENERATION_FAILED);
     }
 
+    public void markInspection(Long jobId) {
+        transition(jobId, ProductionJobStatus.INSPECTION);
+    }
+
+    public void markTestFailed(Long jobId) {
+        transition(jobId, ProductionJobStatus.TEST_FAILED);
+    }
+
+    public void markRetesting(Long jobId) {
+        transition(jobId, ProductionJobStatus.TESTING, JobTransitionPolicy::requireRetestTransition);
+    }
+
     private void transition(Long jobId, ProductionJobStatus target) {
+        transition(jobId, target,
+            current -> JobTransitionPolicy.requireGenerationTransition(current, target));
+    }
+
+    private void transition(
+        Long jobId,
+        ProductionJobStatus target,
+        Consumer<ProductionJobStatus> requireTransition
+    ) {
         ProductionJob job = entityManager.find(ProductionJob.class, jobId);
         if (job == null) {
             throw new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND);
@@ -51,7 +73,7 @@ public class ProductionJobGenerationService {
             throw new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND);
         }
 
-        JobTransitionPolicy.requireGenerationTransition(job.getStatus(), target);
+        requireTransition.accept(job.getStatus());
         job.changeStatus(target);
         workEventSignalService.appendWorkEventSignal(job.getRoomId(), job.getId());
     }
