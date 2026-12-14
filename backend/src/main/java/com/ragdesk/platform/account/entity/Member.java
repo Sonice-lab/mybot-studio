@@ -83,6 +83,24 @@ public class Member {
         this.updatedAt = now;
     }
 
+    // 회원정보 수정 (API-02-07). null인 칸은 그대로 둠. 서비스를 이용 중인 고객만
+    // 상태 확인은 서비스가 먼저 하고, 여기서는 잘못된 호출을 막는 마지막 방어만 함
+    public void updateProfile(String email, String name, String phone, Instant now) {
+        if (role != Role.CLIENT || !status.canUseService()) {
+            throw new IllegalStateException("회원정보를 수정할 수 없는 회원 상태입니다: " + role + "/" + status);
+        }
+        if (email != null) {
+            this.email = email;
+        }
+        if (name != null) {
+            this.name = name;
+        }
+        if (phone != null) {
+            this.phone = phone;
+        }
+        this.updatedAt = now;
+    }
+
     public boolean isClient() {
         return role == Role.CLIENT;
     }
