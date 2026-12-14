@@ -49,6 +49,9 @@ public class ProductionJob {
     @Column(name = "current_submission_id")
     private Long currentSubmissionId;
 
+    @Column(name = "current_quote_id")
+    private Long currentQuoteId;
+
     @Column(name = "candidate_setting_id")
     private Long candidateSettingId;
 
@@ -79,6 +82,10 @@ public class ProductionJob {
 
     public void changeCurrentSubmission(Long submissionId) {
         this.currentSubmissionId = Objects.requireNonNull(submissionId, "submissionId");
+    }
+
+    public void changeCurrentQuote(Long quoteId) {
+        this.currentQuoteId = Objects.requireNonNull(quoteId, "quoteId");
     }
 
     public void changeCandidateSetting(Long settingId) {
