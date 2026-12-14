@@ -3,7 +3,7 @@
 > 설계 문서를 어디서 찾는지 정리한 목록입니다. 링크는 `docs/` 안에서 쓰는 상대 경로입니다.
 > 이슈 본문에 링크를 넣을 때는 앞에 `https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/` 를 붙입니다.
 > 이슈·브랜치·커밋·PR 규칙은 [git-workflow.md](git-workflow.md)를 봅니다.
-> README_V1 (2026-12-14): dev 코드 대조·팀 제안 개정본(_V번호)으로 링크 대상을 바꿨습니다. 이전 버전 파일은 dev에서 삭제했고 Git 이력에서 볼 수 있습니다. 개정 목록은 [5장](#5-문서-버전-현황-2026-12-14)을 봅니다.
+> 2026-12-14: dev 코드 대조·팀 제안 개정본(_V번호)으로 링크 대상을 바꿨습니다. 이 문서는 파일 이름을 `README.md`로 유지합니다. 이전 버전 파일은 dev에서 삭제했고 Git 이력에서 볼 수 있습니다. 개정 목록은 [5장](#5-문서-버전-현황-2026-12-14)을 봅니다.
 
 ## 1. 문서 11종 (+ 운영 문서 2종)
 
@@ -202,7 +202,7 @@
 | 개발 컨벤션 | `conventions_V2.md` | `conventions_V1.md` | 실제 폴더·패키지, `.editorconfig`(Spotless 미도입), CI 명령, 구현에서 굳어진 규칙 |
 | 기술 스택 | `tech-stack_V2.md` | `tech-stack_V1.md` | 실제 버전, 운영자 비밀번호 로그인 삭제, JWT·CSRF 결정, 미도입 도구, 리전 |
 | 배포 가이드 | `deploy_V1.md` | `deploy.md` | 운영 `.env` 키(`SPRING_PROFILES_ACTIVE`·`WIDGET_BASE_URL`·AI 키), 체크리스트 |
-| 문서 목록 | `README_V1.md` | `README.md` | 링크 대상 갱신, 이 장 추가 |
+| 문서 목록 | `README.md` | `README.md` (이름 유지) | 링크 대상 갱신, 이 장 추가 |
 | 기능명세 | `functional-spec_V2.md` | `functional-spec_V1.md` | 링크 대상 갱신 / 팀 제안 #37(F-QUO-001 선행 조건·처리 결과) |
 | 업무 규칙 | `business-rules_V1.md` | `business-rules.md` | 링크 대상 갱신 / 팀 제안 #37(§2.4 견적 처리 순서 1단계) |
 
