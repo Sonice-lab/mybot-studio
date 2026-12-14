@@ -1,5 +1,6 @@
 package com.ragdesk.platform.knowledge.service;
 
+import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.knowledge.entity.GenerationRun;
 import com.ragdesk.platform.knowledge.entity.TestReasonCode;
@@ -50,7 +51,17 @@ public class AutoTestService {
             autoTestTx.markNotReady(jobId);
             return;
         }
+        execute(jobId, started);
+    }
 
+    // 운영자 재테스트 (API-05-06): 요청 트랜잭션에서 실행을 만들고, 커밋 뒤 AutoTestDispatcher가 백그라운드에서 이어서 채점
+    // - 담당 운영자가 아니면 409, 작업이 TEST_FAILED·INSPECTION이 아니거나 질문이 준비되지 않았으면 409
+    public Started retest(LoginUser loginUser, Long jobId) {
+        return autoTestTx.retest(loginUser, jobId);
+    }
+
+    // 시작된 실행의 질문을 하나씩 검색·판정하고 결과를 저장 (생성 뒤 자동 실행과 재테스트가 같이 씀)
+    void execute(Long jobId, Started started) {
         List<TestResult> results = new ArrayList<>();
         for (QuestionSnapshot q : started.questions()) {
             SearchResult found;

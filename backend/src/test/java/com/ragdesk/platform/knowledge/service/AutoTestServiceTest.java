@@ -1,12 +1,18 @@
 package com.ragdesk.platform.knowledge.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
+import com.ragdesk.platform.global.auth.LoginUser;
+import com.ragdesk.platform.global.auth.Role;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.knowledge.service.AutoTestTx.Started;
 import com.ragdesk.platform.knowledge.entity.TestReasonCode;
 import com.ragdesk.platform.knowledge.entity.TestRun;
 import com.ragdesk.platform.knowledge.entity.TestRunStatus;
@@ -49,9 +55,13 @@ class AutoTestServiceTest {
     @MockitoBean HybridRetriever hybridRetriever;
     // 준비 단계 커밋 때 실제 생성 실행이 끼어들지 않게
     @MockitoBean GenerationDispatcher generationDispatcher;
+    // 재테스트 채점은 테스트에서 execute를 직접 불러 확인 (백그라운드 스레드를 기다리지 않게)
+    @MockitoBean AutoTestDispatcher autoTestDispatcher;
 
     private TransactionTemplate transaction;
     private Long memberId;
+    private Long adminId;
+    private Long generationRunId;
     private Long jobId;
     private Long submissionId;
     private Long versionId;
@@ -79,8 +89,11 @@ class AutoTestServiceTest {
                     """,
                     jobId, UUID.randomUUID().toString(), new byte[32], memberId);
             submissionId = lastId();
-            Long runId = generationService.enqueueGeneration(jobId, botId, submissionId);
-            versionId = generationRunRepository.findById(runId).orElseThrow().getKnowledgeVersionId();
+            generationRunId = generationService.enqueueGeneration(jobId, botId, submissionId);
+            versionId = generationRunRepository.findById(generationRunId).orElseThrow().getKnowledgeVersionId();
+            jdbc.update("INSERT INTO members (issuer, subject, email, role, status) VALUES (?, ?, ?, 'ADMIN', 'ACTIVE')",
+                    "https://accounts.google.com", UUID.randomUUID().toString(), "admin@example.com");
+            adminId = lastId();
             // 생성이 성공한 직후 상태
             jdbc.update("UPDATE production_jobs SET status = 'TESTING', current_submission_id = ? WHERE id = ?",
                     submissionId, jobId);
@@ -150,6 +163,60 @@ class AutoTestServiceTest {
         assertThat(testResultRepository.findByTestRunIdOrderByIdAsc(run.getId()))
                 .extracting(r -> r.getReasonCode()).containsExactly(TestReasonCode.SEARCH_ERROR);
         assertThat(jobStatus()).isEqualTo("TEST_FAILED");
+    }
+
+    // ===== 재테스트 (API-05-06) =====
+
+    // 운영자가 기대 페이지를 고치고 재테스트 → 작업 TESTING, 실행 RUNNING → (백그라운드) 채점 → 검수
+    @Test
+    void 재테스트하면_실행이_생기고_채점이_끝나면_검수로_간다() {
+        readyQuestions();
+        searchReturns(new SearchResult(List.of(chunk(3)), true));
+        afterFailedTest();
+
+        Started started = autoTestService.retest(admin(), jobId);
+
+        assertThat(jobStatus()).isEqualTo("TESTING");
+        assertThat(testRunRepository.findById(started.testRunId()).orElseThrow().getStatus())
+                .isEqualTo(TestRunStatus.RUNNING);
+
+        autoTestService.execute(jobId, started);
+
+        assertThat(testRunRepository.findById(started.testRunId()).orElseThrow().getPassed()).isTrue();
+        assertThat(jobStatus()).isEqualTo("INSPECTION");
+    }
+
+    // 질문이 아직 준비되지 않으면 409, 작업 상태·실행 모두 그대로 (전부 롤백)
+    @Test
+    void 질문이_준비되지_않으면_재테스트는_409이고_아무것도_바뀌지_않는다() {
+        insertQuestions(null);
+        afterFailedTest();
+
+        assertThatThrownBy(() -> autoTestService.retest(admin(), jobId))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).errorCode()).isEqualTo(CommonErrorCode.INVALID_STATE);
+        assertThat(jobStatus()).isEqualTo("TEST_FAILED");
+        assertThat(testRunRepository.findTopByJobIdOrderByIdDesc(jobId)).isEmpty();
+    }
+
+    // 이미 테스트 중(TESTING)이면 재테스트 불가 → 같은 작업에 실행이 두 개 생기지 않음
+    @Test
+    void 테스트_중이면_재테스트는_409() {
+        readyQuestions();
+
+        assertThatThrownBy(() -> autoTestService.retest(admin(), jobId))
+                .isInstanceOf(BusinessException.class);
+        assertThat(testRunRepository.findTopByJobIdOrderByIdDesc(jobId)).isEmpty();
+    }
+
+    // 생성은 성공했고 직전 테스트가 실패한 상태
+    private void afterFailedTest() {
+        jdbc.update("UPDATE generation_runs SET status = 'SUCCEEDED', running_slot = NULL WHERE id = ?", generationRunId);
+        jdbc.update("UPDATE production_jobs SET status = 'TEST_FAILED' WHERE id = ?", jobId);
+    }
+
+    private LoginUser admin() {
+        return new LoginUser(adminId, Role.ADMIN);
     }
 
     private void readyQuestions() {
