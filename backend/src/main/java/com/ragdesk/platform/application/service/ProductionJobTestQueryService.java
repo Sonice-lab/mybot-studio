@@ -56,7 +56,8 @@ public class ProductionJobTestQueryService {
             job.getStatus(),
             submission.getId(),
             submission.getQuestionRevision(),
-            submission.getPageCount()
+            submission.getPageCount(),
+            job.getCandidateSettingId()
         );
     }
 
@@ -66,6 +67,7 @@ public class ProductionJobTestQueryService {
         ProductionJobStatus status,
         Long currentSubmissionId,
         int questionRevision,
-        int pageCount
+        int pageCount,
+        Long candidateSettingId
     ) {}
 }

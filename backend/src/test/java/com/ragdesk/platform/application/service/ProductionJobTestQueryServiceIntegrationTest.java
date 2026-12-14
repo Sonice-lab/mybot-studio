@@ -159,8 +159,32 @@ class ProductionJobTestQueryServiceIntegrationTest {
     }
 
     @Test
-    void 작업을_잠그고_현재_제출본의_테스트_시작_정보를_반환한다() {
+    void 작업을_잠그고_현재_제출본과_후보_설정_ID를_반환한다() {
         testStartTransaction.executeWithoutResult(status -> {
+            TestStartContext initialContext =
+                productionJobTestQueryService.lockAndReadForTestStart(jobId);
+
+            assertThat(initialContext.candidateSettingId()).isNull();
+
+            ProductionJob job = entityManager.find(ProductionJob.class, jobId);
+            assertThat(entityManager.getLockMode(job))
+                .isEqualTo(LockModeType.PESSIMISTIC_WRITE);
+
+            jdbcTemplate.update("""
+                INSERT INTO bot_settings (
+                    bot_id, revision, bot_name, site_name, contact_text,
+                    welcome, color, retrieval_config
+                )
+                VALUES (
+                    ?, 1, '테스트 챗봇', '테스트 상점', '고객센터',
+                    '안녕하세요.', '#123456', JSON_OBJECT()
+                )
+                """, botId);
+            Long settingId = lastInsertedId();
+
+            job.changeCandidateSetting(settingId);
+            entityManager.flush();
+
             TestStartContext context =
                 productionJobTestQueryService.lockAndReadForTestStart(jobId);
 
@@ -170,18 +194,17 @@ class ProductionJobTestQueryServiceIntegrationTest {
                 ProductionJobStatus.INSPECTION,
                 currentSubmissionId,
                 QUESTION_REVISION,
-                PAGE_COUNT
+                PAGE_COUNT,
+                settingId
             ));
             assertThat(context.currentSubmissionId()).isNotEqualTo(previousSubmissionId);
 
-            ProductionJob lockedJob = entityManager.find(ProductionJob.class, jobId);
-            assertThat(entityManager.getLockMode(lockedJob))
-                .isEqualTo(LockModeType.PESSIMISTIC_WRITE);
+            status.setRollbackOnly();
         });
     }
 
     @Test
-    void 잠금_전에_제출본을_읽었어도_커밋된_질문과_최신_버전을_함께_조회한다() {
+    void 후보_설정이_없으면_null을_반환하고_최신_질문과_버전을_함께_조회한다() {
         testStartTransaction.executeWithoutResult(status -> {
             Submission cachedSubmission =
                 entityManager.find(Submission.class, currentSubmissionId);
@@ -202,17 +225,17 @@ class ProductionJobTestQueryServiceIntegrationTest {
                 )
             );
 
-            // 먼저 읽은 영속 엔티티에는 잠금 조회 전까지 이전 값이 남아 있다.
+            // 먼저 읽은 엔티티에는 잠금 조회 전까지 이전 버전이 남아 있다.
             assertThat(cachedSubmission.getQuestionRevision()).isEqualTo(QUESTION_REVISION);
 
             TestStartContext context =
                 productionJobTestQueryService.lockAndReadForTestStart(jobId);
 
             assertThat(context.currentSubmissionId()).isEqualTo(currentSubmissionId);
+            assertThat(context.candidateSettingId()).isNull();
             assertThat(context.questionRevision()).isEqualTo(QUESTION_REVISION + 1);
             assertThat(cachedSubmission.getQuestionRevision()).isEqualTo(QUESTION_REVISION + 1);
 
-            // #45가 테스트 입력을 읽는 경로를 같은 트랜잭션에서 호출한다.
             List<TestQuestion> questions =
                 testQuestionService.findForTest(context.currentSubmissionId());
 
@@ -281,10 +304,7 @@ class ProductionJobTestQueryServiceIntegrationTest {
             INSERT INTO members (issuer, subject, email, role, status)
             VALUES (?, ?, ?, ?, 'ACTIVE')
             """,
-            "https://accounts.google.com",
-            subject,
-            subject + "@example.com",
-            role.name()
+            "https://accounts.google.com", subject, subject + "@example.com", role.name()
         );
 
         return lastInsertedId();
