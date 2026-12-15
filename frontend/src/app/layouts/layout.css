@@ -15,9 +15,17 @@
 }
 
 .app-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 600;
   color: var(--text-h);
   text-decoration: none;
+}
+
+.app-header__logo {
+  height: 32px;
+  width: auto;
 }
 
 .app-header__actions {
@@ -93,5 +101,108 @@
 
   .layout__main {
     padding: 16px;
+  }
+}
+
+/* ---- 헤더 로그인 버튼 · 공통 푸터 (#228) ---- */
+/* 로그인 버튼: 주 버튼 배경(--color-primary-strong) + 흰 글자 (대비 6.29) */
+.button--brand {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-surface);
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.button--brand:hover {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+}
+
+/* 푸터: 진한 바탕. OS 라이트·다크 모드와 상관없이 같게 보임
+   배치: 왼쪽 서비스 이름·대표자·사업자 정보 / 오른쪽 링크 버튼 → 주소·문의처 → 저작권
+   높이를 줄이려고 여백·글자·버튼·줄 간격을 작게 잡음 */
+.app-footer {
+  background: var(--color-text);
+  color: var(--color-surface);
+  padding: 14px 24px; /* 위아래 여백 */
+  font-size: 13px;
+  line-height: 1.4; /* 줄 높이 */
+}
+
+.app-footer__inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 48px;
+}
+
+.app-footer__left {
+  flex: 0 1 360px;
+}
+
+.app-footer__right {
+  flex: 1 1 auto;
+  text-align: right;
+}
+
+.app-footer__brand {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 링크 5개: 테두리 있는 작은 버튼, 눌러도 이동하지 않음 */
+.app-footer__links {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.app-footer__link {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  color: var(--color-surface);
+  cursor: pointer;
+}
+
+.app-footer__link:hover {
+  border-color: var(--color-border);
+}
+
+.app-footer__info,
+.app-footer__note,
+.app-footer__copy {
+  margin: 0 0 2px;
+  color: var(--color-border);
+}
+
+.app-footer__copy {
+  margin-top: 4px;
+}
+
+/* 모바일: 세로 1열 */
+@media (max-width: 768px) {
+  .app-footer__inner {
+    flex-direction: column;
+  }
+
+  .app-footer__left {
+    flex: none;
+  }
+
+  .app-footer__right {
+    text-align: left;
+  }
+
+  .app-footer__links {
+    justify-content: flex-start;
   }
 }

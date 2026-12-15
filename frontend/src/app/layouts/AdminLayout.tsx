@@ -9,6 +9,7 @@ import { NotificationBell } from '../../features/notification/NotificationBell';
 import { AppHeader } from '../../shared/ui/layouts/AppHeader';
 import { SideMenu, type MenuItem } from '../../shared/ui/layouts/SideMenu';
 import './layout.css';
+import { AppFooter } from '../../shared/ui/layouts/AppFooter';
 
 const ADMIN_MENU: MenuItem[] = [
   { label: '대시보드', to: paths.O01, end: true },
@@ -34,6 +35,7 @@ export function AdminLayout() {
           <Outlet />
         </main>
       </div>
+      <AppFooter />
     </div>
   );
 }
