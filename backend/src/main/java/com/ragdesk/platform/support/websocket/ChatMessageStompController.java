@@ -23,6 +23,8 @@ import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
+import org.springframework.messaging.converter.MessageConversionException;
+import org.springframework.messaging.handler.annotation.support.MethodArgumentNotValidException;
 
 @Slf4j
 @Controller
@@ -101,6 +103,22 @@ public class ChatMessageStompController {
 
         return new ChatError(
             exception.clientMessageId,
+            errorCode.name(),
+            errorCode.message(),
+            UUID.randomUUID().toString()
+        );
+    }
+
+    @MessageExceptionHandler({
+        MessageConversionException.class,
+        MethodArgumentNotValidException.class
+    })
+    @SendToUser(destinations = "/queue/chat-errors", broadcast = false)
+    public ChatError handleInvalidPayload() {
+        var errorCode = CommonErrorCode.VALIDATION_FAILED;
+
+        return new ChatError(
+            null,
             errorCode.name(),
             errorCode.message(),
             UUID.randomUUID().toString()
