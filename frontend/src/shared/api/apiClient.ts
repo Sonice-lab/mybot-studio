@@ -106,19 +106,31 @@ async function send(
 }
 
 // ---- Access Token 갱신: 동시에 401이 여러 개 나도 갱신 요청은 1번만 (보안 부록 "갱신 요청 합치기") ----
+// - 같은 탭: refreshing Promise 하나를 같이 기다림
+// - 여러 탭(#66): Refresh 토큰이 갱신마다 바뀌므로(회전), 탭들이 옛 쿠키로 동시에 갱신하면 늦은 탭이 401
+//   → navigator.locks로 모든 탭이 한 줄로 갱신. 기다리는 동안 앞 탭이 받은 새 쿠키를 같이 쓰게 됨
+//   (locks는 HTTPS·localhost에서만 있음. 없으면 기존처럼 탭 안에서만 합침)
+const REFRESH_LOCK_NAME = 'mybot-auth-refresh';
 let refreshing: Promise<boolean> | null = null;
+
+async function postRefresh(): Promise<boolean> {
+  const response = await send('POST', REFRESH_PATH);
+  if (!response.ok) return false;
+  const data = await readData<{ accessToken: string; expiresIn: number }>(
+    response,
+  );
+  setAccessToken(data.accessToken);
+  return true;
+}
 
 function refreshAccessToken(): Promise<boolean> {
   if (!refreshing) {
     refreshing = (async () => {
       try {
-        const response = await send('POST', REFRESH_PATH);
-        if (!response.ok) return false;
-        const data = await readData<{ accessToken: string; expiresIn: number }>(
-          response,
-        );
-        setAccessToken(data.accessToken);
-        return true;
+        if ('locks' in navigator) {
+          return await navigator.locks.request(REFRESH_LOCK_NAME, postRefresh);
+        }
+        return await postRefresh();
       } catch {
         return false;
       } finally {
