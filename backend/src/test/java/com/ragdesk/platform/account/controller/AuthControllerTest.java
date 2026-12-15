@@ -7,10 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.Optional;
 
 
+import com.ragdesk.platform.account.auth.LoginSession;
 import com.ragdesk.platform.account.auth.RefreshCookies;
+import com.ragdesk.platform.account.auth.RefreshResult;
 import com.ragdesk.platform.account.auth.TokenRefreshService;
 import org.junit.jupiter.api.Test;
 
@@ -32,13 +35,18 @@ class AuthControllerTest {
     @MockitoBean RefreshCookies refreshCookies;
 
     @Test
-    void returnsAccessTokenWithNoStore() throws Exception {
+    void returnsAccessTokenWithNoStoreAndRotatedCookie() throws Exception {
+        Instant expiry = Instant.parse("2026-12-22T00:00:00Z");
         when(refreshCookies.read(any())).thenReturn(Optional.of("refresh-token"));
-        when(tokenRefreshService.refresh("refresh-token")).thenReturn(new IssuedAccessToken("access", 1800));
+        when(tokenRefreshService.refresh("refresh-token")).thenReturn(new RefreshResult(
+            new IssuedAccessToken("access", 1800), new LoginSession("new-refresh", expiry)));
+        when(refreshCookies.create("new-refresh", expiry))
+            .thenReturn(ResponseCookie.from("rd_refresh", "new-refresh").path("/api/v1/auth").build());
 
         mockMvc.perform(post("/api/v1/auth/refresh"))
             .andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("rd_refresh=new-refresh")))
             .andExpect(jsonPath("$.data.accessToken").value("access"))
             .andExpect(jsonPath("$.data.expiresIn").value(1800));
     }

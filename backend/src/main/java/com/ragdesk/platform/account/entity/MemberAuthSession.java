@@ -83,6 +83,16 @@ public class MemberAuthSession implements Persistable<Long> {
         return isActive(now) && MessageDigest.isEqual(sessionId, tokenSessionId);
     }
 
+    // #66: 쿠키로 받은 refresh 토큰이 지금 저장된 것과 같은지 (비교 시간으로 값을 추측하지 못하게 MessageDigest.isEqual)
+    public boolean hasRefreshTokenHash(byte[] tokenHash) {
+        return MessageDigest.isEqual(refreshTokenHash, tokenHash);
+    }
+
+    // #66 회전: 해시만 교체. sid·기간은 그대로 → 다른 탭의 Access Token은 계속 유효, 7일 절대 만료도 늘리지 않음
+    public void rotate(byte[] newRefreshTokenHash) {
+        this.refreshTokenHash = newRefreshTokenHash.clone();
+    }
+
     // 배열은 밖에서 바꿀 수 없도록 복사해서 반환
     public byte[] getSessionId() {
         return sessionId.clone();

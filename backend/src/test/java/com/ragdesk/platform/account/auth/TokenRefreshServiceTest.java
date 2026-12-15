@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
+import com.ragdesk.platform.account.auth.AccessTokenIssuer.IssuedAccessToken;
 import com.ragdesk.platform.account.entity.Member;
 import com.ragdesk.platform.account.entity.MemberAuthSession;
 import com.ragdesk.platform.account.entity.MemberStatus;
@@ -26,7 +27,6 @@ import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.ragdesk.platform.account.auth.AccessTokenIssuer.IssuedAccessToken;
 
 class TokenRefreshServiceTest {
 
@@ -42,19 +42,27 @@ class TokenRefreshServiceTest {
 
     private final byte[] sessionId = RefreshTokenCodec.newSessionId();
     private final Instant expiry = NOW.plus(Duration.ofDays(7));
+    private MemberAuthSession session;
 
     @BeforeEach
     void setUp() {
-        givenSession(expiry);
+        when(sessionRepository.findMemberIdByRefreshTokenHash(any())).thenReturn(Optional.of(MEMBER_ID));
+        givenSession(RefreshTokenCodec.hash(REFRESH), expiry);
         givenMember(MemberStatus.ACTIVE);
     }
 
     @Test
-    void issuesAccessTokenForSameSessionWithRoleFromDb() {
+    void issuesAccessTokenAndRotatesRefreshToken() {
         IssuedAccessToken token = new IssuedAccessToken("access", 1800);
         when(issuer.issue(eq(MEMBER_ID), eq(Role.CLIENT), eq(sessionId), eq(expiry))).thenReturn(token);
 
-        assertThat(service.refresh(REFRESH)).isEqualTo(token);
+        RefreshResult result = service.refresh(REFRESH);
+
+        assertThat(result.accessToken()).isEqualTo(token);
+        assertThat(result.session().refreshToken()).isNotEqualTo(REFRESH);
+        assertThat(result.session().absoluteExpiry()).isEqualTo(expiry); // 회전해도 7일 절대 만료는 그대로
+        assertThat(session.hasRefreshTokenHash(RefreshTokenCodec.hash(result.session().refreshToken()))).isTrue();
+        assertThat(session.hasRefreshTokenHash(RefreshTokenCodec.hash(REFRESH))).isFalse();
     }
 
     @Test
@@ -62,19 +70,29 @@ class TokenRefreshServiceTest {
         givenMember(MemberStatus.PROFILE_REQUIRED);
         when(issuer.issue(anyLong(), any(), any(), any())).thenReturn(new IssuedAccessToken("access", 1800));
 
-        assertThat(service.refresh(REFRESH).accessToken()).isEqualTo("access");
+        assertThat(service.refresh(REFRESH).accessToken().accessToken()).isEqualTo("access");
     }
 
     @Test
     void unknownTokenIsUnauthenticated() {
-        when(sessionRepository.findByRefreshTokenHash(any())).thenReturn(Optional.empty());
+        when(sessionRepository.findMemberIdByRefreshTokenHash(any())).thenReturn(Optional.empty());
 
         expectUnauthenticated();
     }
 
     @Test
+    void tokenRotatedByAnotherRequestIsUnauthenticatedAndSessionIsKept() {
+        byte[] winnerHash = RefreshTokenCodec.hash("winner-token");
+        givenSession(winnerHash, expiry); // 잠금을 기다리는 사이 다른 요청이 먼저 회전한 상태
+
+        expectUnauthenticated();
+        assertThat(session.hasRefreshTokenHash(winnerHash)).isTrue(); // 승자 세션은 건드리지 않음
+        assertThat(session.getRevokedAt()).isNull();
+    }
+
+    @Test
     void expiredSessionIsUnauthenticated() {
-        givenSession(NOW);
+        givenSession(RefreshTokenCodec.hash(REFRESH), NOW);
 
         expectUnauthenticated();
         verify(issuer, never()).issue(anyLong(), any(), any(), any());
@@ -88,10 +106,11 @@ class TokenRefreshServiceTest {
     }
 
     @Test
-    void lessThanOneSecondLeftIsUnauthenticatedNot500() {
+    void lessThanOneSecondLeftIsUnauthenticatedAndDoesNotRotate() {
         when(issuer.issue(anyLong(), any(), any(), any())).thenThrow(new IllegalStateException("too short"));
 
         expectUnauthenticated();
+        assertThat(session.hasRefreshTokenHash(RefreshTokenCodec.hash(REFRESH))).isTrue();
     }
 
     private void expectUnauthenticated() {
@@ -100,10 +119,10 @@ class TokenRefreshServiceTest {
                 e -> assertThat(e.errorCode()).isEqualTo(CommonErrorCode.UNAUTHENTICATED));
     }
 
-    private void givenSession(Instant expiresAt) {
-        MemberAuthSession session = MemberAuthSession.start(
-            MEMBER_ID, sessionId, RefreshTokenCodec.hash(REFRESH), NOW.minus(Duration.ofHours(1)), expiresAt);
-        when(sessionRepository.findByRefreshTokenHash(any())).thenReturn(Optional.of(session));
+    private void givenSession(byte[] refreshTokenHash, Instant expiresAt) {
+        session = MemberAuthSession.start(
+            MEMBER_ID, sessionId, refreshTokenHash, NOW.minus(Duration.ofHours(1)), expiresAt);
+        when(sessionRepository.findByMemberIdForUpdate(MEMBER_ID)).thenReturn(Optional.of(session));
     }
 
     private void givenMember(MemberStatus status) {
@@ -111,7 +130,7 @@ class TokenRefreshServiceTest {
         when(member.getId()).thenReturn(MEMBER_ID);
         when(member.getRole()).thenReturn(Role.CLIENT);
         when(member.getStatus()).thenReturn(status);
-        when(memberRepository.findById(MEMBER_ID)).thenReturn(Optional.of(member));
+        when(memberRepository.findByIdForUpdate(MEMBER_ID)).thenReturn(Optional.of(member));
     }
 
 }
