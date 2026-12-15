@@ -93,6 +93,11 @@ public class MemberAuthSession implements Persistable<Long> {
         this.refreshTokenHash = newRefreshTokenHash.clone();
     }
 
+    // #66 로그아웃: 폐기 시각 기록 → isActive()가 false (다시 로그인하면 restart()가 지움)
+    public void revoke(Instant now) {
+        this.revokedAt = now;
+    }
+
     // 배열은 밖에서 바꿀 수 없도록 복사해서 반환
     public byte[] getSessionId() {
         return sessionId.clone();
