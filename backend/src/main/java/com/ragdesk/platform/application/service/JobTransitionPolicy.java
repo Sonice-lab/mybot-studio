@@ -18,6 +18,8 @@ final class JobTransitionPolicy {
                 current == PAID || current == GENERATION_FAILED || current == TEST_FAILED;
             case TESTING, GENERATION_FAILED -> current == GENERATING;
             case INSPECTION, TEST_FAILED -> current == TESTING;
+            // #46 최초 승인은 검수 중인 작업만 완료할 수 있다.
+            case COMPLETED -> current == INSPECTION;
             default -> false;
         };
 
