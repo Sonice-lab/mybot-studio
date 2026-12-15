@@ -62,7 +62,7 @@ public class TokenLot {
     @Column(nullable = false)
     private int recovered;
 
-    // 환불 잠금 (P1 #67·#69), 1차는 항상 false
+    // 환불 잠금 (#67 TokenLotRefundService로 잠금·해제, 실제 호출은 환불 확장 #69). 잠긴 묶음은 예약에 쓰지 않음
     @Column(nullable = false)
     private boolean refundLocked;
 
@@ -116,6 +116,23 @@ public class TokenLot {
         reserved -= 1;
         available += 1;
         updatedAt = now;
+    }
+
+    // #67 환불 잠금: 환불 처리 중에는 예약에 쓰지 않음. 수량은 그대로 (지갑 available에도 포함된 채로)
+    // 이미 잠겨 있으면 아무것도 안 함 → 환불 재시도에도 안전
+    public void lockForRefund(Instant now) {
+        if (!refundLocked) {
+            refundLocked = true;
+            updatedAt = now;
+        }
+    }
+
+    // #67 환불 반려·취소 시 해제 → 다시 예약에 쓰임
+    public void unlockForRefund(Instant now) {
+        if (refundLocked) {
+            refundLocked = false;
+            updatedAt = now;
+        }
     }
 
     private void requireReserved() {
