@@ -92,6 +92,17 @@ public class ProductionJob {
         this.candidateSettingId = Objects.requireNonNull(settingId, "settingId");
     }
 
+    /**
+     * 제작 작업을 완료 상태로 바꾸고 진행 작업 슬롯을 해제한다.
+     * 호출 서비스는 작업 행을 잠근 상태에서 완료 가능한지 먼저 검증한다.
+     */
+    public void complete() {
+        this.status = ProductionJobStatus.COMPLETED;
+
+        // 종료된 작업의 슬롯을 해제해 이후 같은 챗봇의 교체 작업을 열 수 있게 한다.
+        this.openSlot = null;
+    }
+
     public void cancel() {
         this.status = ProductionJobStatus.CANCELED;
         this.openSlot = null;

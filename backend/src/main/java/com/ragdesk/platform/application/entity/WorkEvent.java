@@ -17,6 +17,7 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
+import java.util.Map;
 
 @Entity
 @Getter
@@ -52,6 +53,11 @@ public class WorkEvent {
 
     @Column(name = "event_key", nullable = false, length = 160)
     private String eventKey;
+
+    // 이벤트 유형별로 필요한 부가 정보를 기존 detail JSON 컬럼에 보관한다.
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "detail")
+    private Map<String, Object> detail;
 
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
@@ -144,6 +150,44 @@ public class WorkEvent {
         event.toStatus = ProductionJobStatus.QUOTE_EXPIRED;
         event.eventKey = "QUOTE_EXPIRED:quote:"
             + Objects.requireNonNull(quoteId, "quoteId");
+        return event;
+    }
+
+    /**
+     * #46 최초 승인으로 제작이 완료됐다는 내부 업무 이력을 생성한다.
+     *
+     * @param jobId 완료된 제작 작업 ID
+     * @param actorId 최초 승인을 수행한 운영자 ID
+     * @param knowledgeVersionId 승인에 사용한 후보 지식 버전 ID
+     * @param testRunId 해당 후보의 승인 근거가 된 자동 테스트 실행 ID
+     * @param completedAt 서버 Clock으로 읽은 제작 완료 시각
+     */
+    public static WorkEvent jobCompleted(
+        Long jobId,
+        Long actorId,
+        Long knowledgeVersionId,
+        Long testRunId,
+        Instant completedAt
+    ) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.actorId = Objects.requireNonNull(actorId, "actorId");
+        event.type = "JOB_COMPLETED";
+        event.fromStatus = ProductionJobStatus.INSPECTION;
+        event.toStatus = ProductionJobStatus.COMPLETED;
+
+        // 제작 완료 이력은 작업당 한 건이다. DB의 event_key 유일 제약이 중복 저장을 막는다.
+        event.eventKey = "JOB_COMPLETED:job:" + event.jobId;
+
+        // 승인 당시 후보와 테스트를 추적할 수 있도록 식별자와 완료 시각을 함께 남긴다.
+        event.detail = Map.of(
+            "knowledgeVersionId",
+            Objects.requireNonNull(knowledgeVersionId, "knowledgeVersionId").toString(),
+            "testRunId",
+            Objects.requireNonNull(testRunId, "testRunId").toString(),
+            "completedAt",
+            Objects.requireNonNull(completedAt, "completedAt").toString()
+        );
         return event;
     }
 
