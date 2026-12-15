@@ -31,6 +31,9 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -151,6 +154,17 @@ class QuestionFacadeTest {
         assertThat(walletAvailable()).isEqualTo(100);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM token_reservations WHERE bot_id = ? AND status = 'RESERVED'",
                 Integer.class, botId)).isZero();
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void 답변_실패_로그에_질문_원문이_남지_않는다(CapturedOutput output) {
+        grantBasic();
+        given(ragAnswerService.answer(anyLong(), anyLong(), anyString())).willThrow(new IllegalStateException("비밀 질문 원문"));
+
+        ask("key-1", "비밀 질문 원문");
+
+        assertThat(output.getAll()).contains("방문자 질문 답변 실패").doesNotContain("비밀 질문 원문"); // SEC-11
     }
 
     @Test
