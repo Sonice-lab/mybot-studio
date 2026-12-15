@@ -18,7 +18,7 @@ import org.hibernate.type.SqlTypes;
 
 // token_lots — 지급 1건 = 묶음 1행. 중복 지급 방지: UK grant_key, UK payment_id
 // 수량 보존식: initialQty = available + reserved + used + recovered (상세설계 10장)
-// 1차는 지급 시 기록만, 사용 순서(기본 먼저·유료 오래된 것부터)·환불 잠금·잔여 계산은 P1 #67
+// 사용 순서: 기본 먼저·유료는 오래된 것부터, 환불 잠금 묶음 제외 (TokenLotRepository.findUsableForUpdate, #67)
 @Entity
 @Table(name = "token_lots")
 @Getter
