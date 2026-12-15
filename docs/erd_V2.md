@@ -2,9 +2,10 @@
 
 | 항목 | 내용 |
 |---|---|
-| 버전 | v2 (2026-12-14, dev 구현 대조) |
+| 버전 | v2.1 (2026-12-15, 게시판 설계 추가) / v2 (2026-12-14, dev 구현 대조) |
 | 작성일 | 2026-12-02 (v0.9) / 개정 2026-12-14 |
 | 구현 기준 | `backend/src/main/resources/db/migration/V2__p0_schema.sql` (#22) — 31개 테이블 생성 완료 |
+| 추가 설계 | 게시판 `board_posts`·`board_comments` 2개 (4.35, 2026-12-15). 아직 마이그레이션 없음 — 구현 때 새 Flyway 버전으로 만들고 V2는 고치지 않는다 |
 | 기준 | prd_고정.md 및 순차 개정 문서 |
 | DB | MySQL 8.4 / Flyway, 로컬 Docker MySQL 8.4 / CI Testcontainers / 운영 RDS |
 
@@ -85,6 +86,9 @@ erDiagram
  TOKEN_LOTS o|--o{ REFUND_ITEMS : lot_id
  REFUND_ITEMS ||--o{ REFUND_ATTEMPTS : item_id
  MEMBERS ||--o{ NOTIFICATIONS : member_id
+ MEMBERS ||--o{ BOARD_POSTS : author_id
+ BOARD_POSTS ||--o{ BOARD_COMMENTS : post_id
+ MEMBERS ||--o{ BOARD_COMMENTS : author_id
  PRODUCTION_JOBS ||--o{ WORK_EVENTS : job_id
  MEMBERS o|--o{ WORK_EVENTS : actor_id
  BOTS ||--o{ ANSWER_CACHE : bot_id
@@ -132,6 +136,8 @@ erDiagram
 | `work_events` | P0 (일부 확장 필드 P1) |
 | `answer_cache` | P2 (V2 미생성) |
 | `deletion_tombstones` | P3 (V2 미생성) |
+| `board_posts` | P0 (설계, 마이그레이션 전 — 이벤트는 P2 확장) |
+| `board_comments` | P0 (설계, 마이그레이션 전) |
 
 ## 4. 도메인별 테이블 명세 및 상세 ERD
 
@@ -139,7 +145,7 @@ erDiagram
 
 ### 4.1 `members` — ACC
 
-**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec_V2.md#21-계정) · [화면 설계서 · 4. 비회원 및 계정 화면](./screens.md#4-비회원-및-계정-화면)
+**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec_V2.md#21-계정) · [화면 설계서 · 4. 비회원 및 계정 화면](./screens_V1.md#4-비회원-및-계정-화면)
 
 | 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
 |---|---|---|---|---|
@@ -430,6 +436,8 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 | `embedding` | BLOB | N | — | 청크 임베딩 벡터 |
 
 제약·인덱스: UK(knowledge_version_id,ordinal); FULLTEXT(content) WITH PARSER ngram; 버전 필터 강제
+
+> 검색 인덱스 개선(P2, 2026-12-15 설계, [F-OPS-008](./functional-spec_V2.md#f-ops-008-검색-인덱스-개선-p2)): 키워드 검색에 제목 경로(`heading_path`)를 포함하는 안이 채택되면 FULLTEXT 대상을 늘리는 새 Flyway 버전을 추가한다(적용된 V2는 고치지 않음). 새 테이블은 없다. 위 컬럼 정의는 구현 때 갱신한다.
 
 ### 4.18 `bot_settings` — BOT/GEN
 
@@ -753,9 +761,60 @@ erDiagram
  PAYMENTS ||--o{ REFUND_ITEMS : original
 ```
 
+### 4.35 게시판 설계
+
+**관련 문서** · [기능명세서 · 2.15 게시판](./functional-spec_V2.md#215-게시판) · [업무 규칙 · 2.17 게시판](./business-rules_V1.md#217-게시판) · [API 명세서 · 부록 C. 게시판 API](./api_V2.md#부록-c-게시판-api-설계-2026-12-15) · [화면설계서](./screens_V1.md) C18·O16·O17
+
+> 2026-12-15 추가 설계(구현 전). 공지는 P0, 이벤트는 P2이다. 아래 컬럼은 구현 때 새 Flyway 버전으로 만들며 V2 파일은 고치지 않는다.
+
+#### `board_posts` — BRD
+
+| 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
+|---|---|---|---|---|
+| `id` | BIGINT | N | PK AUTO_INCREMENT | 행 식별자 |
+| `created_at` | DATETIME(6) | N | DEFAULT CURRENT_TIMESTAMP(6) | 생성 시각 |
+| `updated_at` | DATETIME(6) | N | DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) | 수정 시각 |
+| `category` | VARCHAR(20) | N | DEFAULT 'NOTICE' | 분류 `NOTICE`(공지, P0) · `EVENT`(이벤트, P2) |
+| `title` | VARCHAR(100) | N | — | 제목 |
+| `content` | TEXT | N | 5,000자 이하는 애플리케이션 검증 | 본문(일반 텍스트) |
+| `comments_enabled` | BOOLEAN | N | DEFAULT TRUE | 댓글 허용 여부 (공지·이벤트 공통) |
+| `status` | VARCHAR(20) | N | DEFAULT 'PUBLISHED' | `PUBLISHED` · `DELETED` |
+| `author_id` | BIGINT | N | FK members | 작성 운영자 |
+| `deleted_at` | DATETIME(6) | Y | — | 삭제(소프트) 시각 |
+
+제약·인덱스: CHECK(category IN ('NOTICE','EVENT')); CHECK(status IN ('PUBLISHED','DELETED')); IX(category,status,id) — 목록 `WHERE category=? AND status='PUBLISHED' AND id<? ORDER BY id DESC`; IX(author_id)
+
+#### `board_comments` — BRD
+
+| 컬럼 | 자료형 | NULL | 제약·비고 | 설명 |
+|---|---|---|---|---|
+| `id` | BIGINT | N | PK AUTO_INCREMENT | 행 식별자 |
+| `created_at` | DATETIME(6) | N | DEFAULT CURRENT_TIMESTAMP(6) | 생성 시각 |
+| `updated_at` | DATETIME(6) | N | DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) | 수정 시각 |
+| `post_id` | BIGINT | N | FK board_posts | 게시글 |
+| `author_id` | BIGINT | N | FK members | 작성자(클라이언트·운영자) |
+| `content` | VARCHAR(500) | N | — | 댓글 본문(일반 텍스트) |
+| `status` | VARCHAR(20) | N | DEFAULT 'VISIBLE' | `VISIBLE` · `DELETED` |
+| `deleted_at` | DATETIME(6) | Y | — | 삭제(소프트) 시각 |
+
+제약·인덱스: CHECK(status IN ('VISIBLE','DELETED')); IX(post_id,status,id) — 댓글 목록 `WHERE post_id=? AND status='VISIBLE' ORDER BY id`; IX(author_id)
+
+```mermaid
+erDiagram
+ MEMBERS ||--o{ BOARD_POSTS : author_id
+ BOARD_POSTS ||--o{ BOARD_COMMENTS : post_id
+ MEMBERS ||--o{ BOARD_COMMENTS : author_id
+```
+
+설계 메모:
+- 회원 행은 삭제하지 않고 상태만 바꾸므로 FK는 기본 RESTRICT를 따른다. 글·댓글은 삭제 대신 상태를 `DELETED`로 바꾼다(소프트 삭제).
+- 댓글 허용 여부(`comments_enabled`)는 P0부터 컬럼에 포함한다. 비허용이어도 기존 댓글은 남고 읽을 수 있다.
+- **P2 이벤트 확장 가능성:** 이벤트 기간(시작·종료), 토큰 보상 종류·수량, 당첨자 기록 등을 위해 `board_posts`에 컬럼을 더하거나 별도 테이블(예: 당첨 기록)을 만들 수 있다. 분류는 VARCHAR라 값 추가에 DDL이 필요 없고 `CHECK` 제약만 바꾼다. 토큰 지급은 토큰 모듈의 지급 계약을 거치며 이 테이블은 토큰 원장을 직접 바꾸지 않는다.
+- 조회 범위·권한은 [보안 정책 2장](./security-policy_V2.md#2-역할-및-접근-권한)을 따른다.
+
 ## 5. 상태 코드 (물리 코드 제안)
 
-**관련 문서** · [PRD · 2.2 챗봇 제작 흐름](./prd_V3.md#22-챗봇-제작-흐름) · [업무 규칙 · 4. 상태 전이 설계 (논리 상태)](./business-rules_V1.md#4-상태-전이-설계-논리-상태) · [화면 설계서 · 10. 상태별 버튼 및 접근 제한](./screens.md#10-상태별-버튼-및-접근-제한)
+**관련 문서** · [PRD · 2.2 챗봇 제작 흐름](./prd_V3.md#22-챗봇-제작-흐름) · [업무 규칙 · 4. 상태 전이 설계 (논리 상태)](./business-rules_V1.md#4-상태-전이-설계-논리-상태) · [화면 설계서 · 10. 상태별 버튼 및 접근 제한](./screens_V1.md#10-상태별-버튼-및-접근-제한)
 
 | 대상 | 코드 |
 |---|---|
@@ -774,6 +833,8 @@ erDiagram
 | 환불 신청 | REQUESTED, APPROVED, PROCESSING, UNKNOWN, PARTIAL, FAILED, COMPLETED, REJECTED, CANCELED, WITHDRAWN |
 | 환불 항목/시도 | READY, PROCESSING, UNKNOWN, FAILED, SUCCEEDED |
 | 질문 결과 | ANSWERED, FALLBACK, INSUFFICIENT_TOKEN, ERROR |
+| 게시글 (설계) | PUBLISHED, DELETED (분류 NOTICE, EVENT) |
+| 댓글 (설계) | VISIBLE, DELETED |
 
 상태 전이는 업무규칙 ST-01~09가 기준. 표시 상태는 조합 계산, 결제 대기와 견적 동의는 견적/주문 상태에서 도출. 토큰 부족은 지갑에서 계산, 수동 비활성과 환불 차단을 별도 유지. 최초 승인 후 교체 진행 상태와 기존 운영 상태는 독립. 미확정 결제는 시간만으로 FAILED/EXPIRED 처리하지 않는다.
 
@@ -889,6 +950,8 @@ bot/wallet 락에서 운영 가능 여부와 잔액 확인, 활성 지식/설정
 
 상담 목록은 workspace/assigned_admin/status 및 type/last_activity_at/id, 메시지 cursor는 room_id/seq. 작업 목록 status/created_at, 결제 조회 bot/order, 통계 bot/finished_at/outcome. 모든 FK 인덱스 및 쿼리 EXPLAIN 확인. MySQL ngram FULLTEXT는 H2 대체 불가. UUID형 공개 ID/요청키는 충분한 무작위성 및 case-sensitive collation. issuer/sub 역시 정확 비교. 교차 소유 FK(활성 버전, 설정, 작업/견적/제출)는 서비스에서 동일 bot/job 검증하고 복합 FK 가능성 검토. 순환 FK는 테이블 생성 후 ALTER로 추가. 운영 데이터는 서비스 이용 기간, 통계 1년, 로그 30일, 백업 7일, 캐시 7일 기준. 탈퇴 시 진행 작업/환불 정리, 접근 차단 및 기존 JWT 및 STOMP 접근 차단, 법정 보존 기록 분리, 나머지 삭제/비식별화. S3 이전 버전 및 고아 객체 정리. 백업 복원 전 삭제 원장 별도 보존 후 재삭제 적용, 실제 법정 기간 및 복원 절차 미확정. tombstone은 백업과 독립 보관 및 복원 가능해야 함. 결제 법정 기록과 회원 FK 분리 방식은 법적 범위 확인 후 상세 설계.
 
+**검색 인덱스 개선(P2, 설계):** 현재 FULLTEXT는 `chunks.content` 하나다. 개선 후보는 제목 경로 포함이며, 도입하면 FULLTEXT 구성을 바꾸는 새 마이그레이션과 `EXPLAIN`·`SearchEvalTest` 전후 비교가 함께 따른다. 기준을 못 지키면 새 버전을 되돌린다. 자세한 기준은 [F-OPS-008](./functional-spec_V2.md#f-ops-008-검색-인덱스-개선-p2).
+
 ## 9. 데이터 보존 및 탈퇴 처리
 
 **관련 문서** · [보안 정책 · 10. 데이터 보존·탈퇴 (탈퇴 및 데이터 보존)](./security-policy_V2.md#10-데이터-보존탈퇴-탈퇴-및-데이터-보존) · [업무 규칙 · 2.15 데이터 보관](./business-rules_V1.md#215-데이터-보관)
@@ -927,6 +990,7 @@ MySQL 8.4 기준, 순환 FK는 후속 ALTER.
 | F-REF | refund_requests/items/attempts | AC22,23,44~47 |
 | F-NOT/STAT | notifications, question_outcomes | AC27,29,30,57 |
 | F-CACHE | answer_cache | AC53,61 |
+| F-BRD | board_posts, board_comments (설계) | AC71~76 |
 | F-OPS | 전체, deletion_tombstones | AC32,34,35,54,55,68 |
 
 P0 우선: 일반 문의/읽음 P1, 교체·설정 UI P1(기본 설정 스냅샷 테이블 P0), 통계 차트 P1(결과 저장 P0), 캐시 P2. DDL 및 Flyway는 V2(#22)로 작성 완료. 테스트 필수: 동시 최초 응답/인계 경합, 마지막 토큰 동시 예약, 예약 만료/확정, 환불/충전/질문 경합, 중복 웹훅, 부분 환불 실패, 버전 교체 중 질문, 소유권 우회, 복원 후 탈퇴 재삭제. 실제 DB 스키마·잠금·FULLTEXT는 Testcontainers MySQL 8.4 통합 테스트로 일부 검증됨(부록 B.5). PG·Mermaid 렌더링은 미검증. 테이블명·물리 타입·락 순서·상태 코드·tombstone은 작성자 설계 제안이며 팀 승인 필요.
@@ -948,6 +1012,7 @@ P0 우선: 일반 문의/읽음 P1, 교체·설정 UI P1(기본 설정 스냅샷
 - v0.9: 인터뷰 1~9 A 반영. 기존 33개 테이블 유지, 상세 컬럼 표 및 FK 관계 확장, 최신 정책 통합. 기존 원문은 누적 이관 목록에 보존.
 - v1 (2026-12-08): 4.31 `work_events`에 업무 카드 이력 유형 5종과 저장 규칙 추가, 12장에 `event_key` 규칙·조회 실행 계획 확인 항목 추가. 컬럼·제약 변경 없음(V2__p0_schema.sql과 일치 확인).
 - v2 (2026-12-14): dev 최신 코드 대조. 머리말·1장·3장·6장·10장·11장·12장을 실제 Flyway 적용 상태로 갱신, 부록 B(실제 DDL·엔티티 구현 현황) 추가. 4장 컬럼 표는 V2 DDL과 컬럼명·자료형·NULL이 모두 일치해 변경 없음(차이는 변경 가능한 테이블의 `updated_at`뿐이며 4장 표기 규칙에 이미 포함).
+- v2.1 (2026-12-15): 게시판 설계 추가 — 4.35 `board_posts`·`board_comments`, 2장 관계, 3장 목록, 5장 상태 코드, 11장 기능 추적, 부록 B.1 구분. 공지 P0, 이벤트 P2(테이블 확장 가능). 같은 날 4.17·8장에 검색 인덱스 개선(P2) 메모 추가(새 테이블 없음).
 
 ## 부록. JWT 인증 데이터 계약
 
@@ -976,7 +1041,8 @@ C-12의 토큰 회전·폐기 및 이전 로그인 무효화를 위한 물리 �
 
 ### B.1 생성된 테이블
 
-- V2가 만든 테이블은 31개다: 본문 4장 33개 중 `support_read_states`(P1)·`answer_cache`(P2)·`deletion_tombstones`(P3)를 빼고, JWT 부록의 `member_auth_sessions`를 더했다.
+- V2가 만든 테이블은 31개다: 본문 4장 33개(게시판 설계 2개 제외) 중 `support_read_states`(P1)·`answer_cache`(P2)·`deletion_tombstones`(P3)를 빼고, JWT 부록의 `member_auth_sessions`를 더했다.
+- 게시판 `board_posts`·`board_comments`(4.35)는 설계 단계라 V2에 없다. 본문 4장은 35개(게시판 2개 포함), 실제 생성은 31개다.
 - 컬럼명·자료형·NULL 허용은 본문 4장과 모두 같다. P1 표시 컬럼(`members.withdrawal_*`, `support_rooms.*_read_seq`·`general_open_slot`)도 이미 생성돼 있다.
 - 테이블 기본 설정: `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`.
 
@@ -1053,4 +1119,3 @@ C-12의 토큰 회전·폐기 및 이전 로그인 무효화를 위한 물리 �
 | 5 | CLIENT · PROFILE_REQUIRED | 없음 | `X-Dev-User-Id: 5` (필수정보 입력 테스트) |
 
 가상 정보만 쓰며 issuer를 `local-seed`로 두어 실제 Google 계정과 겹치지 않는다. 개발용 헤더(`DevLoginFilter`)는 `local`·`test` 프로파일에서만 등록된다.
-

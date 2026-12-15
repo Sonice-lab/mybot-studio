@@ -14,9 +14,9 @@
 | [business-rules.md](business-rules_V1.md) | 업무 정책, 상태 전이, 시나리오 | `BR-XXX-nn`, `ST-nn`, `SC-nn` |
 | [architecture.md](architecture_V2.md) | 시스템 구성, 모듈 경계, RAG·질문 처리 구조 | — |
 | [detailed-design.md](detailed-design_V2.md) | 클래스·서비스 계약, 잠금 순서, 의사코드 | — |
-| [erd.md](erd_V2.md) | 테이블 33개 + JWT 부록 `member_auth_sessions` 컬럼·제약 (Flyway V2로 31개 생성, 실제 DDL·엔티티 현황은 부록 B) | 테이블 이름 |
-| [api.md](api_V2.md) | REST·STOMP 경로, 요청·응답, 오류 코드 (3장 구현 열, 부록 B 구현 차이) | `API-nn-nn` |
-| [screens.md](screens.md) | 화면 목록·이동·상태별 버튼 | `P/C/O/N/V` + 번호 |
+| [erd.md](erd_V2.md) | 테이블 35개(게시판 설계 2개 포함) + JWT 부록 `member_auth_sessions` 컬럼·제약 (Flyway V2로 31개 생성, 실제 DDL·엔티티 현황은 부록 B) | 테이블 이름 |
+| [api.md](api_V2.md) | REST·STOMP 경로, 요청·응답, 오류 코드 (3장 구현 열, 부록 B 구현 차이, 부록 C 게시판 설계) | `API-nn-nn` |
+| [screens.md](screens_V1.md) | 화면 목록·이동·상태별 버튼 | `P/C/O/N/V` + 번호 |
 | [security-policy.md](security-policy_V2.md) | 역할·권한, 인증, 보안 검증, 미결정 회의 안건 | `SEC-nn` |
 | [conventions.md](conventions_V2.md) | 코드·Git·리뷰·테스트 규칙 | — |
 | [tech-stack.md](tech-stack_V2.md) | 기술 선택과 이유, 실제 버전 | — |
@@ -34,7 +34,7 @@
 | `SC-nn` 시나리오 | [business-rules.md 5장](business-rules_V1.md#5-기존-sc-식별자-매핑) |
 | `SEC-nn` 보안 검증 | [security-policy.md 12장](security-policy_V2.md#12-보안-검증-및-추적) |
 | `API-nn-nn` 전체 목록 | [api.md 3장](api_V2.md#3-전체-api-목록) |
-| 화면 ID 전체 목록 | [screens.md 3장](screens.md#3-전체-화면-목록) |
+| 화면 ID 전체 목록 | [screens.md 3장](screens_V1.md#3-전체-화면-목록) |
 | 오류 코드 | [api.md 15장](api_V2.md#15-오류-코드) |
 | `F-XXX-nnn` 기능 | functional-spec.md 의 같은 이름 제목 (아래 3장에 링크) |
 
@@ -85,12 +85,12 @@
 
 | 구분 | 위치 |
 |---|---|
-| 기능 | [F-GEN-001](functional-spec_V2.md#f-gen-001-생성-작업-등록실행-p0) · [F-GEN-002](functional-spec_V2.md#f-gen-002-pdf-추출청킹-p0) · [F-GEN-003](functional-spec_V2.md#f-gen-003-임베딩색인-p0) · [F-GEN-004](functional-spec_V2.md#f-gen-004-하이브리드-검색-p0) · [F-GEN-005](functional-spec_V2.md#f-gen-005-자동-테스트-p0) · [F-GEN-006](functional-spec_V2.md#f-gen-006-설정-조정재테스트-p0) · [F-GEN-007](functional-spec_V2.md#f-gen-007-실패-재시도-p0) · [F-GEN-008](functional-spec_V2.md#f-gen-008-검수-채팅근거-조회-p0) · [F-GEN-009](functional-spec_V2.md#f-gen-009-결제-후-보완-p0) · [F-GEN-010](functional-spec_V2.md#f-gen-010-최초-최종-승인-p0) · [F-GEN-011](functional-spec_V2.md#f-gen-011-제작-불가-판정-p0) |
+| 기능 | [F-GEN-001](functional-spec_V2.md#f-gen-001-생성-작업-등록실행-p0) · [F-GEN-002](functional-spec_V2.md#f-gen-002-pdf-추출청킹-p0) · [F-GEN-003](functional-spec_V2.md#f-gen-003-임베딩색인-p0) · [F-GEN-004](functional-spec_V2.md#f-gen-004-하이브리드-검색-p0) · [F-GEN-005](functional-spec_V2.md#f-gen-005-자동-테스트-p0) · [F-GEN-006](functional-spec_V2.md#f-gen-006-설정-조정재테스트-p0) · [F-GEN-007](functional-spec_V2.md#f-gen-007-실패-재시도-p0) · [F-GEN-008](functional-spec_V2.md#f-gen-008-검수-채팅근거-조회-p0) · [F-GEN-009](functional-spec_V2.md#f-gen-009-결제-후-보완-p0) · [F-GEN-010](functional-spec_V2.md#f-gen-010-최초-최종-승인-p0) · [F-GEN-011](functional-spec_V2.md#f-gen-011-제작-불가-판정-p0) · [F-OPS-008 (P2)](functional-spec_V2.md#f-ops-008-검색-인덱스-개선-p2) |
 | 업무 규칙 | [2.6 RAG 생성 및 검수](business-rules_V1.md#26-rag-생성-및-검수) |
 | 테이블 | [`knowledge_versions`](erd_V2.md#415-knowledge_versions--gen) · [`generation_runs`](erd_V2.md#416-generation_runs--gen) · [`chunks`](erd_V2.md#417-chunks--gen) · [`test_runs`](erd_V2.md#419-test_runs--gen) · [`test_results`](erd_V2.md#420-test_results--gen) |
 | API 장 | [7. RAG 생성·검수 API](api_V2.md#7-rag-생성검수-api) |
 | API | [API-05-01](api_V2.md#api-05-01--get-production-jobsjobidgeneration-runs) · [API-05-02](api_V2.md#api-05-02--post-production-jobsjobidgeneration-retry) · [API-05-03](api_V2.md#api-05-03--get-production-jobsjobidtest-runs) · [API-05-04](api_V2.md#api-05-04--get-test-runsrunid) · [API-05-05](api_V2.md#api-05-05--put-production-jobsjobidcandidate-settings) · [API-05-06](api_V2.md#api-05-06--post-production-jobsjobidtest-runs) · [API-05-07](api_V2.md#api-05-07--post-production-jobsjobidinspection-questions) · [API-05-08](api_V2.md#api-05-08--post-production-jobsjobidapprove) · [API-05-09](api_V2.md#api-05-09--post-production-jobsjobidimpossible) · [API-05-10](api_V2.md#api-05-10--post-production-jobsjobidimpossible-withdrawal) |
-| 상세설계 | [7. RAG 생성 및 자동 테스트](detailed-design_V2.md#7-rag-생성-및-자동-테스트) · [8. 검색 및 답변 생성 알고리즘](detailed-design_V2.md#8-검색-및-답변-생성-알고리즘) |
+| 상세설계 | [7. RAG 생성 및 자동 테스트](detailed-design_V2.md#7-rag-생성-및-자동-테스트) · [8. 검색 및 답변 생성 알고리즘](detailed-design_V2.md#8-검색-및-답변-생성-알고리즘) · [검색 인덱스 개선 설계 (P2)](detailed-design_V2.md#검색-인덱스-개선-설계-p2-2026-12-15) |
 | 화면 | O07 |
 | 보안 | [8. PDF 및 RAG 보안](security-policy_V2.md#8-pdf-및-rag-보안) |
 
@@ -170,6 +170,19 @@
 | 화면 | — |
 | 보안 | [1. 적용 원칙](security-policy_V2.md#1-적용-원칙) · [5. 리소스 소유권 및 업무 상태](security-policy_V2.md#5-리소스-소유권-및-업무-상태) · [11. 인프라·비밀값·감사](security-policy_V2.md#11-인프라비밀값감사) · [12. 보안 검증 및 추적](security-policy_V2.md#12-보안-검증-및-추적) |
 
+### board — 게시판·공지·이벤트 (설계, 2026-12-15)
+
+| 구분 | 위치 |
+|---|---|
+| 기능 | [F-BRD-001](functional-spec_V2.md#f-brd-001-공지-목록상세-조회-p0) · [F-BRD-002](functional-spec_V2.md#f-brd-002-공지-작성수정삭제-p0) · [F-BRD-003](functional-spec_V2.md#f-brd-003-댓글-작성삭제-p0) · [F-BRD-004](functional-spec_V2.md#f-brd-004-글별-댓글-허용-설정-p0) · [F-BRD-005](functional-spec_V2.md#f-brd-005-이벤트-게시글-p2) |
+| 업무 규칙 | [2.17 게시판](business-rules_V1.md#217-게시판) |
+| 테이블 | [`board_posts`·`board_comments` (설계)](erd_V2.md#435-게시판-설계) |
+| API 장 | [부록 C. 게시판 API 설계](api_V2.md#부록-c-게시판-api-설계-2026-12-15) |
+| API | [API-10-01](api_V2.md#api-10-01--get-boardposts) · [API-10-02](api_V2.md#api-10-02--get-boardpostspostid) · [API-10-03](api_V2.md#api-10-03--post-adminboardposts) · [API-10-04](api_V2.md#api-10-04--put-adminboardpostspostid) · [API-10-05](api_V2.md#api-10-05--delete-adminboardpostspostid) · [API-10-06](api_V2.md#api-10-06--get-boardpostspostidcomments) · [API-10-07](api_V2.md#api-10-07--post-boardpostspostidcomments) · [API-10-08](api_V2.md#api-10-08--delete-boardcommentscommentid) |
+| 상세설계 | [부록 C. 게시판 설계](detailed-design_V2.md#부록-c-게시판-설계-2026-12-15) |
+| 화면 | C18 · O16 · O17 |
+| 보안 | [2. 역할 및 접근 권한](security-policy_V2.md#2-역할-및-접근-권한) · [12. 보안 검증 및 추적](security-policy_V2.md#12-보안-검증-및-추적) (SEC-14) |
+
 ## 4. 모듈을 가로지르는 문서
 
 | 주제 | 위치 |
@@ -193,20 +206,20 @@
 
 | 문서 | 최신 파일 | 삭제한 이전 파일 | 이번 개정 내용 (dev 코드·설정 대조) |
 |---|---|---|---|
-| PRD | `prd_V3.md` | `prd_V2.md` | 9장 C-03·C-10·C-12 상태, C-04 리전(시드니) |
-| 아키텍처 | `architecture_V2.md` | `architecture_V1.md` | 실제 버전·패키지(`global`)·JWT 구현·임계값·실행기·환경, 14장 구현 현황 |
-| 상세설계 | `detailed-design_V2.md` | `detailed-design_V1.md` | 실제 패키지 트리·계약 표·장별 구현 메모·프론트 화면 주소, 부록 B 클래스 현황 / 팀 제안 #37·#38(6장 주문 검증) |
-| ERD | `erd_V2.md` | `erd_V1.md` | Flyway V2 적용 상태, 부록 B 실제 DDL·엔티티·코드값 |
-| API | `api_V2.md` | `api_V1.md` | 3장 구현 열, 공통 인증·CSRF, 구현된 오류 코드, 부록 B 구현 차이 / 팀 제안 #36(03-02·03-03·14.2 DTO)·#37(03-12)·#37·#38(04-01) |
-| 보안 정책 | `security-policy_V2.md` | `security-policy_V1.md` | JWT 안건 결정 결과, 위젯·STOMP·파일 보안 구현, 부록 1차 구현 현황 |
+| PRD | `prd_V3.md` | `prd_V2.md` | 9장 C-03·C-10·C-12 상태, C-04 리전(시드니) / 게시판 3.12·AC-71~76·6장·8장·9장, 검색 인덱스 개선 3.13·AC-77 |
+| 아키텍처 | `architecture_V2.md` | `architecture_V1.md` | 실제 버전·패키지(`global`)·JWT 구현·임계값·실행기·환경, 14장 구현 현황 / 게시판 모듈(설계), 7.1 검색 인덱스 개선 메모 |
+| 상세설계 | `detailed-design_V2.md` | `detailed-design_V1.md` | 실제 패키지 트리·계약 표·장별 구현 메모·프론트 화면 주소, 부록 B 클래스 현황 / 팀 제안 #37·#38(6장 주문 검증) / 게시판 부록 C·15장 사이드 메뉴, 8장 검색 인덱스 개선 설계 |
+| ERD | `erd_V2.md` | `erd_V1.md` | Flyway V2 적용 상태, 부록 B 실제 DDL·엔티티·코드값 / 게시판 4.35(설계), 4.17·8장 검색 인덱스 개선 메모 |
+| API | `api_V2.md` | `api_V1.md` | 3장 구현 열, 공통 인증·CSRF, 구현된 오류 코드, 부록 B 구현 차이 / 팀 제안 #36(03-02·03-03·14.2 DTO)·#37(03-12)·#37·#38(04-01) / 게시판 API-10·부록 C |
+| 보안 정책 | `security-policy_V2.md` | `security-policy_V1.md` | JWT 안건 결정 결과, 위젯·STOMP·파일 보안 구현, 부록 1차 구현 현황 / 게시판 권한·SEC-14 |
 | 개발 컨벤션 | `conventions_V2.md` | `conventions_V1.md` | 실제 폴더·패키지, `.editorconfig`(Spotless 미도입), CI 명령, 구현에서 굳어진 규칙 |
-| 기술 스택 | `tech-stack_V2.md` | `tech-stack_V1.md` | 실제 버전, 운영자 비밀번호 로그인 삭제, JWT·CSRF 결정, 미도입 도구, 리전 |
+| 기술 스택 | `tech-stack_V2.md` | `tech-stack_V1.md` | 실제 버전, 운영자 비밀번호 로그인 삭제, JWT·CSRF 결정, 미도입 도구, 리전/ 11장 결정 12(검색 인덱스 개선) |
 | 배포 가이드 | `deploy_V1.md` | `deploy.md` | 운영 `.env` 키(`SPRING_PROFILES_ACTIVE`·`WIDGET_BASE_URL`·AI 키), 체크리스트 |
-| 문서 목록 | `README.md` | `README.md` (이름 유지) | 링크 대상 갱신, 이 장 추가 |
-| 기능명세 | `functional-spec_V2.md` | `functional-spec_V1.md` | 링크 대상 갱신 / 팀 제안 #37(F-QUO-001 선행 조건·처리 결과) |
-| 업무 규칙 | `business-rules_V1.md` | `business-rules.md` | 링크 대상 갱신 / 팀 제안 #37(§2.4 견적 처리 순서 1단계) |
+| 문서 목록 | `README.md` | `README.md` (이름 유지) | 링크 대상 갱신, 이 장 추가, board 모듈 절 추가 |
+| 기능명세 | `functional-spec_V2.md` | `functional-spec_V1.md` | 링크 대상 갱신 / 팀 제안 #37(F-QUO-001 선행 조건·처리 결과) / 게시판 2.15(F-BRD), F-OPS-008 검색 인덱스 개선(P2) |
+| 업무 규칙 | `business-rules_V1.md` | `business-rules.md` | 링크 대상 갱신 / 팀 제안 #37(§2.4 견적 처리 순서 1단계) / 게시판 §2.17(BR-BRD) |
+| 화면 설계 | `screens_V1.md` | `screens.md` | 링크 대상 갱신 / 게시판 화면 C18·O16·O17, 사이드 메뉴 |
 
-최신 파일 15개 안의 문서 연결 링크는 모두 최신 파일을 가리킵니다(2026-12-14 점검). dev의 `docs/`에는 최신 파일만 있습니다.
+최신 파일 15개 안의 문서 연결 링크는 모두 최신 파일을 가리킵니다(2026-12-15 점검). dev의 `docs/`에는 최신 파일만 있습니다.
 
-내용 업데이트가 없는 문서(`screens.md`, `git-workflow.md`, `search-eval-results.md`)는 파일 이름을 그대로 두고, 삭제된 이전 파일을 가리키던 링크 대상만 최신 파일로 바꿨습니다. 본문 내용은 바뀌지 않았습니다.
-
+내용 업데이트가 없는 문서(`git-workflow.md`, `search-eval-results.md`)는 파일 이름을 그대로 두고, 삭제된 이전 파일을 가리키던 링크 대상만 최신 파일로 바꿨습니다. 본문 내용은 바뀌지 않았습니다.

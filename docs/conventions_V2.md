@@ -89,7 +89,7 @@ Java 생성자 주입(Lombok `@RequiredArgsConstructor` 허용), DTO와 entity �
 
 ## 5. 프론트엔드 개발 규칙
 
-**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack_V2.md#6-프론트엔드)
+**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens_V1.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack_V2.md#6-프론트엔드)
 
 프론트는 pages가 features를 조합하고 features는 shared를 사용한다. shared가 features/pages를 역참조하지 않는다. 위젯은 관리 화면의 JWT 인증 상태나 라우터에 의존하지 않는다. 업무별 API 호출을 컴포넌트 곳곳에 중복하지 않는다. 공통 UI·디자인 토큰 변경은 담당자에게 사전 공유한다.
 

@@ -109,6 +109,14 @@
 | API-09-08 | GET | `/admin/dashboard` | O P1 | F-STAT-004 | ✗ |
 | API-09-09 | GET | `/admin/members` | O P1 | F-STAT-004 | ✗ |
 | API-09-10 | GET | `/admin/bots` | O P1 | F-STAT-004 | ✗ |
+| API-10-01 | GET | `/board/posts` | M P0 | F-BRD-001 | ✗ (설계) |
+| API-10-02 | GET | `/board/posts/{postId}` | M P0 | F-BRD-001 | ✗ (설계) |
+| API-10-03 | POST | `/admin/board/posts` | O P0 | F-BRD-002 / F-BRD-004 | ✗ (설계) |
+| API-10-04 | PUT | `/admin/board/posts/{postId}` | O P0 | F-BRD-002 / F-BRD-004 | ✗ (설계) |
+| API-10-05 | DELETE | `/admin/board/posts/{postId}` | O P0 | F-BRD-002 | ✗ (설계) |
+| API-10-06 | GET | `/board/posts/{postId}/comments` | M P0 | F-BRD-003 | ✗ (설계) |
+| API-10-07 | POST | `/board/posts/{postId}/comments` | M P0 | F-BRD-003 | ✗ (설계) |
+| API-10-08 | DELETE | `/board/comments/{commentId}` | M P0 | F-BRD-003 | ✗ (설계) |
 
 구현 열: ✅ 구현(dev 머지) · ◐ 일부 구현(차이는 부록 B) · ✗ 미구현. 표에 없는 구현 경로: `POST /auth/refresh`(API-02-10, JWT 부록), `GET /submissions/{submissionId}/file/content`(로컬 전용 열람, 부록 B), `GET /api/health`(헬스체크), STOMP `SEND /app/rooms/{roomId}/messages`(12장).
 ## 4. 계정 및 인증 API
@@ -1487,7 +1495,7 @@
 - 알림 확인 처리 (P0): 알림 목록을 실제 열람하면 화면에 조회된 본인 알림만 확인 처리한다. 백그라운드 폴링은 확인 처리하지 않는다. P1 개별·전체 읽음 및 이동 유지. 지연 결제 운영자 알림도 P0이다.
 - P0: 클라이언트 챗봇 관리 목록, 운영자 처리 대기 업무 현황 및 제작 작업 목록·상세(자료·견적·결제·생성·검수·이력 조회), 결제 상세 및 대기 업무 클릭 시 필터 목록 이동. P1: 클라이언트 전체 챗봇·진행 작업, 개별 챗봇 잔액·예약량·일별 사용량·답변 결과 분포(최근 30일). 운영자 회원·챗봇 현황, 결제·환불 통계, 토큰 사용량 상위 10개, 오늘/최근 7일/최근 30일/이번 달 선택.
 
-운영자 사이드 메뉴는 대시보드(O01), 환불(O08), 문의(O13), 제작(O02) 4개만 노출한다. [화면설계서](./screens.md) 기준 O03/O05/O06/O07은 선택한 제작 작업 내부 화면, O04/O12는 문의 상세 채팅방, O09는 환불 상세, O10/O11은 대시보드 하위 화면이다. O12 일반 문의 채팅 및 O11 상세 통계는 P1. O13 제작 문의는 P0, 일반 문의 영역은 P1. 기존 상담 업무 카드와 제작 상세 양쪽에서 동일 권한·상태 검증으로 업무 조작 가능하며 기존 API를 재사용한다.
+운영자 사이드 메뉴는 대시보드(O01), 환불(O08), 문의(O13), 제작(O02), 공지(O16) 5개만 노출한다(공지는 2026-12-15 추가, O17은 O16 내부 화면). [화면설계서](./screens_V1.md) 기준 O03/O05/O06/O07은 선택한 제작 작업 내부 화면, O04/O12는 문의 상세 채팅방, O09는 환불 상세, O10/O11은 대시보드 하위 화면이다. O12 일반 문의 채팅 및 O11 상세 통계는 P1. O13 제작 문의는 P0, 일반 문의 영역은 P1. 기존 상담 업무 카드와 제작 상세 양쪽에서 동일 권한·상태 검증으로 업무 조작 가능하며 기존 API를 재사용한다.
 
 문의 목록은 제작/일반 각각 5개씩 독립 서버 페이지네이션(이전/다음 커서, 현재 페이지 표시)을 적용한다. 최근 메시지 시각 내림차순, 메시지 없는 방은 생성 시각, 동률은 방 ID 내림차순. 유형별 커서 이력 및 필터를 분리하고 채팅방 복귀 시 유지한다. 목록 실시간 이벤트 또는 재진입 시 첫 페이지 갱신, 이전 페이지는 현재 목록을 유지하고 새로고침 안내; 메시지·읽음 상태는 표시된 방만 갱신하며 중복 제거한다. 채팅방 내부 메시지 페이지네이션과 별개다.
 
@@ -1564,6 +1572,7 @@ NotificationView: id,type,message,resourceType,resourceId,createdAt,readAt(P0). 
 | 409 | BOT_UNAVAILABLE, REFUND_BLOCKED, REFUND_NOT_ELIGIBLE, RESERVATION_PENDING | 운영/환불 충돌 |
 | 409 | TEST_NOT_PASSED, REPLACEMENT_IN_PROGRESS, IDEMPOTENCY_CONFLICT | 검수/중복 |
 | 409 | QUESTION_ALREADY_PROCESSED, QUESTION_IN_PROGRESS | 질문 재호출 |
+| 409 | COMMENTS_DISABLED | 게시판 댓글 비허용 글 (설계, 부록 C) |
 | 413 | PAYLOAD_TOO_LARGE | 파일/프레임/본문 초과 |
 | 429 | RATE_LIMITED, AI_CONCURRENCY_LIMIT | 사전 제한, Retry-After 가능 |
 | 500 | INTERNAL_ERROR | 내부 오류, 세부 노출 금지 |
@@ -1588,6 +1597,7 @@ PG 금액 불일치 등은 내부 대조 기록 및 안전한 오류로 처리, 
 | `SupportErrorCode` | ROOM_ASSIGNED_TO_OTHER(409) |
 
 - CSRF 실패는 별도 `CSRF_INVALID`가 아니라 `FORBIDDEN`(403)으로 응답한다(`GlobalExceptionHandler`가 `AccessDeniedException`을 공통 처리).
+- 게시판(설계): COMMENTS_DISABLED(409)는 `BoardErrorCode`로 구현 때 추가한다(부록 C).
 - 미구현: QUOTE_EXPIRED, QUOTE_INVALIDATED, ORDER_EXPIRED, RESERVATION_PENDING, TEST_NOT_PASSED, REPLACEMENT_IN_PROGRESS, IDEMPOTENCY_CONFLICT, QUESTION_ALREADY_PROCESSED, QUESTION_IN_PROGRESS, AI_CONCURRENCY_LIMIT.
 - 오류 응답 `requestId`는 `RequestIdFilter`가 요청마다 서버에서 새로 만든 값이며 응답 헤더 `X-Request-Id`와 같다(클라이언트가 보낸 값은 쓰지 않음). `fieldErrors`는 입력 검증 실패에만 붙는다.
 
@@ -1605,6 +1615,7 @@ PG 금액 불일치 등은 내부 대조 기록 및 안전한 오류로 처리, 
 | REF | 7 | C12/O08~09 | 예약/부분 실패/재시도 |
 | CHAT | 8 | C03/C04/C14/O04 | 담당 경합 AC70/인계/복구 |
 | NOT/STAT | 9 | N01/C17/O01/O11 | 소유권/집계/폴링 |
+| BRD | 부록 C (API-10) | C18/O16/O17 | 운영자 전용 작성/댓글 허용/본문 텍스트 처리/소프트 삭제 |
 | OPS | 전 절 | 공통 | CI/보안/부하/보존; 별도 공개 관리 API 없음 |
 
 P0 먼저 구현, P1/P2는 기능 플래그/미등록 경로로 분리. 내부 생성·스케줄러·원장·캐시·삭제 작업은 외부 조작 API 미제공. 계약 테스트: 성공/실패/타 고객/비담당/상태 경합/재전송/재연결, MySQL 통합 및 PG sandbox 검증. OpenAPI 기계 판독 YAML과 DTO 실제 코드 생성은 후속 구현 단계에서 동기화; 본 문서는 Markdown 계약 초안이며 실행 검증 없음.
@@ -1633,6 +1644,8 @@ JWT 회의 항목은 보안정책 부록으로 결정됐고 1차 구현은 부�
 ## 18. 변경 이력
 
 v0.9: 인터뷰 9개 A 반영, 기존 경로 보존, API ID 및 상세 계약 추가, PRD 확정 정책 통합. OpenAPI 별도 작성.
+
+v2.2 (2026-12-15): 게시판 API 설계 추가 — 3장 목록에 API-10-01~08, 15장 `COMMENTS_DISABLED`, 16장 BRD 행, 부록 C(API 계약·DTO·오류), 12장·사이드 메뉴 문구(운영자 메뉴 5개). 공지 P0(12/18 이전 구현·시연 범위), 이벤트 P2.
 
 v2.1 (2026-12-14): 팀 제안 반영 — API-03-02·03-03에 #36 목록·상세 계약, 14.2에 #36 1차 배포 DTO, API-03-12에 #37 최초 등록 조건·성공 처리, 5장 공통 처리 계약의 견적 등록 문구 교체, API-04-01에 #37·#38 신규 제작 주문 검증 오류 표 추가.
 
@@ -1761,3 +1774,120 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 09-06 `GET /admin/dashboard/pending` | `AdminDashboardController` → `AdminDashboardQueryService` | `{counts{newApplication,materialReview,generationFailed,inspection,refundPending,unassignedInquiry},workItems[{card,targetId,status,createdAt}]}`. 최근 20건. 미배정 문의는 1차에 제작 상담방만 |
 | 09-04·05, 09-07~10 | — | 미구현 (P1) |
 
+## 부록 C. 게시판 API 설계 (2026-12-15)
+
+**관련 문서** · [PRD · 3.12 게시판](./prd_V3.md#312-게시판-공지-p0-이벤트-p2) · [기능명세서 · 2.15 게시판](./functional-spec_V2.md#215-게시판) · [업무 규칙 · 2.17 게시판](./business-rules_V1.md#217-게시판) · [ERD · 4.35 게시판 설계](./erd_V2.md#435-게시판-설계) · [상세설계서 · 부록 C. 게시판 설계](./detailed-design_V2.md#부록-c-게시판-설계-2026-12-15)
+
+> 구현 전 설계다. 공지는 P0로 12/18 이전 구현·시연 범위이고 이벤트는 P2이다. 3장 구현 열은 구현하면서 ✅로 바꾼다. 경로는 다른 API처럼 `/api/v1` 아래이다.
+
+공통: 모든 ID는 JSON 문자열, 응답은 `{data}` 형식, 목록은 `cursor`(마지막 ID 기준, 큰 ID부터)와 `nextCursor`를 쓴다. 인증은 JWT이며 접근 대상 `M`은 로그인한 클라이언트·운영자, `O`는 활성 운영자이다. 권한은 로그인 정보로만 판단하고 요청 본문의 값은 쓰지 않는다. 비회원·위젯 경로로는 접근할 수 없다. 공통 인증·소유권·상태 오류는 2장 및 15장 적용.
+
+### API-10-01 — GET `/board/posts`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | category(선택, 기본 `NOTICE`), cursor |
+| 응답 및 조건 | items:[BoardPostSummary], nextCursor. 게시 상태 글만, 최신순 |
+| 성공 상태 | 200 |
+| 기능 | [F-BRD-001](./functional-spec_V2.md#f-brd-001-공지-목록상세-조회-p0) |
+| 업무 규칙·완료 기준 | BR-BRD-02 · AC-71 |
+
+### API-10-02 — GET `/board/posts/{postId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | BoardPostDetail. 삭제되었거나 없는 글은 404 `RESOURCE_NOT_FOUND` |
+| 성공 상태 | 200 |
+| 기능 | [F-BRD-001](./functional-spec_V2.md#f-brd-001-공지-목록상세-조회-p0) |
+| 업무 규칙·완료 기준 | BR-BRD-02 · AC-71 |
+
+### API-10-03 — POST `/admin/board/posts`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | category(P0는 `NOTICE`만), title(100자 이하), content(5,000자 이하, 일반 텍스트), commentsEnabled(선택, 기본 true) |
+| 응답 및 조건 | BoardPostDetail. 입력 오류 400 `VALIDATION_FAILED`(분류가 `NOTICE`가 아닌 경우 포함) |
+| 성공 상태 | 201 |
+| 기능 | [F-BRD-002](./functional-spec_V2.md#f-brd-002-공지-작성수정삭제-p0), [F-BRD-004](./functional-spec_V2.md#f-brd-004-글별-댓글-허용-설정-p0) |
+| 업무 규칙·완료 기준 | BR-BRD-01 · BR-BRD-04 · AC-71 · AC-72 · AC-73 · AC-75 |
+
+### API-10-04 — PUT `/admin/board/posts/{postId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | title, content, commentsEnabled (분류는 바꾸지 않는다) |
+| 응답 및 조건 | BoardPostDetail. 삭제되었거나 없는 글은 404 |
+| 성공 상태 | 200 |
+| 기능 | [F-BRD-002](./functional-spec_V2.md#f-brd-002-공지-작성수정삭제-p0), [F-BRD-004](./functional-spec_V2.md#f-brd-004-글별-댓글-허용-설정-p0) |
+| 업무 규칙·완료 기준 | BR-BRD-01 · BR-BRD-04 · AC-72 · AC-73 · AC-75 |
+
+### API-10-05 — DELETE `/admin/board/posts/{postId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | O P0 |
+| 요청 | 없음 |
+| 응답 및 조건 | 204. 상태만 `DELETED`로 바꾸는 소프트 삭제. 이미 삭제되었거나 없는 글은 404 |
+| 성공 상태 | 204 |
+| 기능 | [F-BRD-002](./functional-spec_V2.md#f-brd-002-공지-작성수정삭제-p0) |
+| 업무 규칙·완료 기준 | BR-BRD-01 · AC-71 · AC-72 |
+
+### API-10-06 — GET `/board/posts/{postId}/comments`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | cursor |
+| 응답 및 조건 | items:[BoardCommentView], nextCursor. 보이는 댓글만, 오래된 순. 댓글 비허용 글도 읽을 수 있다. 삭제되었거나 없는 글은 404 |
+| 성공 상태 | 200 |
+| 기능 | [F-BRD-003](./functional-spec_V2.md#f-brd-003-댓글-작성삭제-p0) |
+| 업무 규칙·완료 기준 | BR-BRD-03 · AC-73 · AC-74 |
+
+### API-10-07 — POST `/board/posts/{postId}/comments`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 |
+| 요청 | content(500자 이하, 일반 텍스트) |
+| 응답 및 조건 | BoardCommentView. 댓글 비허용 글은 409 `COMMENTS_DISABLED`, 연속 작성 초과는 429 `RATE_LIMITED`(분당 5건 — 안), 입력 오류 400 |
+| 성공 상태 | 201 |
+| 기능 | [F-BRD-003](./functional-spec_V2.md#f-brd-003-댓글-작성삭제-p0) |
+| 업무 규칙·완료 기준 | BR-BRD-03 · AC-73 · AC-74 · AC-75 |
+
+### API-10-08 — DELETE `/board/comments/{commentId}`
+
+| 항목 | 계약 |
+|---|---|
+| 접근 대상·우선순위 | M P0 (본인 댓글, 운영자는 모든 댓글) |
+| 요청 | 없음 |
+| 응답 및 조건 | 204. 상태만 `DELETED`로 바꾸는 소프트 삭제. 타인 댓글을 삭제하려는 클라이언트는 403 `FORBIDDEN`, 이미 삭제되었거나 없는 댓글은 404 |
+| 성공 상태 | 204 |
+| 기능 | [F-BRD-003](./functional-spec_V2.md#f-brd-003-댓글-작성삭제-p0) |
+| 업무 규칙·완료 기준 | BR-BRD-03 · AC-74 |
+
+### C.1 DTO
+
+| DTO | 필드 |
+|---|---|
+| `BoardPostSummary` | id, category, title, commentCount(보이는 댓글 수), createdAt |
+| `BoardPostDetail` | BoardPostSummary 필드 + content, commentsEnabled, updatedAt |
+| `BoardCommentView` | id, postId, authorName(회원 이름, 없으면 null), authorRole(`CLIENT`·`ADMIN`), mine(요청자 본인 댓글 여부), content, createdAt |
+
+### C.2 오류
+
+| HTTP | code | 상황 |
+|---|---|---|
+| 400 | VALIDATION_FAILED | 빈 값·길이 초과·허용되지 않은 분류 |
+| 401 / 403 | UNAUTHENTICATED / FORBIDDEN | 비로그인 / 클라이언트의 작성·수정·삭제 시도, 타인 댓글 삭제 |
+| 404 | RESOURCE_NOT_FOUND | 삭제되었거나 없는 글·댓글 |
+| 409 | COMMENTS_DISABLED | 댓글 비허용 글에 댓글 작성 |
+| 429 | RATE_LIMITED | 댓글 연속 작성 제한 |
+
+### C.3 P2 이벤트 확장
+
+이벤트 게시글은 같은 경로를 쓰고 `category=EVENT`로 구분한다. 이벤트 기간·토큰 보상·당첨 기록 관련 필드와 API는 P2 구현 때 추가한다. 응답 DTO에는 필드가 추가될 수 있으므로 클라이언트는 알 수 없는 필드를 무시한다.

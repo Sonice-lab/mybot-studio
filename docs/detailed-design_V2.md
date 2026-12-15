@@ -59,6 +59,7 @@ Controller는 DTO 검증/Principal/응답 변환만 담당. Service는 업무 �
 | token | grant, reserve, settle, lockLot, recover | chatbot, payment |
 | notification | recordOnce | 업무 트랜잭션 |
 | statistics | recordOutcomeOnce | 질문/토큰 트랜잭션 |
+| board (설계) | 호출 모듈 없음(컨트롤러만). P2 이벤트 보상은 `token.grant` 호출 | — |
 
 **구현(12-14) — 실제 계약 인터페이스·공개 서비스.** 부르는 쪽은 이 계약만 쓰고 다른 모듈 repository·엔티티를 직접 쓰지 않는다(엔티티 간 참조는 ID). 가짜 구현은 `src/test`에만 둔다.
 
@@ -135,7 +136,7 @@ POST /production-jobs: workspace 잠금→후보 bot/room/job 생성(동일 트�
 
 ## 5. 상담 및 담당자 관리
 
-**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec_V2.md#210-상담) · [API 명세서 · 12. WebSocket/STOMP 계약](api_V2.md#12-websocketstomp-계약) · [화면 설계서 · 8. 공통 상담 화면 및 업무 카드](./screens.md#8-공통-상담-화면-및-업무-카드)
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec_V2.md#210-상담) · [API 명세서 · 12. WebSocket/STOMP 계약](api_V2.md#12-websocketstomp-계약) · [화면 설계서 · 8. 공통 상담 화면 및 업무 카드](./screens_V1.md#8-공통-상담-화면-및-업무-카드)
 
 ```mermaid
 classDiagram
@@ -406,6 +407,21 @@ search(snapshot, query):
 
 **구현(12-14, #44·#193):** 상수는 `HybridRetriever`에 있다 — `CANDIDATES=10`, `RRF_K=60`, `TOP_K=3`, `MIN_DENSE_SCORE=0.35`(C-10, 최종 청크 중 dense 코사인 최댓값이 이보다 작으면 근거 부족). `bot_settings.retrieval_config` 형식이 정해지면 `settingId`로 읽도록 바꾼다(지금은 인자만 받고 쓰지 않음). `DenseRetriever`는 (버전, 모델)별 벡터를 LRU 최대 20개 버전까지 메모리 캐시, 동점은 청크 id 순. `SparseRetriever`는 `MATCH … AGAINST`(ngram, 1글자 질문은 0건). `RagAnswerService.answer`: 검색 예외 → `ERROR(SEARCH_ERROR)`, 근거 부족 → `FALLBACK(INSUFFICIENT_EVIDENCE)`(LLM 미호출), LLM 예외 → `ERROR(LLM_ERROR)`, `CitationValidator` 실패(`INVALID_OUTPUT`·`EMPTY_ANSWER`·`NO_CITATION`·`INVALID_CITATION`) → FALLBACK. `ClaudeLlmClient`는 30초 제한·재시도 없음·`effort: low`·`max_tokens 2048`, 거절·잘림은 예외. 평가 결과는 [검색 품질 평가 결과](search-eval-results.md).
 
+### 검색 인덱스 개선 설계 (P2, 2026-12-15)
+
+**관련 문서** · [기능명세서 · F-OPS-008](./functional-spec_V2.md#f-ops-008-검색-인덱스-개선-p2) · [검색 품질 평가 결과](search-eval-results.md) · [ERD · 8. 인덱스·보존·삭제](./erd_V2.md#8-인덱스보존삭제)
+
+구현 전 설계다. 새 클래스를 늘리기보다 `SparseRetriever`·`HybridRetriever`·`SearchEvalTest`를 고쳐서 개선하고, 전후를 같은 평가로 비교한다.
+
+| 대상 | 개선 후보(안) | 확인 |
+|---|---|---|
+| `SparseRetriever` + Flyway 새 버전 | FULLTEXT 대상에 `chunks.heading_path` 포함. 버전 필터 SQL은 그대로 | 어려운 질문 세트 정답률, `EXPLAIN` |
+| `HybridRetriever` 상수 | `CANDIDATES`·가중치 재조정은 어려운 질문 세트에서 개선될 때만 변경. `MIN_DENSE_SCORE` 0.35는 거절률 기준을 지킬 때만 변경 | Recall@3, 거절률, LLM 호출 수 |
+| 검색 시간 기록 | dense·sparse·병합 단계 시간을 로그로 남김(질문 원문은 남기지 않음) | P50·P95 |
+| `SearchEvalTest` + 평가 자료 | 오타·바꿔 말한 질문·여러 조항 질문 세트를 `eval/` 자료에 추가. 기존 60문항 기준선은 바꾸지 않음 | 전후 비교표 |
+
+반영 규칙: PRD 기준(Recall@3 0.8 이상, hybrid가 dense 이상, 거절률 0.9 이상) 중 하나라도 떨어지면 그 개선은 되돌린다. 결과 표는 검색 평가 결과 문서에 새 장으로 기록한다.
+
 ## 9. 방문자 질문 및 멀티 턴
 
 **관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec_V2.md#26-설치질문) · [API 명세서 · 8. 챗봇 관리 및 위젯 API](api_V2.md#8-챗봇-관리-및-위젯-api) · [시스템 아키텍처 · 8. 방문자 질문 처리 구조](./architecture_V2.md#8-방문자-질문-처리-구조)
@@ -587,7 +603,7 @@ NotificationService.recordOnce(memberId,eventKey,type,target,summary): 업무 �
 
 ## 15. 프론트엔드 상세 구현
 
-**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack_V2.md#6-프론트엔드)
+**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens_V1.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack_V2.md#6-프론트엔드)
 
 ```text
 frontend/src/
@@ -639,7 +655,7 @@ frontend/src/
 | C12 | `/app/refunds/:refundId` | 자리 표시 | | | |
 | C16 | `/app/me` | ✅ 정보 수정(탈퇴 P1) | | | |
 
-P1 화면(C13~C15·C17, O11·O12·O14·O15)은 라우트가 없다. `apiClient`: `/api/v1` 접두, `{data}` 벗기기, Bearer(메모리 `tokenStore`)·`X-XSRF-TOKEN`·개발용 헤더 첨부, 401이면 `/auth/refresh` 1회(동시 요청은 하나로 합침) 후 재시도, 오류는 `ApiError(code,message,requestId)`. Vite 개발 서버(5173)가 `/api`·`/ws`·`/oauth2`·`/login/oauth2`를 8080으로 프록시한다.
+P1 화면(C13~C15·C17, O11·O12·O14·O15)은 라우트가 없다. 게시판 화면 C18·O16·O17(P0, 설계)은 구현 때 추가하며 주소(안)는 부록 C.3에 둔다. `apiClient`: `/api/v1` 접두, `{data}` 벗기기, Bearer(메모리 `tokenStore`)·`X-XSRF-TOKEN`·개발용 헤더 첨부, 401이면 `/auth/refresh` 1회(동시 요청은 하나로 합침) 후 재시도, 오류는 `ApiError(code,message,requestId)`. Vite 개발 서버(5173)가 `/api`·`/ws`·`/oauth2`·`/login/oauth2`를 8080으로 프록시한다.
 
 | 모듈 | 책임 |
 |---|---|
@@ -653,7 +669,7 @@ P1 화면(C13~C15·C17, O11·O12·O14·O15)은 라우트가 없다. `apiClient`:
 
 업무 버튼 비활성화는 UX이며 서버 검증 대체 아님. STOMP 메시지는 텍스트 렌더링, HTML 실행 금지. API 409 시 상태 재조회, 결제/환불 불명은 처리 중 안내. 질문 네트워크 실패는 동일 requestKey 재시도 시 중복 차감 방지 및 이미 처리 안내. ID는 Number 변환 금지, seq 비교는 BigInt 또는 문자열 정수 비교. 모바일 위젯 및 키보드 접근성 유지. 와이어프레임은 실제 API 계약으로 간주하지 않는다.
 
-운영자 사이드 메뉴는 대시보드(O01), 환불(O08), 문의(O13), 제작(O02) 4개만 노출한다. O03/O05/O06/O07은 선택한 제작 작업 내부 화면, O04/O12는 문의 상세 채팅방, O09는 환불 상세, O10/O11은 대시보드 하위 화면이다. O12 일반 문의 채팅 및 O11 상세 통계는 P1. O13 제작 문의는 P0, 일반 문의 영역은 P1. 기존 상담 업무 카드와 제작 상세 양쪽에서 동일 권한·상태 검증으로 업무 조작 가능하며 기존 API를 재사용한다.
+운영자 사이드 메뉴는 대시보드(O01), 환불(O08), 문의(O13), 제작(O02), 공지(O16) 5개만 노출한다(공지는 2026-12-15 추가, O17은 O16 내부 화면). O03/O05/O06/O07은 선택한 제작 작업 내부 화면, O04/O12는 문의 상세 채팅방, O09는 환불 상세, O10/O11은 대시보드 하위 화면이다. O12 일반 문의 채팅 및 O11 상세 통계는 P1. O13 제작 문의는 P0, 일반 문의 영역은 P1. 기존 상담 업무 카드와 제작 상세 양쪽에서 동일 권한·상태 검증으로 업무 조작 가능하며 기존 API를 재사용한다.
 
 문의 목록은 제작/일반 각각 5개씩 독립 서버 페이지네이션(이전/다음 커서, 현재 페이지 표시)을 적용한다. 최근 메시지 시각 내림차순, 메시지 없는 방은 생성 시각, 동률은 방 ID 내림차순. 유형별 커서 이력 및 필터를 분리하고 채팅방 복귀 시 유지한다. 목록 실시간 이벤트 또는 재진입 시 첫 페이지 갱신, 이전 페이지는 현재 목록을 유지하고 새로고침 안내; 메시지·읽음 상태는 표시된 방만 갱신하며 중복 제거한다. 채팅방 내부 메시지 페이지네이션과 별개다.
 
@@ -694,6 +710,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 | 검색 격리 및 인용 오류 | F-GEN/BOT / AC14~17,31 | 타 고객 자료 없음, fallback |
 | 알림 열람과 폴링 | F-NOT / AC27,57 | 실제 조회 ID만 확인 |
 | 네트워크 전달 실패 | 응답 전달 실패 | 차감 유지, 동일 키 재차감 없음 |
+| 게시판 권한·댓글 허용 | F-BRD / AC71~75 | 클라이언트 작성·수정·삭제 403, 비허용 글 댓글 409, 삭제 글 404, 본문 텍스트 처리 |
 
 ## 18. 미결정 사항 및 구현 차단 조건
 
@@ -721,6 +738,8 @@ C-01(AI 제공자, #12), C-04(EC2 사양, #23), C-10(근거 임계값 0.35, #193
 ## 19. 변경 이력
 
 v0.8 (2026-12-02): 인터뷰 10개 A안 반영. 기존 v0.7 및 STEP 10~10-4 원문은 누적 이관 목록에 보존. 실제 코드 및 외부 연동 검증 미수행.
+
+v2.2 (2026-12-15): 게시판 설계 추가 — 2장 계약 표에 board, 17장 테스트 행, 부록 C(모듈·처리 규칙·프론트·구현 순서), 15장 운영자 사이드 메뉴 5개. 공지 P0(12/18 이전 구현·시연 범위), 이벤트 P2. 같은 날 8장에 검색 인덱스 개선 설계(P2) 추가.
 
 v2.1 (2026-12-14): 팀 제안 반영 — 6장에 #37·#38 신규 제작 주문 검증·호출 위치, 2장 계약 표에 `validatePayableQuote`(예정) 추가.
 
@@ -781,3 +800,56 @@ v1 (2026-12-08): 5장에 업무 카드 이력 조회 및 변경 알림(support�
 | `rag.chunk` | `size: 800`, `overlap: 100` | `ChunkProperties`, 지식 버전 `chunk_config` |
 | 환경 변수 (코드에서 직접) | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `AWS_REGION`, `S3_BUCKET` | `prod` 빈 (AI 키는 없어도 기동하고 호출 때 실패 / S3는 리전·버킷이 없으면 기동 실패) |
 
+## 부록 C. 게시판 설계 (2026-12-15)
+
+**관련 문서** · [PRD · 3.12 게시판](./prd_V3.md#312-게시판-공지-p0-이벤트-p2) · [기능명세서 · 2.15 게시판](./functional-spec_V2.md#215-게시판) · [업무 규칙 · 2.17 게시판](./business-rules_V1.md#217-게시판) · [API 명세서 · 부록 C. 게시판 API](./api_V2.md#부록-c-게시판-api-설계-2026-12-15) · [ERD · 4.35 게시판 설계](./erd_V2.md#435-게시판-설계) · [화면설계서](./screens_V1.md) C18·O16·O17
+
+> 구현 전 설계다. 공지는 P0로 12/18 이전 구현·시연 범위, 이벤트는 P2이다. 구현이 끝나면 부록 B 클래스 현황과 15장 화면 주소 표에 옮긴다.
+
+### C.1 백엔드 모듈
+
+새 모듈 `com.ragdesk.platform.board`를 만든다. 다른 모듈은 이 모듈을 부르지 않고(컨트롤러만 외부에 노출), 이 모듈은 `account` 계약만 쓴다.
+
+| 구분 | 이름(안) | 책임 |
+|---|---|---|
+| controller | `BoardPostController` (API-10-01·02), `AdminBoardPostController` (10-03~05), `BoardCommentController` (10-06~08) | 요청 검증·DTO 변환만, 로그인 정보는 `LoginUser`로 받는다 |
+| service | `BoardPostService`, `BoardCommentService` | 권한 확인·상태 규칙·소프트 삭제·댓글 허용 확인 (`@Transactional`) |
+| entity | `BoardPost`, `BoardComment`, `BoardPostCategory`(`NOTICE`·`EVENT`), `BoardPostStatus`, `BoardCommentStatus` | ERD 4.35와 같은 컬럼 |
+| repository | `BoardPostRepository`, `BoardCommentRepository` | 목록은 커서(id 내림차순) 쿼리, 댓글 수는 한 번의 그룹 쿼리 |
+| error | `BoardErrorCode` | `COMMENTS_DISABLED`(409) |
+
+- 운영자 확인은 `AccountService.requireActiveAdmin`, 로그인 사용자 확인은 `requireActiveMember`를 쓴다. 작성자 ID는 로그인 정보에서만 정한다.
+- 필수 정보 미완료 회원은 기존 인증 규칙이 `PROFILE_REQUIRED`로 막는다.
+- 게시판 경로는 관리 체인(JWT, `csrf.spa()`)에 속한다. 위젯 체인(`/widget/**`)에는 열지 않는다.
+
+### C.2 처리 규칙
+
+| 항목 | 설계 |
+|---|---|
+| 글 삭제·댓글 삭제 | 상태를 `DELETED`로 바꾸고 `deleted_at`을 기록한다. 삭제된 글은 목록·상세·댓글 목록에서 모두 404로 취급한다 |
+| 댓글 작성 | 글이 게시 상태이고 `comments_enabled`일 때만 저장한다. 작성 중 운영자가 비허용으로 바꾸는 경합은 락 없이 허용하며 그때 저장된 댓글 한 건은 남을 수 있다 |
+| 댓글 연속 작성 제한 | 회원별 분당 5건(안). 기존 `ChatSendRateLimiter`·`InMemoryWidgetRateLimiter`와 같은 서버 메모리 방식이며 서버 1대 전제 |
+| 본문 처리 | 일반 텍스트로 저장하고 화면은 React가 이스케이프해 표시한다(HTML 렌더링 금지). 길이는 서버에서 검증한다 |
+| 목록 | `category`·`status='PUBLISHED'`·`id` 커서 조건과 ERD 4.35의 인덱스를 쓴다 |
+| 알림 | 공지 등록 시 사이트 알림은 만들지 않는다(1차 범위 밖). 만들게 되면 `NotificationService.recordOnce` 계약을 쓴다 |
+| P2 이벤트 보상 | 토큰 지급은 `TokenGrantService` 계약을 통해서만 한다. 게시판 테이블이 원장을 직접 바꾸지 않는다 |
+
+### C.3 프론트엔드
+
+| 화면 | 주소(안) | 비고 |
+|---|---|---|
+| C18 공지 | `/app/notices`, `/app/notices/:postId` | 클라이언트 레이아웃, 사이드 메뉴 "공지". 목록과 상세·댓글 |
+| O16 공지 | `/admin/notices`, `/admin/notices/:postId` | 운영자 사이드 메뉴 "공지"(5번째). 수정·삭제·댓글 삭제 버튼 |
+| O17 공지 작성·수정 | `/admin/notices/new`, `/admin/notices/:postId/edit` | O16 내부 화면, 메뉴에는 없음 |
+
+- 폴더(안): `features/board/{boardApi.ts,types.ts,commentFormat.ts}`, `pages/client/C18NoticePage.tsx`, `pages/admin/{O16NoticePage,O17NoticeEditPage}.tsx`. `features` 목록에 `board`를 추가한다.
+- `boardApi`는 API-10-01~08을 감싸고 `apiClient`의 공통 오류 처리(401 refresh, 409 재조회)를 쓴다.
+- 버튼 숨김은 UX일 뿐이며 권한은 서버가 검증한다.
+
+### C.4 구현 순서(권장)
+
+1. 마이그레이션(새 Flyway 버전)으로 `board_posts`·`board_comments` 생성, 엔티티·리포지토리
+2. 공지 조회(API-10-01·02)와 운영자 작성·수정·삭제(10-03~05)
+3. 댓글(10-06~08)과 댓글 허용 설정, 연속 작성 제한
+4. C18·O16·O17 화면, 사이드 메뉴 연결
+5. 테스트: 권한(403), 댓글 비허용(409), 삭제 글(404), 목록 커서
