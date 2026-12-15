@@ -98,6 +98,8 @@ class ApprovalServiceTest {
 
         assertThat(view.botId()).isEqualTo(String.valueOf(botId));
         assertThat(view.activeVersionId()).isEqualTo(String.valueOf(versionId));
+        // F-GEN-010 "활성화": 발급 + 수동 활성 켬
+        assertThat(jdbc.queryForObject("SELECT manual_enabled FROM bots WHERE id = ?", Boolean.class, botId)).isTrue();
         assertThat(jdbc.queryForMap("SELECT lifecycle, active_version_id, active_setting_id FROM bots WHERE id = ?", botId))
                 .containsEntry("lifecycle", "ISSUED")
                 .containsEntry("active_version_id", versionId)
