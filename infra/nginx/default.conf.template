@@ -1,7 +1,7 @@
 # Nginx 설정 템플릿 — 컨테이너 시작 시 ${APP_DOMAIN}만 실제 도메인으로 바뀜 (web.Dockerfile 참고)
 #   플랫폼 : ${APP_DOMAIN}           → React 화면 + /api·/ws·OAuth는 Spring으로
-#   고객사 : shop-a/b/c.${APP_DOMAIN} → 위젯 테스트용 예시 페이지
-#   인증서 : /etc/letsencrypt/live/${APP_DOMAIN}/ (주소 4개가 들어간 인증서 1장, 서버의 certbot이 관리)
+#   고객사 : shop-a/b/c.${APP_DOMAIN} (쇼핑몰) · agency.${APP_DOMAIN} (가상 운영기관) → 위젯 테스트용 예시 페이지
+#   인증서 : /etc/letsencrypt/live/${APP_DOMAIN}/ (주소 5개가 들어간 인증서 1장, 서버의 certbot이 관리)
 
 # ---- 공통 ----
 server_tokens off;
@@ -23,7 +23,7 @@ map $http_upgrade $connection_upgrade {
 # ---- HTTP(80): 인증서 갱신 확인 파일만 응답하고 나머지는 HTTPS로 이동 ----
 server {
     listen 80;
-    server_name ${APP_DOMAIN} shop-a.${APP_DOMAIN} shop-b.${APP_DOMAIN} shop-c.${APP_DOMAIN};
+    server_name ${APP_DOMAIN} shop-a.${APP_DOMAIN} shop-b.${APP_DOMAIN} shop-c.${APP_DOMAIN} agency.${APP_DOMAIN};
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
@@ -155,6 +155,16 @@ server {
     http2 on;
     server_name shop-c.${APP_DOMAIN};
     root /usr/share/nginx/shops/shop-c;
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name agency.${APP_DOMAIN};
+    root /usr/share/nginx/shops/agency;
     location / {
         try_files $uri $uri/ /index.html;
     }

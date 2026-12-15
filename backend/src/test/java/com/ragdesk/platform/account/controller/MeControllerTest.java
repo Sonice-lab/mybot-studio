@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import com.ragdesk.platform.account.dto.MemberView;
 import com.ragdesk.platform.account.entity.MemberStatus;
@@ -106,6 +107,37 @@ class MeControllerTest {
                 .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void patchProfileWithoutCsrfIsForbidden() throws Exception {
+        mockMvc.perform(patch("/api/v1/me/profile").header("X-Dev-User-Id", "7")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"새이름\"}"))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(profileService);
+    }
+
+    @Test
+    void patchProfileChecksOnlySentFields() throws Exception {
+        // email은 안 보냄 → 검사 대상 아님. 보낸 name(공백만)·phone(형식 오류)만 400
+        String body = "{\"name\":\" \",\"phone\":\"12345\"}";
+
+        mockMvc.perform(patch("/api/v1/me/profile").with(csrf()).header("X-Dev-User-Id", "7")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors[*].field", containsInAnyOrder("name", "phone")));
+        verifyNoInteractions(profileService);
+    }
+
+    @Test
+    void patchProfileWithOnlyNamePassesLoginUser() throws Exception {
+        given(profileService.updateProfile(any(), any())).willReturn(VIEW);
+
+        mockMvc.perform(patch("/api/v1/me/profile").with(csrf()).header("X-Dev-User-Id", "7")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"새이름\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.name").value("테스트고객"));
+        verify(profileService).updateProfile(eq(new LoginUser(7L, Role.CLIENT)), any());
     }
 
 }

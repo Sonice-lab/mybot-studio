@@ -135,6 +135,35 @@ class TestQuestionServiceTest {
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 
+    @Test
+    void 제출본_질문은_ID_오름차순으로_꺼진_질문까지_반환한다() {
+        List<String> questions = List.of(
+            "배송 기간은?", "환불 되나요?", "영업시간은?", "주차 되나요?", "예약 방법은?"
+        );
+        testQuestionService.saveCustomerQuestions(submissionId, memberId, questions);
+
+        TestQuestion disabled = testQuestionRepository.findBySubmissionId(submissionId).stream()
+            .filter(question -> question.getText().equals("영업시간은?"))
+            .findFirst()
+            .orElseThrow();
+        disabled.changeEnabled(false);
+
+        List<TestQuestionView> found =
+            testQuestionService.findSubmissionQuestions(submissionId);
+
+        assertThat(found).extracting(TestQuestionView::text)
+            .containsExactlyElementsOf(questions);
+        assertThat(found.stream().map(question -> Long.parseLong(question.id())).toList())
+            .isSorted();
+        assertThat(found).filteredOn(question -> !question.enabled())
+            .extracting(TestQuestionView::id)
+            .containsExactly(disabled.getId().toString());
+        assertThat(found).allSatisfy(question -> {
+            assertThat(question.kind()).isEqualTo(TestQuestionKind.CUSTOMER);
+            assertThat(question.expectedPages()).isNull();
+        });
+    }
+
     // ===== findForTest =====
 
     @Test

@@ -53,4 +53,24 @@ class MemberTest {
         assertThat(MemberStatus.WITHDRAWN.canUseService()).isFalse();
     }
 
+    @Test
+    void updateProfileChangesOnlyGivenFields() {
+        Member member = Member.newClient("https://accounts.google.com", "sub-1", "a@example.com", T0);
+        member.completeProfile("b@example.com", "홍길동", "010-0000-0000", T0);
+
+        member.updateProfile(null, "김철수", null, T1);
+
+        assertThat(member.getName()).isEqualTo("김철수");
+        assertThat(member.getEmail()).isEqualTo("b@example.com"); // 안 보낸 칸은 그대로
+        assertThat(member.getPhone()).isEqualTo("010-0000-0000");
+        assertThat(member.getUpdatedAt()).isEqualTo(T1);
+    }
+
+    @Test
+    void updateProfileBeforeCompletingIsRefused() {
+        Member member = Member.newClient("https://accounts.google.com", "sub-1", "a@example.com", T0);
+
+        assertThatThrownBy(() -> member.updateProfile(null, "김철수", null, T1))
+            .isInstanceOf(IllegalStateException.class);
+    }
 }

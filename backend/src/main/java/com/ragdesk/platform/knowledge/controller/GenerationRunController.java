@@ -7,6 +7,7 @@ import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.knowledge.dto.GenerationRunView;
 import com.ragdesk.platform.knowledge.service.GenerationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,5 +27,15 @@ public class GenerationRunController {
                                                            @RequestParam(name = "cursor", required = false) String cursor) {
         accountService.requireActiveAdmin(loginUser);
         return ApiResponse.of(generationService.getRuns(jobId, cursor));
+    }
+
+    // API-05-02 생성 재시도 (#45). 등록만 하고 202, 생성은 백그라운드 → 끝나면 자동 테스트
+    // shortcut: 요청 body(chunkSize·chunkOverlap)는 P1 #82. 지금은 같은 설정으로만
+    @PostMapping("/production-jobs/{jobId}/generation-retry")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ApiResponse<GenerationRunView> retry(@AuthenticationPrincipal LoginUser loginUser,
+                                                @PathVariable("jobId") Long jobId) {
+        accountService.requireActiveAdmin(loginUser);
+        return ApiResponse.of(generationService.retryGeneration(loginUser, jobId));
     }
 }

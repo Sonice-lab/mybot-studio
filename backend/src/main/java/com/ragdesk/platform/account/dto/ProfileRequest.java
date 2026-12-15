@@ -10,6 +10,8 @@ import jakarta.validation.constraints.Size;
 public record ProfileRequest(
     @NotBlank @Email @Size(max = 254) String email,
     @NotBlank @Size(max = 100) String name,
-    // 제안: 국내 번호, 하이픈 선택 (010-1234-5678, 0212345678). 범위는 #26 "정할 것"이라 PR에서 확인
-    @NotBlank @Size(max = 32) @Pattern(regexp = "^0\\d{1,2}-?\\d{3,4}-?\\d{4}$") String phone) {
+    @NotBlank @Size(max = 32) @Pattern(regexp = PHONE_PATTERN) String phone) {
+
+    // 국내 번호, 하이픈 선택 (010-1234-5678, 0212345678). PATCH(ProfileUpdateRequest)도 같은 형식 사용
+    public static final String PHONE_PATTERN = "^0\\d{1,2}-?\\d{3,4}-?\\d{4}$";
 }

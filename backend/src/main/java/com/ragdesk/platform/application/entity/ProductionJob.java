@@ -46,6 +46,18 @@ public class ProductionJob {
     @Column(name = "open_slot")
     private Integer openSlot;
 
+    @Column(name = "current_submission_id")
+    private Long currentSubmissionId;
+
+    @Column(name = "current_quote_id")
+    private Long currentQuoteId;
+
+    @Column(name = "candidate_setting_id")
+    private Long candidateSettingId;
+
+    @Column(name = "paid_payment_id", insertable = false, updatable = false)
+    private Long paidPaymentId;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
@@ -66,5 +78,33 @@ public class ProductionJob {
 
     public void changeStatus(ProductionJobStatus status) {
         this.status = status;
+    }
+
+    public void changeCurrentSubmission(Long submissionId) {
+        this.currentSubmissionId = Objects.requireNonNull(submissionId, "submissionId");
+    }
+
+    public void changeCurrentQuote(Long quoteId) {
+        this.currentQuoteId = Objects.requireNonNull(quoteId, "quoteId");
+    }
+
+    public void changeCandidateSetting(Long settingId) {
+        this.candidateSettingId = Objects.requireNonNull(settingId, "settingId");
+    }
+
+    /**
+     * 제작 작업을 완료 상태로 바꾸고 진행 작업 슬롯을 해제한다.
+     * 호출 서비스는 작업 행을 잠근 상태에서 완료 가능한지 먼저 검증한다.
+     */
+    public void complete() {
+        this.status = ProductionJobStatus.COMPLETED;
+
+        // 종료된 작업의 슬롯을 해제해 이후 같은 챗봇의 교체 작업을 열 수 있게 한다.
+        this.openSlot = null;
+    }
+
+    public void cancel() {
+        this.status = ProductionJobStatus.CANCELED;
+        this.openSlot = null;
     }
 }

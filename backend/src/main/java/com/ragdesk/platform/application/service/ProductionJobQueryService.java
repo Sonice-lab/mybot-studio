@@ -1,11 +1,13 @@
 package com.ragdesk.platform.application.service;
 
 import com.ragdesk.platform.account.service.AccountService;
+import com.ragdesk.platform.application.dto.AdminJobListItem;
 import com.ragdesk.platform.application.dto.JobView;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.application.repository.ProductionJobQueryRepository;
-import com.ragdesk.platform.application.repository.ProductionJobQueryRepository.CustomerJobRow;
+import com.ragdesk.platform.application.repository.ProductionJobQueryRepository.JobRow;
 import com.ragdesk.platform.global.auth.LoginUser;
+import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.global.response.CursorPage;
@@ -13,12 +15,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
-import java.util.Base64;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
+
+import com.ragdesk.platform.payment.service.ProductionPaymentQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.ragdesk.platform.application.dto.JobDetail;
+import com.ragdesk.platform.payment.service.ProductionPaymentQueryService;
 
 @Service
 @RequiredArgsConstructor
@@ -30,17 +34,26 @@ public class ProductionJobQueryService {
 
     private final AccountService accountService;
     private final ProductionJobQueryRepository queryRepository;
+    private final SubmissionQueryService submissionQueryService;
+    private final ProductionPaymentQueryService paymentQueryService;
 
-    public CursorPage<JobView> listCustomerJobs(
+    public CursorPage<?> listJobs(
         LoginUser loginUser,
         ProductionJobStatus status,
         String kind,
         String cursor,
         Integer limit
     ) {
-        Long workspaceId = accountService.requireWorkspace(loginUser);
-        int pageSize = resolvePageSize(limit);
+        Long workspaceId = requireQueryWorkspace(loginUser);
+        boolean admin = loginUser.role() == Role.ADMIN;
+        if (admin) {
+            accountService.requireActiveAdmin(loginUser);
+            workspaceId = null;
+        } else {
+            workspaceId = Objects.requireNonNull(accountService.requireWorkspace(loginUser));
+        }
 
+        int pageSize = resolvePageSize(limit);
         if (kind != null && !kind.matches("[A-Z][A-Z0-9_]{0,15}")) {
             throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
         }
@@ -49,7 +62,7 @@ public class ProductionJobQueryService {
             ? null
             : decodeCursor(cursor, workspaceId, status, kind);
 
-        List<CustomerJobRow> rows = queryRepository.findCustomerJobs(
+        List<JobRow> rows = queryRepository.findJobs(
             workspaceId,
             status,
             kind,
@@ -58,15 +71,95 @@ public class ProductionJobQueryService {
             pageSize + 1
         );
 
-        if (rows.size() <= pageSize) {
-            return CursorPage.of(rows.stream().map(this::toJobView).toList());
+        boolean hasNextPage = rows.size() > pageSize;
+        List<JobRow> pageRows = hasNextPage ? rows.subList(0, pageSize) : rows;
+        String nextCursor = hasNextPage
+            ? encodeCursor(pageRows.getLast(), workspaceId, status, kind)
+            : null;
+
+        if (admin) {
+            Map<Long, String> names = accountService.findWorkspaceOwnerNames(
+                pageRows.stream().map(JobRow::workspaceId).distinct().toList()
+            );
+            List<AdminJobListItem> items = pageRows.stream()
+                .map(row -> new AdminJobListItem(
+                    toJobView(row), names.get(row.workspaceId()), row.siteName()
+                ))
+                .toList();
+            return new CursorPage<>(items, nextCursor);
         }
 
-        List<CustomerJobRow> pageRows = rows.subList(0, pageSize);
-        List<JobView> items = pageRows.stream().map(this::toJobView).toList();
-        String nextCursor = encodeCursor(pageRows.getLast(), workspaceId, status, kind);
+        return new CursorPage<>(
+            pageRows.stream().map(this::toJobView).toList(), nextCursor
+        );
+    }
 
-        return new CursorPage<>(items, nextCursor);
+    public JobDetail getJob(LoginUser loginUser, Long jobId) {
+        Long workspaceId = requireQueryWorkspace(loginUser);
+        JobRow row = queryRepository.findJob(jobId, workspaceId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        JobView job = toJobView(row);
+        var submission = submissionQueryService
+            .findCurrentSubmission(row.id(), row.currentSubmissionId())
+            .orElse(null);
+        var quote = queryRepository.findCurrentQuote(row.id(), row.currentQuoteId())
+            .orElse(null);
+        var pendingOrder = paymentQueryService.findPendingOrder(row.currentQuoteId())
+            .orElse(null);
+
+        List<String> allowedActions = resolveAllowedActions(loginUser, row);
+
+        if (loginUser.role() == Role.ADMIN) {
+            var payment = paymentQueryService.findPaymentSummary(row.paidPaymentId())
+                .orElse(null);
+            return new JobDetail.Admin(
+                job, submission, quote, pendingOrder, payment, allowedActions
+            );
+        }
+
+        return new JobDetail.Customer(job, submission, quote, pendingOrder, allowedActions);
+    }
+
+    private List<String> resolveAllowedActions(LoginUser loginUser, JobRow row) {
+        if (loginUser.role() == Role.ADMIN) {
+            // 미배정 작업은 최초 처리가 가능하다. 실제 배정은 변경 API에서 수행한다.
+            if (row.assignedAdminId() != null
+                && !row.assignedAdminId().equals(loginUser.id())) {
+                return List.of();
+            }
+
+            if (JobTransitionPolicy.canRequestSubmission(row.status())) {
+                return List.of("REQUEST_SUBMISSION");
+            }
+            if (JobTransitionPolicy.canRequestRevision(row.status())
+                && row.currentSubmissionId() != null) {
+                return List.of("REQUEST_REVISION");
+            }
+            return List.of();
+        }
+
+        // 고객의 작업 소유권은 상세 조회 범위에서 이미 확인했다.
+        List<String> actions = new ArrayList<>();
+        if (JobTransitionPolicy.canSubmit(row.status())) {
+            actions.add("SUBMIT_MATERIALS");
+        }
+        if (JobTransitionPolicy.canCancel(row.status(), row.paidPaymentId())
+            && !paymentQueryService.hasUnresolvedOrderForDisplay(row.id())) {
+            actions.add("CANCEL_JOB");
+        }
+        return List.copyOf(actions);
+    }
+
+    private Long requireQueryWorkspace(LoginUser loginUser) {
+        if (loginUser == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
+        }
+        if (loginUser.role() == Role.ADMIN) {
+            accountService.requireActiveAdmin(loginUser);
+            return null;
+        }
+        return Objects.requireNonNull(accountService.requireWorkspace(loginUser));
     }
 
     private int resolvePageSize(Integer limit) {
@@ -79,7 +172,7 @@ public class ProductionJobQueryService {
         return limit;
     }
 
-    private JobView toJobView(CustomerJobRow row) {
+    private JobView toJobView(JobRow row) {
         return new JobView(
             row.id().toString(),
             row.kind(),
@@ -93,7 +186,7 @@ public class ProductionJobQueryService {
         );
     }
 
-    private String resolveDisplayStatus(CustomerJobRow row) {
+    private String resolveDisplayStatus(JobRow row) {
         ProductionJobStatus status = row.status();
 
         if (status == ProductionJobStatus.REFUNDED) {
@@ -111,7 +204,8 @@ public class ProductionJobQueryService {
                 return "결제 확인 중";
             }
             if (status == ProductionJobStatus.QUOTE_EXPIRED
-                || "EXPIRED".equals(row.quoteStatus())) {
+                || "EXPIRED".equals(row.quoteStatus())
+                || row.quoteExpiredByTime()) {
                 return "견적 만료";
             }
             if ("AGREED".equals(row.quoteStatus())) {
@@ -122,7 +216,7 @@ public class ProductionJobQueryService {
         return baseDisplayStatus(status);
     }
 
-    private String resolveRefundDisplayStatus(CustomerJobRow row) {
+    private String resolveRefundDisplayStatus(JobRow row) {
         if (row.refundStatus() == null) {
             return null;
         }
@@ -157,7 +251,7 @@ public class ProductionJobQueryService {
     }
 
     private String encodeCursor(
-        CustomerJobRow lastRow,
+        JobRow lastRow,
         Long workspaceId,
         ProductionJobStatus status,
         String kind
@@ -205,7 +299,8 @@ public class ProductionJobQueryService {
         ProductionJobStatus status,
         String kind
     ) {
-        return workspaceId + "|" + Objects.toString(status, "")
+        return Objects.toString(workspaceId, "ADMIN")
+            + "|" + Objects.toString(status, "")
             + "|" + Objects.toString(kind, "");
     }
 

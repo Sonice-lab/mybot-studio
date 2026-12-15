@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
+import com.ragdesk.platform.knowledge.pdf.PdfExtractionException;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,11 +108,11 @@ class GenerationDispatcherTest {
     void 등록이_커밋되면_백그라운드에서_실행된다() throws InterruptedException {
         runId = transaction.execute(status -> generationService.enqueueGeneration(jobId, botId, submissionId));
 
-        // PDF 추출기(#35) 전이라 실행은 PDF_EXTRACTOR_NOT_READY로 끝남. 끝났다는 것 = 누군가 실행했다는 것
+        // 테스트 제출본의 원본 파일이 저장소에 없어 실행은 STORAGE_READ_FAILED로 끝남. 끝났다는 것 = 누군가 실행했다는 것
         waitUntilRunEnds();
         assertThat(query("SELECT status FROM generation_runs WHERE id = ?", runId)).isEqualTo("FAILED");
         assertThat(query("SELECT error_code FROM generation_runs WHERE id = ?", runId))
-                .isEqualTo(GenerationWorker.EXTRACTOR_NOT_READY);
+                .isEqualTo(PdfExtractionException.Reason.STORAGE_READ_FAILED.name());
         assertThat(query("SELECT status FROM production_jobs WHERE id = ?", jobId)).isEqualTo("GENERATION_FAILED");
     }
 
@@ -138,7 +139,7 @@ class GenerationDispatcherTest {
 
         waitUntilRunEnds();
         assertThat(query("SELECT error_code FROM generation_runs WHERE id = ?", runId))
-                .isEqualTo(GenerationWorker.EXTRACTOR_NOT_READY);
+                .isEqualTo(PdfExtractionException.Reason.STORAGE_READ_FAILED.name());
     }
 
     // 백그라운드 스레드가 끝낼 때까지 최대 10초 기다림

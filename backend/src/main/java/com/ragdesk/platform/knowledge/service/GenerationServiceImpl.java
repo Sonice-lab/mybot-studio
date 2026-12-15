@@ -1,7 +1,12 @@
 package com.ragdesk.platform.knowledge.service;
 
+import com.ragdesk.platform.application.entity.ProductionJob;
+import com.ragdesk.platform.application.entity.ProductionJobStatus;
+import com.ragdesk.platform.application.repository.ProductionJobRepository;
+import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.global.external.ai.EmbeddingClient;
 import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.knowledge.chunk.ChunkProperties;
 import com.ragdesk.platform.knowledge.dto.GenerationRunView;
@@ -9,6 +14,7 @@ import com.ragdesk.platform.knowledge.entity.GenerationRun;
 import com.ragdesk.platform.knowledge.entity.KnowledgeVersion;
 import com.ragdesk.platform.knowledge.repository.GenerationRunRepository;
 import com.ragdesk.platform.knowledge.repository.KnowledgeVersionRepository;
+import com.ragdesk.platform.support.service.RoomAssignmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
@@ -30,15 +36,15 @@ import java.util.Optional;
 public class GenerationServiceImpl implements GenerationService {
 
 
-    // shortcut: #12 AI 업체 선정 전 임시값, 선정 후 EmbeddingClient에서 받도록 변경
-    private static final String EMBEDDING_MODEL = "pending";
-    private static final int DIMENSION = 16;
     static final int PAGE_SIZE = 30; // 05-01은 limit 요청 값 없음 → 고정
 
     private final GenerationRunRepository generationRunRepository;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
     private final ChunkProperties chunkProperties;
+    private final EmbeddingClient embeddingClient; // 모델 이름·차원 값만 읽음 (외부 호출 없음)
     private final ApplicationEventPublisher eventPublisher;
+    private final ProductionJobRepository productionJobRepository;
+    private final RoomAssignmentService roomAssignmentService;
     private final Clock clock;
 
     //트랜잭션 안에서만 불러라
@@ -59,8 +65,8 @@ public class GenerationServiceImpl implements GenerationService {
                 .botId(botId)
                 .submissionId(submissionId)
                 .version(version)
-                .embeddingModel(EMBEDDING_MODEL)
-                .dimension(DIMENSION)
+                .embeddingModel(embeddingClient.modelId())
+                .dimension(embeddingClient.dimension())
                 .chunkConfig(chunkConfigJson())
                 .now(now)
                 .build()
@@ -80,6 +86,25 @@ public class GenerationServiceImpl implements GenerationService {
         // 커밋 뒤에 GenerationDispatcher가 받아 실행. 롤백되면 신호도 사라짐
         eventPublisher.publishEvent(new GenerationQueued(saveGeneration.getId()));
         return saveGeneration.getId();
+    }
+
+    // 잠금 순서는 재테스트·질문 수정과 같은 상담방 → 작업
+    // 작업 상태는 여기서 안 바꿈: 백그라운드 claim이 GENERATING으로 바꿈 (결제 뒤 첫 생성과 같은 길)
+    @Transactional
+    @Override
+    public GenerationRunView retryGeneration(LoginUser loginUser, Long jobId) {
+        Long roomId = productionJobRepository.findRoomIdByJobId(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        roomAssignmentService.claimForAction(loginUser, roomId);
+        ProductionJob job = productionJobRepository.findByIdForUpdate(jobId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        // 생성 실패 또는 자동 테스트 미통과에서만 (검수 중 INSPECTION은 재테스트로)
+        if ((job.getStatus() != ProductionJobStatus.GENERATION_FAILED && job.getStatus() != ProductionJobStatus.TEST_FAILED)
+                || job.getCurrentSubmissionId() == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        Long runId = enqueueGeneration(jobId, job.getBotId(), job.getCurrentSubmissionId());
+        return GenerationRunView.from(generationRunRepository.findById(runId).orElseThrow());
     }
 
     // 없는 작업이어도 빈 목록 (작업 존재 확인 계약이 application 모듈에 없음. 운영자 전용이라 숨길 정보도 없음)

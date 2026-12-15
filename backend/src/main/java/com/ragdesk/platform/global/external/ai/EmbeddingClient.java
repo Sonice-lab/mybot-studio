@@ -15,4 +15,7 @@ public interface EmbeddingClient {
     // 임베딩 캐시·저장 벡터를 모델별로 구분하는 식별값. 모델이 바뀌면 기존 벡터와 섞어 쓰면 안 됨
     String modelId();
 
+    // 돌려주는 벡터 길이. 지식 버전에 기록해 두고 저장·검색 때 같은지 확인
+    int dimension();
+
 }
