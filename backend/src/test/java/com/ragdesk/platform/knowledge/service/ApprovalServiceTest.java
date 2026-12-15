@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
+import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
@@ -59,11 +60,13 @@ class ApprovalServiceTest {
     private Long settingId;
     private Long adminId;
     private Long otherAdminId;
+    private Long customerId;
 
     @BeforeEach
     void setUp() {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             Long memberId = insertMember("CLIENT");
+            customerId = memberId;
             jdbc.update("INSERT INTO workspaces (member_id) VALUES (?)", memberId);
             Long workspaceId = lastId();
             botId = chatbotService.createCandidateBot(workspaceId);
@@ -107,6 +110,13 @@ class ApprovalServiceTest {
         assertThat(walletAvailable()).isEqualTo(100L);
         assertThat(jdbc.queryForObject("SELECT assigned_admin_id FROM support_rooms WHERE bot_id = ?", Long.class, botId))
                 .isEqualTo(adminId);
+        // 작업 완료 처리 (#214 markCompleted): 상태·업무 이벤트·고객 알림
+        assertThat(view.job().status()).isEqualTo(ProductionJobStatus.COMPLETED);
+        assertThat(jobStatus()).isEqualTo("COMPLETED");
+        assertThat(jdbc.queryForMap("SELECT actor_id, to_status FROM work_events WHERE job_id = ? AND type = 'JOB_COMPLETED'", jobId))
+                .containsEntry("actor_id", adminId)
+                .containsEntry("to_status", "COMPLETED");
+        assertThat(completedNotifications()).isEqualTo(1);
     }
 
     @Test
@@ -116,6 +126,8 @@ class ApprovalServiceTest {
 
         assertError(() -> approvalService.approve(admin(adminId), jobId), CommonErrorCode.INVALID_STATE);
         assertThat(walletAvailable()).isEqualTo(100L);
+        assertThat(completedNotifications()).isEqualTo(1);
+        assertThat(completedEvents()).isEqualTo(1);
     }
 
     @Test
@@ -144,6 +156,8 @@ class ApprovalServiceTest {
 
         assertThat(succeeded).isEqualTo(1);
         assertThat(walletAvailable()).isEqualTo(100L);
+        assertThat(completedNotifications()).isEqualTo(1);
+        assertThat(completedEvents()).isEqualTo(1);
     }
 
     @Test
@@ -153,6 +167,8 @@ class ApprovalServiceTest {
         assertError(() -> approvalService.approve(admin(adminId), jobId), KnowledgeErrorCode.TEST_NOT_PASSED);
         assertThat(jdbc.queryForObject("SELECT lifecycle FROM bots WHERE id = ?", String.class, botId)).isEqualTo("PROVISIONING");
         assertThat(walletAvailable()).isZero();
+        assertThat(jobStatus()).isEqualTo("INSPECTION");
+        assertThat(completedNotifications()).isZero();
     }
 
     @Test
@@ -212,6 +228,19 @@ class ApprovalServiceTest {
         run.start(now);
         run.complete(5, passed ? 5 : 0, 2, passed, now);
         testRunRepository.save(run);
+    }
+
+    private String jobStatus() {
+        return jdbc.queryForObject("SELECT status FROM production_jobs WHERE id = ?", String.class, jobId);
+    }
+
+    private int completedNotifications() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE type = 'PRODUCTION_COMPLETED' AND member_id = ?",
+                Integer.class, customerId);
+    }
+
+    private int completedEvents() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM work_events WHERE job_id = ? AND type = 'JOB_COMPLETED'", Integer.class, jobId);
     }
 
     private int questionRevision() {
