@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.ChatbotErrorCode;
 import com.ragdesk.platform.chatbot.dto.PublicSettings;
+import com.ragdesk.platform.chatbot.dto.QuestionSnapshot;
+import com.ragdesk.platform.chatbot.widget.WidgetErrorCode;
 import com.ragdesk.platform.chatbot.dto.WidgetBotView;
 import com.ragdesk.platform.chatbot.entity.Bot;
 import com.ragdesk.platform.chatbot.entity.BotLifecycle;
@@ -251,5 +253,84 @@ class ChatbotServiceImplTest {
         assertThat(view.serviceAvailable()).isTrue();
         assertThat(view.publicSettings()).isEqualTo(new PublicSettings(
                 "상담봇", "테스트 쇼핑몰", "안녕하세요", "#3366FF", null, "https://shop.com/contact"));
+    }
+
+    // 방문자 질문 스냅숏 (#49) ---------------------------------------------------------------
+
+    @Test
+    void 운영_중인_챗봇은_활성_지식_설정과_문의처를_준다() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        BotSetting setting = saveSetting(botId);
+        Long versionId = insertVersion(botId);
+        chatbotService.activateVersion(botId, versionId, setting.getId());
+
+        chatbotService.lockBot(botId);
+        QuestionSnapshot snapshot = chatbotService.snapshotForQuestion(botId);
+
+        assertThat(snapshot).isEqualTo(new QuestionSnapshot(versionId, setting.getId(), null, "https://shop.com/contact"));
+    }
+
+    @Test
+    void 승인_전이면_BOT_UNAVAILABLE() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+
+        assertThatThrownBy(() -> chatbotService.snapshotForQuestion(botId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(WidgetErrorCode.BOT_UNAVAILABLE));
+    }
+
+    @Test
+    void 환불_제한_중이면_BOT_UNAVAILABLE() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        BotSetting setting = saveSetting(botId);
+        chatbotService.activateVersion(botId, insertVersion(botId), setting.getId());
+        chatbotService.setRefundBlock(botId, true);
+
+        assertThatThrownBy(() -> chatbotService.snapshotForQuestion(botId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(WidgetErrorCode.BOT_UNAVAILABLE));
+    }
+
+    @Test
+    void 활성_지식이_없으면_BOT_UNAVAILABLE() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        chatbotService.activateVersion(botId, null, saveSetting(botId).getId());
+
+        assertThatThrownBy(() -> chatbotService.snapshotForQuestion(botId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(WidgetErrorCode.BOT_UNAVAILABLE));
+    }
+
+    @Test
+    void 스냅숏은_트랜잭션_밖에서_부르면_예외() {
+        TestTransaction.end(); // 이 테스트만 트랜잭션 없이
+
+        assertThatThrownBy(() -> chatbotService.snapshotForQuestion(Long.MAX_VALUE))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    private BotSetting saveSetting(Long botId) {
+        return botSettingRepository.save(new BotSetting(
+                botId, "상담봇", "테스트 쇼핑몰", null, "https://shop.com/contact",
+                "안녕하세요", "#3366FF", 1, "{}", Instant.now()));
+    }
+
+    // bots.active_version_id가 knowledge_versions FK라서 상담방 → 작업 → 제출본 → 버전을 SQL로 만듦 (다른 모듈 엔티티라서)
+    private Long insertVersion(Long botId) {
+        jdbcTemplate.update("INSERT INTO support_rooms (workspace_id, bot_id, type, status, last_activity_at) VALUES (?, ?, 'PRODUCTION', 'OPEN', NOW(6))",
+                workspaceId, botId);
+        jdbcTemplate.update("INSERT INTO production_jobs (room_id, bot_id, kind, status) VALUES (LAST_INSERT_ID(), ?, 'INITIAL', 'INSPECTION')", botId);
+        Long jobId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        Long memberId = jdbcTemplate.queryForObject("SELECT member_id FROM workspaces WHERE id = ?", Long.class, workspaceId);
+        jdbcTemplate.update("""
+                INSERT INTO submissions (job_id, version, object_key, filename, size_bytes, page_count,
+                                         sha256, site_name, contact_text, submitted_by)
+                VALUES (?, 1, ?, 'guide.pdf', 1000, 10, ?, '테스트 상점', '010-0000-0000', ?)
+                """, jobId, UUID.randomUUID().toString(), new byte[32], memberId);
+        jdbcTemplate.update("""
+                INSERT INTO knowledge_versions (bot_id, submission_id, version, status, embedding_model, dimension, chunk_config)
+                VALUES (?, LAST_INSERT_ID(), 1, 'READY', 'test-model', 4, '{}')
+                """, botId);
+        return jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
     }
 }
