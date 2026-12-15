@@ -135,6 +135,19 @@ public class TokenLot {
         }
     }
 
+    // #67 회수: 남은 가용 수량을 모두 recovered로 옮기고 그 수량을 돌려줌 (예약 중인 수량은 그대로)
+    // 남은 게 없으면 0 → 두 번 불러도 안전
+    public int recoverAvailable(Instant now) {
+        int quantity = available;
+        if (quantity == 0) {
+            return 0;
+        }
+        available = 0;
+        recovered += quantity;
+        updatedAt = now;
+        return quantity;
+    }
+
     private void requireReserved() {
         if (reserved < 1) {
             throw new IllegalStateException("예약 중인 토큰이 없는 묶음입니다: lot " + id);

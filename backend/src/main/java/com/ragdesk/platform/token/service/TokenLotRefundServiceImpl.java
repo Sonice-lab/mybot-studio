@@ -3,10 +3,13 @@ package com.ragdesk.platform.token.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
+import com.ragdesk.platform.token.entity.TokenLedger;
 import com.ragdesk.platform.token.entity.TokenLot;
 import com.ragdesk.platform.token.entity.TokenLotKind;
 import com.ragdesk.platform.token.entity.TokenWallet;
+import com.ragdesk.platform.token.repository.TokenLedgerRepository;
 import com.ragdesk.platform.token.repository.TokenLotRepository;
 import com.ragdesk.platform.token.repository.TokenWalletRepository;
 
@@ -21,11 +24,14 @@ class TokenLotRefundServiceImpl implements TokenLotRefundService {
 
     private final TokenWalletRepository walletRepository;
     private final TokenLotRepository lotRepository;
+    private final TokenLedgerRepository ledgerRepository;
     private final Clock clock;
 
-    TokenLotRefundServiceImpl(TokenWalletRepository walletRepository, TokenLotRepository lotRepository, Clock clock) {
+    TokenLotRefundServiceImpl(TokenWalletRepository walletRepository, TokenLotRepository lotRepository,
+                              TokenLedgerRepository ledgerRepository, Clock clock) {
         this.walletRepository = walletRepository;
         this.lotRepository = lotRepository;
+        this.ledgerRepository = ledgerRepository;
         this.clock = clock;
     }
 
@@ -46,6 +52,28 @@ class TokenLotRefundServiceImpl implements TokenLotRefundService {
     @Override
     public void unlockLot(long botId, long lotId) {
         requireLotOfBot(botId, lotId).unlockForRefund(Instant.now(clock));
+    }
+
+    @Override
+    public int recoverBasic(long botId) {
+        Optional<TokenWallet> wallet = walletRepository.findByBotIdForUpdate(botId);
+        if (wallet.isEmpty()) {
+            return 0;
+        }
+        Instant now = Instant.now(clock);
+        int total = 0;
+        for (TokenLot lot : lotRepository.findByKindForUpdate(wallet.get().getId(), TokenLotKind.BASIC)) {
+            int quantity = lot.recoverAvailable(now);
+            if (quantity == 0) {
+                continue;
+            }
+            wallet.get().recover(quantity, now);
+            // 회수 누적값을 키에 넣음: 같은 회수의 이중 기록은 막고, 나중에 반환분을 또 회수하는 경우는 다른 키
+            String eventKey = "RECOVER:lot:" + lot.getId() + ":" + lot.getRecovered();
+            ledgerRepository.save(TokenLedger.recover(wallet.get().getId(), lot.getId(), quantity, eventKey, now));
+            total += quantity;
+        }
+        return total;
     }
 
     // 잠금 순서: 지갑 → 묶음. 다른 챗봇의 묶음을 잘못 잠그지 않도록 지갑이 같은지 확인

@@ -132,6 +132,64 @@ class TokenLotRefundServiceImplTest {
             .isInstanceOf(IllegalTransactionStateException.class);
     }
 
+    @Test
+    void 기본_묶음의_남은_수량을_회수하고_지갑과_원장에_반영한다() {
+        long confirmed = ((ReserveResult.Reserved) reserve("q-recover-1")).reservationId();
+        tx.executeWithoutResult(status -> reservationService.settle(confirmed, TokenReservationService.Settlement.CONFIRM));
+        // 기본 묶음: 처음 100, 사용 1, 남음 99 / 지갑: 179(기본 99 + 유료 80)
+
+        Integer recovered = tx.execute(status -> refundService.recoverBasic(fixture.botId));
+
+        assertThat(recovered).isEqualTo(99);
+        assertThat(basicLotState()).isEqualTo("0:0:1:99"); // available:reserved:used:recovered
+        assertThat(walletState()).isEqualTo("80:0"); // 유료 묶음만 남음
+        assertThat(jdbc.queryForObject("""
+                SELECT CONCAT(l.kind, ':', l.delta_available, ':', l.delta_reserved)
+                FROM token_ledger l JOIN token_wallets w ON l.wallet_id = w.id
+                WHERE w.bot_id = ? AND l.kind = 'RECOVER'
+                """, String.class, fixture.botId)).isEqualTo("RECOVER:-99:0");
+        assertSumsMatch();
+    }
+
+    @Test
+    void 두_번_불러도_한_번만_회수한다() {
+        tx.execute(status -> refundService.recoverBasic(fixture.botId));
+
+        Integer again = tx.execute(status -> refundService.recoverBasic(fixture.botId));
+
+        assertThat(again).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM token_ledger l JOIN token_wallets w"
+            + " ON l.wallet_id = w.id WHERE w.bot_id = ? AND l.kind = 'RECOVER'", Integer.class, fixture.botId))
+            .isEqualTo(1);
+    }
+
+    @Test
+    void 예약_중인_수량은_회수하지_않고_나중에_반환되면_다시_회수할_수_있다() {
+        long pending = ((ReserveResult.Reserved) reserve("q-recover-pending")).reservationId();
+
+        Integer first = tx.execute(status -> refundService.recoverBasic(fixture.botId));
+        assertThat(first).isEqualTo(99);
+        assertThat(basicLotState()).isEqualTo("0:1:0:99"); // 예약 1개는 남김
+
+        tx.executeWithoutResult(status -> reservationService.settle(pending, TokenReservationService.Settlement.RETURN));
+        Integer second = tx.execute(status -> refundService.recoverBasic(fixture.botId));
+
+        assertThat(second).isEqualTo(1); // 반환된 1개를 다른 원장 키로 회수
+        assertThat(basicLotState()).isEqualTo("0:0:0:100");
+        assertSumsMatch();
+    }
+
+    @Test
+    void 지갑이_없으면_0이다() {
+        TokenTestFixture other = TokenTestFixture.create(jdbc);
+        try {
+            Integer recovered = tx.execute(status -> refundService.recoverBasic(other.botId));
+            assertThat(recovered).isZero();
+        } finally {
+            other.delete();
+        }
+    }
+
     private ReserveResult reserve(String requestKey) {
         return tx.execute(status -> reservationService.reserve(fixture.botId, requestKey,
             fixture.knowledgeVersionId, fixture.settingId));
@@ -166,6 +224,26 @@ class TokenLotRefundServiceImplTest {
                 + " SET t.used = t.used + t.available, t.available = 0 WHERE w.bot_id = ? AND t.kind = 'BASIC'",
             fixture.botId);
         jdbc.update("UPDATE token_wallets SET available = available - 100 WHERE bot_id = ?", fixture.botId);
+    }
+
+    private String basicLotState() {
+        return jdbc.queryForObject("SELECT CONCAT(t.available, ':', t.reserved, ':', t.used, ':', t.recovered)"
+                + " FROM token_lots t JOIN token_wallets w ON t.wallet_id = w.id WHERE w.bot_id = ? AND t.kind = 'BASIC'",
+            String.class, fixture.botId);
+    }
+
+    // 지갑 = 묶음 합계 = 원장 합계, 묶음마다 보존식 (커밋 1과 같은 확인)
+    private void assertSumsMatch() {
+        String lotSum = jdbc.queryForObject("SELECT CONCAT(SUM(t.available), ':', SUM(t.reserved)) FROM token_lots t"
+            + " JOIN token_wallets w ON t.wallet_id = w.id WHERE w.bot_id = ?", String.class, fixture.botId);
+        String ledgerSum = jdbc.queryForObject("SELECT CONCAT(SUM(l.delta_available), ':', SUM(l.delta_reserved))"
+                + " FROM token_ledger l JOIN token_wallets w ON l.wallet_id = w.id WHERE w.bot_id = ?",
+            String.class, fixture.botId);
+        assertThat(lotSum).isEqualTo(walletState());
+        assertThat(ledgerSum).isEqualTo(walletState());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM token_lots t JOIN token_wallets w ON t.wallet_id = w.id"
+                + " WHERE w.bot_id = ? AND t.initial_qty <> t.available + t.reserved + t.used + t.recovered",
+            Integer.class, fixture.botId)).isZero();
     }
 
 }
