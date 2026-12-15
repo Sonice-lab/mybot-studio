@@ -1,5 +1,6 @@
 package com.ragdesk.platform.chatbot.service;
 
+import com.ragdesk.platform.chatbot.dto.QuestionSnapshot;
 import com.ragdesk.platform.chatbot.dto.WidgetBotView;
 import com.ragdesk.platform.chatbot.entity.Bot;
 import com.ragdesk.platform.chatbot.entity.BotOrigin;
@@ -7,6 +8,7 @@ import com.ragdesk.platform.chatbot.entity.BotSetting;
 import com.ragdesk.platform.chatbot.repository.BotOriginRepository;
 import com.ragdesk.platform.chatbot.repository.BotRepository;
 import com.ragdesk.platform.chatbot.repository.BotSettingRepository;
+import com.ragdesk.platform.chatbot.widget.WidgetErrorCode;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -62,6 +64,19 @@ public class ChatbotServiceImpl implements ChatbotService {
     public void lockBot(Long botId) {
         botRepository.findByIdForUpdate(botId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public QuestionSnapshot snapshotForQuestion(Long botId) {
+        // lockBot이 같은 트랜잭션에서 잠그며 읽은 행이라 다시 잠그지 않음
+        Bot bot = botRepository.findById(botId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        if (!bot.isServiceAvailable() || bot.getActiveVersionId() == null || bot.getActiveSettingId() == null) {
+            throw new BusinessException(WidgetErrorCode.BOT_UNAVAILABLE);
+        }
+        BotSetting setting = botSettingRepository.findById(bot.getActiveSettingId()).orElseThrow();
+        return new QuestionSnapshot(bot.getActiveVersionId(), setting.getId(), setting.getContactText(), setting.getContactUrl());
     }
 
     @Transactional(readOnly = true)
