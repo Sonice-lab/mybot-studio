@@ -1,5 +1,6 @@
 import { type Dispatch, type SetStateAction, useCallback, useRef, useState } from 'react';
 import { type PublicSettings, type QuestionResponse, WidgetApiError, type WidgetSession, widgetApi } from '../api/widgetApi';
+import { useConversation } from './useConversation';
 
 export const QUESTION_MAX_LENGTH = 500;
 
@@ -31,13 +32,14 @@ export type SessionState =
 // 토큰 만료 30초 전부터는 미리 재발급
 const REFRESH_MARGIN_MS = 30_000;
 
-// 대화는 React 메모리에만 (접기·열기 유지, 새로고침·새 대화 초기화). 서버에 맥락을 보내지 않음 (P1 #81)
+// 대화는 React 메모리에만 (접기·열기 유지, 새로고침·새 대화 초기화). 질문할 때 최근 5쌍을 같이 보냄 (#81)
 export function useWidgetChat(publicId: string) {
   const [session, setSession] = useState<SessionState>({ status: 'connecting' });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
   const tokenRef = useRef<WidgetSession | null>(null);
   const parentOriginRef = useRef<string | null>(null);
+  const { contextFor, remember, clear } = useConversation();
 
   const issueToken = useCallback(async () => {
     const issued = await widgetApi.createSession(publicId, parentOriginRef.current!);
@@ -70,23 +72,26 @@ export function useWidgetChat(publicId: string) {
   const ask = useCallback(
     async (requestKey: string, question: string) => {
       setSending(true);
+      const context = contextFor(requestKey);
       try {
         let res: QuestionResponse;
         try {
-          res = await widgetApi.ask(publicId, await validToken(), requestKey, question);
+          res = await widgetApi.ask(publicId, await validToken(), requestKey, question, context);
         } catch (e) {
           // 토큰 만료·무효(401)면 재발급 후 같은 requestKey로 한 번만 다시
           if (!(e instanceof WidgetApiError && e.status === 401)) throw e;
-          res = await widgetApi.ask(publicId, (await issueToken()).token, requestKey, question);
+          res = await widgetApi.ask(publicId, (await issueToken()).token, requestKey, question, context);
         }
-        addMessage(setMessages, toBotMessage(res));
+        const reply = toBotMessage(res);
+        remember(res.outcome, question, reply.text);
+        addMessage(setMessages, reply);
       } catch (e) {
         addMessage(setMessages, errorToBotMessage(e, requestKey, question));
       } finally {
         setSending(false);
       }
     },
-    [publicId, validToken, issueToken],
+    [publicId, validToken, issueToken, contextFor, remember],
   );
 
   // 화면 검증과 서버 검증 동일: 앞뒤 공백 제거 후 1~500자, 잘라내지 않음
@@ -111,7 +116,10 @@ export function useWidgetChat(publicId: string) {
     [sending, ask],
   );
 
-  const reset = useCallback(() => setMessages([]), []);
+  const reset = useCallback(() => {
+    clear();
+    setMessages([]);
+  }, [clear]);
 
   return { session, messages, sending, connect, send, retry, reset };
 }
