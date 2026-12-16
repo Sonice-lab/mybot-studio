@@ -108,6 +108,15 @@ public class ProductionJob {
         this.openSlot = null;
     }
 
+    /**
+     * #31에서 제작 결제 전액 환불 성공을 반영한 작업을 종료한다.
+     * 호출 서비스는 작업 잠금 아래 결제 연결과 REFUNDING 상태를 검증한다.
+     */
+    public void completeRefund() {
+        this.status = ProductionJobStatus.REFUNDED;
+        this.openSlot = null;
+    }
+
     public void cancel() {
         this.status = ProductionJobStatus.CANCELED;
         this.openSlot = null;
