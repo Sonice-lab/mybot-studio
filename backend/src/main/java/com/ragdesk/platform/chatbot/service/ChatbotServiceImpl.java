@@ -1,8 +1,10 @@
 package com.ragdesk.platform.chatbot.service;
 
+import com.ragdesk.platform.chatbot.ChatbotErrorCode;
 import com.ragdesk.platform.chatbot.dto.QuestionSnapshot;
 import com.ragdesk.platform.chatbot.dto.WidgetBotView;
 import com.ragdesk.platform.chatbot.entity.Bot;
+import com.ragdesk.platform.chatbot.entity.BotLifecycle;
 import com.ragdesk.platform.chatbot.entity.BotOrigin;
 import com.ragdesk.platform.chatbot.entity.BotSetting;
 import com.ragdesk.platform.chatbot.repository.BotOriginRepository;
@@ -84,6 +86,21 @@ public class ChatbotServiceImpl implements ChatbotService {
     public void requireOwnedBot(Long botId, Long workspaceId) {
         botRepository.findByIdAndWorkspaceId(botId, workspaceId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public void lockChargeableBot(Long botId, Long workspaceId) {
+        Bot bot = botRepository.findByIdForUpdate(botId)
+            .filter(candidate -> workspaceId.equals(candidate.getWorkspaceId()))
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        if (bot.getLifecycle() != BotLifecycle.ISSUED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        if (bot.isRefundBlock()) {
+            throw new BusinessException(ChatbotErrorCode.REFUND_BLOCKED);
+        }
     }
 
     @Transactional(readOnly = true)
