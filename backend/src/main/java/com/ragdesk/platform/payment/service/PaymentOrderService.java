@@ -9,6 +9,7 @@ import com.ragdesk.platform.payment.error.PaymentErrorCode;
 import com.ragdesk.platform.payment.entity.PaymentOrder;
 import com.ragdesk.platform.payment.repository.PaymentOrderRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,8 @@ public class PaymentOrderService {
     public PaymentOrder createQuoteOrder(LoginUser actor, Long quoteId) {
         OrderSource source = quotePaymentAccessService.prepareQuoteOrder(actor, quoteId);
         PayableQuote quote = source.quote();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        paymentOrderRepository.expireUnstartedQuoteOrders(quote.quoteId(), now);
 
         if (productionPaymentQueryService.hasUnresolvedOrder(quote.jobId())) {
             throw new BusinessException(PaymentErrorCode.PAYMENT_PENDING);
