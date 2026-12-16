@@ -43,4 +43,32 @@ public class PgEvent {
     private Instant receivedAt;
 
     private Instant processedAt;
+
+    public static PgEvent receive(Long orderId, String eventKey, String eventType, Instant now) {
+        PgEvent event = new PgEvent();
+        event.orderId = orderId;
+        event.providerEventKey = eventKey;
+        event.eventType = eventType;
+        event.status = "RECEIVED";
+        event.receivedAt = now;
+        event.createdAt = now;
+        event.updatedAt = now;
+        return event;
+    }
+
+    public void startProcessing(Instant now) {
+        status = "PROCESSING";
+        updatedAt = now;
+    }
+
+    public void markProcessed(Instant now) {
+        status = "PROCESSED";
+        processedAt = now;
+        updatedAt = now;
+    }
+
+    public void markFailed(Instant now) {
+        status = "FAILED";
+        updatedAt = now;
+    }
 }

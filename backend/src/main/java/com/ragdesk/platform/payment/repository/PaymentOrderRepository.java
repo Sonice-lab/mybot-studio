@@ -12,6 +12,9 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, Long
 
     Optional<PaymentOrder> findByPgPaymentId(String pgPaymentId);
 
+    @Query("select o.id from PaymentOrder o where o.pgPaymentId = :pgPaymentId")
+    Optional<Long> findIdByPgPaymentId(@Param("pgPaymentId") String pgPaymentId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from PaymentOrder o where o.id = :orderId")
     Optional<PaymentOrder> findByIdForUpdate(@Param("orderId") Long orderId);
