@@ -464,13 +464,13 @@ T-->>F: committed result
 F-->>W: answer or fallback
 ```
 
-**구현(12-14):** 방문자 질문 API(`WidgetQuestionController`·`QuestionFacade`)·`AiConcurrencyLimiter`·`QuestionOutcomeService`는 미구현(#49, 동시 슬롯은 P1 #68). 쓰일 부품은 준비됨: `WidgetTokenVerifier.verify`(위젯 토큰·도메인 재확인), `WidgetRateLimiter.checkQuestion`(`InMemoryWidgetRateLimiter`), `ChatbotService.lockBot`, `TokenReservationService.reserve/settle`(아래 10장), `RagAnswerService.answer`. 1차는 싱글 턴(멀티 턴 P1 #81).
+**구현(12-14):** 방문자 질문 API(`WidgetQuestionController`·`QuestionFacade`)·`AiConcurrencyLimiter`·`QuestionOutcomeService`는 미구현(#49, 동시 슬롯은 P1 #68). 쓰일 부품은 준비됨: `WidgetTokenVerifier.verify`(위젯 토큰·도메인 재확인), `WidgetRateLimiter.checkQuestion`(`InMemoryWidgetRateLimiter`), `ChatbotService.lockBot`, `TokenReservationService.reserve/settle`(아래 10장), `RagAnswerService.answer`. 멀티 턴은 #81에서 구현.
 
 검증 순서 개정 API 8장: 위젯 토큰/도메인/입력/운영 상태/빈도→부족 우선 검사→동시 슬롯 tryAcquire→예약 TX 재검증. 부족은 INSUFFICIENT_TOKEN 한 건, 사전 거절은 집계 제외. bot→wallet→lot→reservation 순서, 기본 먼저 유료 FIFO, refund_locked 제외. 활성 버전/설정 ID를 예약에 고정. 동일 request_key는 예약 및 결과 양쪽 확인, 타 봇 요청 정보 노출 금지. 부족 결과 기록도 bot 잠금 아래 중복 확인하여 예약과 경합 방지. 정상 답변만 CONFIRMED, fallback/error는 RETURNED. 만료와 확정 경쟁은 동일 잠금/상태 조건으로 하나만 성공. 개별 AI 호출 30초, 전체 요청 60초, 예약 90초, 1분 회수. 시간 초과 시 반환 및 늦은 결과 폐기. 슬롯은 finally 해제하되 실제 외부 작업이 계속 실행되는 경우 완료까지 슬롯 유지하도록 취소 지원 검증. 원문 DB/로그 저장 금지. 정상 커밋 후 네트워크 실패는 차감 유지, 같은 요청 재호출 409 QUESTION_ALREADY_PROCESSED, 재생 불가.
 
 
 
-P0 context 최근 5쌍 React 메모리, 접기 유지/새로고침·새 대화 초기화. 서버 입력 길이 검증(답변 4000자, body 64KiB 초기 제안), 과거 맥락은 의도 파악만, 독립 질문 재구성 후 현재 자료 검색. 재구성 실패 대응은 C-11 미결정. 
+P0 context 최근 5쌍 React 메모리, 접기 유지/새로고침·새 대화 초기화. 서버 입력 길이 검증(답변 4000자, body 64KiB 초기 제안), 과거 맥락은 의도 파악만, 독립 질문 재구성 후 현재 자료 검색. 재구성에 실패하면 원래 질문으로 검색하지 않고 `ERROR`로 처리하며 예약한 토큰을 반환한다(C-11 확정, RAG-D03). 
 정상 답변 및 근거 부족 안내만 최근 5쌍에 포함. 부족·오류·빈도·동시 처리 제한 제외. 이전 문답은 의도 파악에만 사용. P0 연속 질문 평가 필수.
 
 ## 10. 토큰 및 동시성 제어
@@ -733,7 +733,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 
 - 탈퇴·재가입·법정 보존·백업 복원 삭제는 법적/기술 검증 전 구현 차단. 질문 키 보존 기간 및 PG 검증도 미완료.
 
-C-01(AI 제공자, #12), C-04(EC2 사양, #23), C-10(근거 임계값 0.35, #193), C-12(JWT, 보안정책 부록·#10 1차 구현)는 확정·적용. C-03(기술 버전)은 `build.gradle`·`package.json` 고정으로 사실상 확정. 나머지 C-02, C-05~C-09, C-11, C-13~C-16은 기존 미결정 유지. 실제 운영 전 법적 검토 필요.
+C-01(AI 제공자, #12), C-04(EC2 사양, #23), C-10(근거 임계값 0.35, #193), C-11(질문 재구성 실패 `ERROR`, RAG-D03), C-12(JWT, 보안정책 부록·#10 1차 구현)는 확정·적용. C-03(기술 버전)은 `build.gradle`·`package.json` 고정으로 사실상 확정. 나머지 C-02, C-05~C-09, C-13~C-16은 기존 미결정 유지. 실제 운영 전 법적 검토 필요.
 
 ## 19. 변경 이력
 
