@@ -18,12 +18,15 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// 게시글 조회 (API-10-01·02). 로그인한 클라이언트·운영자만 (BR-BRD-02)
-// 순서: 로그인 사용자 확인 → cursor 형식 확인 → 조회. 로그인하지 않았다면 cursor가 틀려도 401이 먼저
+// 게시글 조회(API-10-01·02)와 운영자 작성·수정·삭제(API-10-03~05)
+// 조회: 로그인한 클라이언트·운영자만 (BR-BRD-02). 순서: 로그인 사용자 확인 → cursor 형식 확인 → 조회
+// 작성·수정·삭제: 활성 운영자만 (BR-BRD-01). 권한 확인을 가장 먼저 해서 글이 있는지 없는지를 클라이언트에게 드러내지 않음
 @Service
 public class BoardPostService {
 
@@ -32,12 +35,14 @@ public class BoardPostService {
     private final AccountService accountService;
     private final BoardPostRepository postRepository;
     private final BoardCommentRepository commentRepository;
+    private final Clock clock;
 
     public BoardPostService(AccountService accountService, BoardPostRepository postRepository,
-                            BoardCommentRepository commentRepository) {
+                            BoardCommentRepository commentRepository, Clock clock) {
         this.accountService = accountService;
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
+        this.clock = clock;
     }
 
     // category가 없으면 공지. 게시 상태 글만 최신순 20건
@@ -68,10 +73,49 @@ public class BoardPostService {
     @Transactional(readOnly = true)
     public BoardPostDetail get(LoginUser loginUser, long postId) {
         accountService.requireActiveMember(loginUser);
-        BoardPost post = postRepository.findByIdAndStatus(postId, BoardPostStatus.PUBLISHED)
-            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        BoardPost post = findPublished(postId);
         long commentCount = commentRepository.countByPostIdAndStatus(postId, BoardCommentStatus.VISIBLE);
         return BoardPostDetail.from(post, commentCount);
+    }
+
+    // API-10-03. 작성자는 로그인 정보로만 정한다. P0는 공지만 허용 (category가 없으면 공지)
+    // 새 글에는 댓글이 없으므로 commentCount는 0
+    @Transactional
+    public BoardPostDetail create(LoginUser loginUser, BoardPostCategory category, String title, String content,
+                                  Boolean commentsEnabled) {
+        accountService.requireActiveAdmin(loginUser);
+        BoardPostCategory target = category == null ? BoardPostCategory.NOTICE : category;
+        if (target != BoardPostCategory.NOTICE) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+        boolean enabled = commentsEnabled == null || commentsEnabled;
+        BoardPost post = postRepository.save(
+            BoardPost.publish(target, title, content, enabled, loginUser.id(), Instant.now(clock)));
+        return BoardPostDetail.from(post, 0);
+    }
+
+    // API-10-04. 모든 활성 운영자가 서로의 글을 고칠 수 있다 (담당 개념 없음, BR-BRD-01). 분류는 바꾸지 않는다
+    @Transactional
+    public BoardPostDetail update(LoginUser loginUser, long postId, String title, String content,
+                                  boolean commentsEnabled) {
+        accountService.requireActiveAdmin(loginUser);
+        BoardPost post = findPublished(postId);
+        post.update(title, content, commentsEnabled, Instant.now(clock));
+        long commentCount = commentRepository.countByPostIdAndStatus(postId, BoardCommentStatus.VISIBLE);
+        return BoardPostDetail.from(post, commentCount);
+    }
+
+    // API-10-05. 소프트 삭제: 상태만 DELETED로 바꾸고 삭제 시각을 남긴다. 달린 댓글은 그대로 두고 조회되지 않는다
+    @Transactional
+    public void delete(LoginUser loginUser, long postId) {
+        accountService.requireActiveAdmin(loginUser);
+        findPublished(postId).delete(Instant.now(clock));
+    }
+
+    // 삭제되었거나 없는 글은 같은 404
+    private BoardPost findPublished(long postId) {
+        return postRepository.findByIdAndStatus(postId, BoardPostStatus.PUBLISHED)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
     }
 
     // 글이 여러 개여도 그룹 쿼리 1번. 댓글이 없는 글은 맵에 없으므로 호출하는 쪽이 0으로 처리
