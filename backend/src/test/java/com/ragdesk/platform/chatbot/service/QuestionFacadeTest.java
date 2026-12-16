@@ -20,6 +20,8 @@ import com.ragdesk.platform.chatbot.widget.WidgetTokenService;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.global.error.ErrorCode;
+import com.ragdesk.platform.knowledge.service.QuestionRewriter;
+import com.ragdesk.platform.knowledge.service.QuestionRewriter.Turn;
 import com.ragdesk.platform.knowledge.service.RagAnswerService;
 import com.ragdesk.platform.knowledge.service.RagAnswerService.Citation;
 import com.ragdesk.platform.knowledge.service.RagAnswerService.RagAnswer;
@@ -27,6 +29,8 @@ import com.ragdesk.platform.statistics.entity.QuestionOutcome.Outcome;
 import com.ragdesk.platform.token.service.TokenGrantService;
 import com.ragdesk.platform.token.service.TokenReservationService;
 import com.ragdesk.platform.token.service.TokenReservationService.Settlement;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +66,9 @@ class QuestionFacadeTest {
     @Autowired WidgetTokenService widgetTokenService;
     @Autowired WidgetRateLimiter widgetRateLimiter;
     @MockitoBean RagAnswerService ragAnswerService;
+    @MockitoBean QuestionRewriter questionRewriter;
+
+    private static final List<Turn> CONTEXT = List.of(new Turn("반품 기간이 어떻게 되나요?", "7일 이내입니다."));
 
     // 빈도 제한은 메모리에서 테스트끼리 이어지므로 테스트마다 다른 토큰·IP를 씀
     private String auth;
@@ -243,8 +250,94 @@ class QuestionFacadeTest {
         verifyNoInteractions(ragAnswerService);
     }
 
+    // ---- 멀티 턴 (#81) ----
+
+    @Test
+    void 맥락이_없거나_비어_있으면_재구성하지_않는다() {
+        grantBasic();
+        answerWith(new RagAnswer(RagAnswerService.Outcome.ANSWERED, "답", List.of(), null));
+
+        ask("key-1", "질문");
+        ask("key-2", "질문", List.of());
+
+        verifyNoInteractions(questionRewriter);
+        verify(ragAnswerService, times(2)).answer(versionId, settingId, "질문");
+    }
+
+    @Test
+    void 맥락이_있으면_재구성한_질문으로_답한다() {
+        grantBasic();
+        given(questionRewriter.rewrite(CONTEXT, "그럼 교환은요?")).willReturn("교환 기간이 어떻게 되나요?");
+        answerWith(new RagAnswer(RagAnswerService.Outcome.ANSWERED, "14일 이내입니다.", List.of(), null));
+
+        QuestionResponse response = ask("key-1", "그럼 교환은요?", CONTEXT);
+
+        assertThat(response.answer()).isEqualTo("14일 이내입니다.");
+        verify(ragAnswerService, times(1)).answer(versionId, settingId, "교환 기간이 어떻게 되나요?");
+        assertThat(walletAvailable()).isEqualTo(99); // AI를 두 번 불러도 차감은 1개
+        assertThat(outcomes()).containsExactly("ANSWERED");
+    }
+
+    // RAG-D03
+    @Test
+    void 재구성이_실패하면_검색하지_않고_차감_없이_ERROR() {
+        grantBasic();
+        given(questionRewriter.rewrite(CONTEXT, "그럼 교환은요?")).willThrow(new IllegalStateException("timeout"));
+
+        QuestionResponse response = ask("key-1", "그럼 교환은요?", CONTEXT);
+
+        assertThat(response.outcome()).isEqualTo(Outcome.ERROR);
+        verifyNoInteractions(ragAnswerService);
+        assertThat(walletAvailable()).isEqualTo(100);
+        assertThat(outcomes()).containsExactly("ERROR");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM token_reservations WHERE bot_id = ? AND status = 'RESERVED'",
+                Integer.class, botId)).isZero();
+    }
+
+    @Test
+    void 맥락_5쌍과_최대_길이는_받는다() {
+        grantBasic();
+        List<Turn> max = Collections.nCopies(5, new Turn("가".repeat(500), "나".repeat(4000)));
+        given(questionRewriter.rewrite(max, "질문")).willReturn("질문");
+        answerWith(new RagAnswer(RagAnswerService.Outcome.ANSWERED, "답", List.of(), null));
+
+        assertThat(ask("key-1", "질문", max).outcome()).isEqualTo(Outcome.ANSWERED);
+    }
+
+    @Test
+    void 맥락_형식이_잘못되면_400이고_예약도_기록도_없다() {
+        grantBasic();
+        Turn ok = new Turn("질문", "답");
+        List<List<Turn>> invalid = List.of(
+                Collections.nCopies(6, ok),
+                Arrays.asList(ok, null),
+                List.of(new Turn(null, "답")),
+                List.of(new Turn("  ", "답")),
+                List.of(new Turn("가".repeat(501), "답")),
+                List.of(new Turn("질문", null)),
+                List.of(new Turn("질문", "  ")),
+                List.of(new Turn("질문", "나".repeat(4001))));
+
+        for (List<Turn> context : invalid) {
+            assertError(() -> ask("key-1", "질문", context), CommonErrorCode.VALIDATION_FAILED);
+        }
+        verifyNoInteractions(questionRewriter, ragAnswerService);
+        assertThat(outcomes()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM token_reservations WHERE bot_id = ?", Integer.class, botId)).isZero();
+    }
+
+    @Test
+    void 잔액이_없으면_맥락이_있어도_재구성하지_않는다() {
+        assertThat(ask("key-1", "그럼 교환은요?", CONTEXT).outcome()).isEqualTo(Outcome.INSUFFICIENT_TOKEN);
+        verifyNoInteractions(questionRewriter, ragAnswerService);
+    }
+
     private QuestionResponse ask(String requestKey, String question) {
-        return questionFacade.ask(publicId, auth, ip, new QuestionRequest(requestKey, question));
+        return questionFacade.ask(publicId, auth, ip, new QuestionRequest(requestKey, question, null));
+    }
+
+    private QuestionResponse ask(String requestKey, String question, List<Turn> context) {
+        return questionFacade.ask(publicId, auth, ip, new QuestionRequest(requestKey, question, context));
     }
 
     private void answerWith(RagAnswer answer) {
