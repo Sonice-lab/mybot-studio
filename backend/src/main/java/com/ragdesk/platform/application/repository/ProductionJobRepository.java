@@ -26,6 +26,9 @@ public interface ProductionJobRepository extends JpaRepository<ProductionJob, Lo
     @Query("select job.roomId from ProductionJob job where job.id = :jobId")
     Optional<Long> findRoomIdByJobId(@Param("jobId") Long jobId);
 
+    @Query("select job.botId from ProductionJob job where job.id = :jobId")
+    Optional<Long> findBotIdByJobId(@Param("jobId") Long jobId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select job from ProductionJob job where job.id = :jobId")
     Optional<ProductionJob> findByIdForUpdate(@Param("jobId") Long jobId);

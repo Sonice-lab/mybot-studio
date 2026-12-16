@@ -1,0 +1,27 @@
+package com.ragdesk.platform.payment.error;
+
+import com.ragdesk.platform.global.error.ErrorCode;
+import org.springframework.http.HttpStatus;
+
+public enum PaymentErrorCode implements ErrorCode {
+
+    PAYMENT_PENDING(HttpStatus.CONFLICT, "결제 결과를 확인 중입니다.");
+
+    private final HttpStatus status;
+    private final String message;
+
+    PaymentErrorCode(HttpStatus status, String message) {
+        this.status = status;
+        this.message = message;
+    }
+
+    @Override
+    public HttpStatus status() {
+        return status;
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
+}
