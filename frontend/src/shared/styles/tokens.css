@@ -1,0 +1,36 @@
+/* index.css의 #225 디자인 토큰 블록 복사본 — 나중에 공통으로 합칠 예정 (값을 바꾸면 index.css도 같이)
+   별도 빌드(iframe)인 위젯 진입점(src/widget/main.tsx)에서만 import. 관리 앱 화면은 index.css를 씀 */
+:root {
+  /* 주 색상 (보라) */
+  --color-primary: #6366f1; /* 로고·강조 선. 흰 글자 4.47이라 버튼 배경에는 쓰지 않음 */
+  --color-primary-strong: #4f46e5; /* 주 버튼 배경 (흰 글자 6.29) */
+  --color-primary-soft: #eef2ff; /* 연한 배경·챗봇 말풍선 (strong 글자 5.62) */
+
+  /* 강조색 (주황) — 주요 행동 버튼은 accent-strong */
+  --color-accent: #f97316; /* 장식·아이콘용. 흰 글자 2.8이라 글자 배경에는 쓰지 않음 */
+  --color-accent-strong: #c2410c; /* 강조 버튼 배경 (흰 글자 5.18) */
+  --color-accent-soft: #ffedd5; /* 보조 버튼 연한 배경 */
+  --color-accent-text: #9a3412; /* accent-soft 위 글자 (6.38) */
+
+  /* 글자·바탕 */
+  --color-text: #1f2937; /* 본문·제목 (바탕 위 13.94) */
+  --color-text-muted: #4b5563; /* 보조 글자 (바탕 위 7.18) */
+  --color-bg: #faf9f6; /* 페이지 바탕 (따뜻한 흰색) */
+  --color-surface: #ffffff; /* 카드 바탕 */
+  --color-border: #e5e7eb; /* 카드·구분선 */
+
+  /* 상태색 (흰 글자 기준) */
+  --color-success: #15803d; /* 5.02 */
+  --color-warning: #b45309; /* 5.02 */
+  --color-error: #b91c1c; /* 6.47 */
+
+  /* 글꼴: 이름만 적음. 글꼴 파일·CDN은 받지 않아 없으면 시스템 글꼴 (도입은 별도 제안) */
+  --font-sans: 'Plus Jakarta Sans', 'Pretendard', system-ui, 'Segoe UI',
+    Roboto, sans-serif;
+
+  /* 카드: 둥근 모서리·옅은 그림자 */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --shadow-card: 0 1px 3px rgba(31, 41, 55, 0.08),
+    0 1px 2px rgba(31, 41, 55, 0.06);
+}
