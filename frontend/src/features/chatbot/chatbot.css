@@ -1,0 +1,343 @@
+/* 챗봇 관리 화면(C01·C07·C08) 전용 스타일 (#103)
+   색·글꼴·모서리·그림자는 index.css의 :root 변수(--color-*, --font-sans, --radius-*, --shadow-card)만 사용
+   (색 값을 직접 쓰지 않음). 같은 이름 규칙(bot-)으로 .bot-page 안에서만 적용 */
+.bot-page {
+  max-width: 960px;
+  font-family: var(--font-sans);
+}
+
+.bot-page__header {
+  margin-bottom: 16px;
+}
+
+.bot-page__header--row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bot-page__header--row h1 {
+  margin: 0;
+}
+
+.bot-muted {
+  color: var(--color-text-muted);
+}
+
+/* 카드: 둥근 모서리·옅은 그림자. 안 글자색은 바탕과 상관없이 고정 */
+.bot-card,
+.bot-notice,
+.bot-empty {
+  padding: 16px 20px;
+  margin: 0 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+}
+
+.bot-card h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: var(--color-text);
+}
+
+.bot-card p {
+  margin: 0 0 8px;
+}
+
+.bot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bot-grid > .bot-card {
+  margin: 0;
+}
+
+.bot-grid--two {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.bot-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.bot-card__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.bot-card__title h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bot-card__title p {
+  margin: 0;
+}
+
+.bot-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* 로봇 아바타 자리 (일러스트가 생기면 이미지로 교체) */
+.bot-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.bot-avatar--large {
+  width: 56px;
+  height: 56px;
+  font-size: 30px;
+}
+
+.bot-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.bot-facts dt {
+  color: var(--color-text-muted);
+}
+
+.bot-facts dd {
+  margin: 0;
+}
+
+/* 운영 상태 뱃지: 색 + 점 + 글자 */
+.bot-badge {
+  flex: none;
+  padding: 2px 10px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--color-surface);
+}
+
+.bot-badge--on {
+  color: var(--color-success);
+}
+
+.bot-badge--off {
+  color: var(--color-text-muted);
+}
+
+.bot-badge--warn {
+  color: var(--color-warning);
+}
+
+/* 진행 중인 제작 안내 */
+.bot-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  background: var(--color-primary-soft);
+}
+
+.bot-notice p {
+  margin: 0;
+}
+
+.bot-notice > div:not(.bot-notice__actions) {
+  flex: 1 1 240px;
+}
+
+.bot-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.bot-empty {
+  text-align: center;
+  padding: 32px 20px;
+}
+
+.bot-empty .bot-avatar {
+  margin: 0 auto;
+}
+
+.bot-empty h2 {
+  margin: 12px 0 8px;
+}
+
+/* 버튼: 주 버튼은 보라 -strong, 강조는 주황 -strong (글자 대비 확보) */
+.bot-page .button {
+  display: inline-block;
+  border-color: var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.bot-page .button--primary {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-strong);
+  color: var(--color-surface);
+}
+
+.bot-page .bot-button--accent {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-surface);
+}
+
+.bot-page .bot-button--danger {
+  border-color: var(--color-error);
+  background: var(--color-surface);
+  color: var(--color-error);
+}
+
+.bot-page .button:disabled {
+  opacity: 0.6;
+}
+
+.bot-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary-strong);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.bot-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bot-confirm__text {
+  color: var(--color-error);
+}
+
+.bot-error {
+  margin: 8px 0 0;
+  color: var(--color-error);
+}
+
+.bot-activation {
+  display: inline-block;
+}
+
+.bot-copy-result {
+  min-height: 1.5em;
+  margin: 0;
+  padding-left: 8px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+/* 탭 */
+.bot-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bot-tabs__link {
+  padding: 8px 16px;
+  border-bottom: 3px solid transparent;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.bot-tabs__link--active {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
+/* C08 */
+.bot-code {
+  margin: 0 0 12px;
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--mono);
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bot-origins {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.bot-origins__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bot-form label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.bot-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bot-form__row input {
+  flex: 1;
+  min-width: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.bot-form__row input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.bot-page :focus-visible {
+  outline: 3px solid var(--color-primary-strong);
+  outline-offset: 2px;
+}
