@@ -61,7 +61,7 @@ public final class CitationValidator {
     }
 
     // LLM이 ```json ... ``` 으로 감싸 보내는 경우가 흔해서 벗겨 냄
-    private static String stripCodeFence(String raw) {
+    static String stripCodeFence(String raw) {
         String s = raw == null ? "" : raw.strip();
         if (s.startsWith("```")) {
             s = s.replaceFirst("^```[a-zA-Z]*\\s*", "").replaceFirst("\\s*```$", "");

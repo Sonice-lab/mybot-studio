@@ -41,6 +41,9 @@ public interface ChatbotService {
     // - 맞으면 아무것도 안 함
     void requireOwnedBot(Long botId, Long workspaceId);
 
+    // 호출자 트랜잭션에서 봇을 잠그고 충전 가능 상태를 확인한다.
+    void lockChargeableBot(Long botId, Long workspaceId);
+
     // 위젯 조회 (#30). 공개 ID 하나로 위젯에 필요한 정보를 한 번에 조회
     // - 공개 ID 없음 → RESOURCE_NOT_FOUND (404)
     // - 승인 전·꺼짐·환불 제한·종료는 예외 없이 serviceAvailable=false

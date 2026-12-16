@@ -18,6 +18,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 // 스프링 설정 클래스. 공통 규칙만 두고, 실제 로그인(구글 OAuth2 + JWT)은 LoginSecurityModule로 끼움 [#10]
 @Configuration
@@ -69,6 +70,10 @@ public class SecurityConfig {
             module.configure(http, entryPoint, accessDeniedHandler);
         }
 
+        // #38 포트원 서버가 호출하는 웹훅 POST 경로를 인증·CSRF 설정에서 공통으로 사용한다.
+        var portOneWebhook = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, "/api/v1/webhooks/portone");
+
         return http
             // 서버 세션(JSESSIONID)을 만들지 않음: 관리 API는 JWT Stateless (보안 정책 4장) [#10]
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -81,12 +86,15 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                 // 브라우저가 Bearer 헤더 없이 websocket 업그레이드 요청
                 .requestMatchers(HttpMethod.GET, "/ws").permitAll()
+                // #38 포트원 웹훅의 인증은 WebhookService에서 원문 서명으로 검증한다.
+                .requestMatchers(portOneWebhook).permitAll()
                 // 그 밖의 요청은 모두 로그인 필요
                 .anyRequest().authenticated())
             // CSRF 토큰을 React가 읽을 수 있는 쿠키(XSRF-TOKEN, HttpOnly 꺼짐)로 내려 주고,
             // React가 그 값을 X-XSRF-TOKEN 헤더로 그대로 보내면 통과시킴
             // (기본 처리기는 변형된 토큰만 받아 쿠키 값을 그대로 보내면 403이 됨)
-            .csrf(csrf -> csrf.spa())
+            // #38 브라우저 CSRF 토큰 없이 호출되는 포트원 웹훅 POST만 검사에서 제외한다.
+            .csrf(csrf -> csrf.ignoringRequestMatchers(portOneWebhook).spa())
             .exceptionHandling(exception -> exception
                 .authenticationEntryPoint(entryPoint)
                 .accessDeniedHandler(accessDeniedHandler))

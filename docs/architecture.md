@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 버전 | v1.3 개정 검토본 |
+| 버전 | v2 (2026-12-14, dev 구현 대조) — v1.3 개정 검토본 기반 |
 | 기준 | prd_고정.md / 업무_규칙.md / 기능명세서.md |
 | 원본 | 4단계_개정/시스템_아키텍처.md v1.2 |
 | 승인 | 개편 인터뷰 A/A/A/A |
@@ -32,7 +32,7 @@ flowchart TD
  A --> S[(비공개 S3 PDF)]
  A --> G[Google OAuth]
  A --> P[PortOne V2]
- A --> L[외부 AI 임베딩 및 LLM]
+ A --> L[Anthropic Claude 답변 및 Voyage AI 임베딩]
  P -->|서명 웹훅 HTTPS| N
 ```
 
@@ -40,25 +40,25 @@ flowchart TD
 
 ## 3. 기술 스택
 
-**관련 문서** · [PRD · 7. 기술 스택 및 개발 일정](./prd_V2.md#7-기술-스택-및-개발-일정) · [기술 스택 · 1. 한눈에 보기](./tech-stack_V1.md#1-한눈에-보기)
+**관련 문서** · [PRD · 7. 기술 스택 및 개발 일정](./prd.md#7-기술-스택-및-개발-일정) · [기술 스택 · 1. 한눈에 보기](./tech-stack.md#1-한눈에-보기)
 
 | 영역 | 선택 및 역할 |
 |---|---|
-| 프론트 | React, Vite, TypeScript, React Router, Recharts(P1), STOMP 클라이언트 |
-| 백엔드 | Java 21, Spring Boot, Gradle wrapper, JPA, Validation, Security, OAuth2 Client, WebSocket/STOMP, Actuator |
-| DB | MySQL 8.4: 로컬 Docker, CI Testcontainers, 운영 RDS; Flyway |
-| PDF 및 저장 | PDFBox, AWS SDK v2, FileStorage 인터페이스 |
-| 외부 연동 | Google OAuth/OIDC, PortOne V2, 외부 AI 임베딩·LLM; Real/Fake 어댑터 |
+| 프론트 | React 19.3, Vite 8.4, TypeScript 6.0, React Router 8.5, Recharts 3.11(P1), `@stomp/stompjs` 7.5 — Node 26(`.nvmrc`) |
+| 백엔드 | Java 21, Spring Boot 4.1.3, Gradle 9.9.3 wrapper, JPA, Validation, Security, OAuth2 Client, OAuth2 Resource Server(JWT 검증), WebSocket/STOMP, Actuator, Lombok |
+| DB | MySQL 8.4: 로컬 Docker, CI Testcontainers, 운영 RDS; Flyway(`flyway-mysql`) |
+| PDF 및 저장 | PDFBox 3.0.8, AWS SDK v2 S3 2.59.16(BOM), FileStorage 인터페이스 |
+| 외부 연동 | Google OAuth/OIDC, PortOne V2(인터페이스·Fake만), Anthropic Claude `claude-haiku-5-5`·Voyage AI `voyage-4`(`RestClient` 직접 호출); 프로파일별 Real/Fake 어댑터 |
 | 운영 | EC2, Nginx, Docker Compose, GitHub Actions, GHCR, HTTPS |
 | 제외 | SMTP, Spring AI, 별도 벡터 DB, Elasticsearch, Redis, MQ, 분산 락, 다중 앱 |
 
-AI 제공자는 C-01에서 확정했다(답변 Claude, 임베딩 Voyage, #12). 정확한 라이브러리 버전은 C-03 검증 후 확정한다. 기존 Spring Boot 4.1.x는 검증 전 후보이지 확정 버전이 아니다. 임베딩 메모리 캐시(P0 검색 최적화)와 답변 캐시(P2)는 별개이다.
+AI 제공자는 C-01에서 확정했다(답변 Claude, 임베딩 Voyage, #12). 라이브러리 버전은 위 표의 값으로 `build.gradle`·`package.json`·래퍼·`.nvmrc`에 고정해 CI에서 빌드·테스트 중이다(C-03 사실상 확정). 임베딩 메모리 캐시(P0 검색 최적화)와 답변 캐시(P2)는 별개이다.
 
 ## 4. 업무 모듈 설계
 
-**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd_V2.md#8-주요-데이터-개념) · [ERD · 2. 전체 ERD](./erd_V1.md#2-전체-erd) · [상세설계서 · 2. 모듈 구조 및 서비스 의존성](./detailed-design_V1.md#2-모듈-구조-및-서비스-의존성)
+**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd.md#8-주요-데이터-개념) · [ERD · 2. 전체 ERD](./erd.md#2-전체-erd) · [상세설계서 · 2. 모듈 구조 및 서비스 의존성](./detailed-design.md#2-모듈-구조-및-서비스-의존성)
 
-| 모듈(제안 패키지) | 책임 | 기능 ID 범위 |
+| 모듈(패키지 `com.ragdesk.platform.*`) | 책임 | 기능 ID 범위 |
 |---|---|---|
 | account | 인증·프로필·워크스페이스 | F-ACC |
 | application | 제작/교체 작업, 제출·보완·검토, 견적 | F-APP, F-QUO, F-REP |
@@ -69,9 +69,10 @@ AI 제공자는 C-01에서 확정했다(답변 Claude, 임베딩 Voyage, #12). �
 | support | 상담방·메시지·업무 카드 | F-CHAT |
 | notification | 사이트 알림·폴링 | F-NOT |
 | statistics | 결과 기록·업무 목록 조회·통계 | F-STAT |
-| common/infra | 보안·예외·시간·파일·외부 연동·운영 | F-OPS |
+| board (설계) | 공지·이벤트 게시글, 댓글, 글별 댓글 허용 설정. 다른 모듈에서 부르지 않는 독립 모듈 | F-BRD |
+| global | 보안·예외·시간·응답 형식·파일·외부 연동·헬스체크 (`global/{auth,config,error,external,health,response}`) | F-OPS |
 
-각 모듈은 controller/application/domain/infrastructure 또는 단순 controller/service/repository 구조를 개발 컨벤션에서 통일한다. 다른 모듈의 repository를 직접 호출하지 않고 서비스 계약을 사용한다. 공통에는 업무 상태를 몰아넣지 않는다. 업무 오케스트레이터가 여러 모듈의 짧은 DB 트랜잭션을 조정한다. 조회 전용 통계는 필요한 조인/집계 쿼리를 별도 관리한다. 외부 호출과 실시간 송신은 DB 락 밖에서 수행한다. 모듈 간 이벤트는 커밋 이후 전달하되 핵심 업무 데이터와 알림/작업 등록은 가능한 동일 트랜잭션으로 내구성을 확보한다.
+각 모듈은 controller/service/repository/entity/dto 구조로 통일했다(구현). 복잡한 업무만 하위 패키지를 둔다: `account/auth`, `chatbot/widget`, `knowledge/{chunk,pdf,embedding,config}`, `payment/refund/*`, `support/{config,websocket}`, `token/config`, 모듈별 `error`. 공통 패키지 이름은 `common`이 아니라 `global`이다. 다른 모듈의 repository를 직접 호출하지 않고 서비스 계약을 사용한다. 공통에는 업무 상태를 몰아넣지 않는다. 업무 오케스트레이터가 여러 모듈의 짧은 DB 트랜잭션을 조정한다. 조회 전용 통계는 필요한 조인/집계 쿼리를 별도 관리한다. 외부 호출과 실시간 송신은 DB 락 밖에서 수행한다. 모듈 간 이벤트는 커밋 이후 전달하되 핵심 업무 데이터와 알림/작업 등록은 가능한 동일 트랜잭션으로 내구성을 확보한다.
 
 ```mermaid
 flowchart TD
@@ -88,18 +89,18 @@ flowchart TD
  H --> N
 ```
 
-위 그림은 대표 업무 호출 관계이며 전체 클래스 의존 그래프가 아니다. 패키지 내부 계층과 순환 의존 방지 규칙은 개발 컨벤션에서 확정한다. F 식별자 범위는 기능명세서 참조.
+위 그림은 대표 업무 호출 관계이며 전체 클래스 의존 그래프가 아니다. 현재 구현된 모듈 간 계약 호출은 [상세설계서 2장](./detailed-design.md#2-모듈-구조-및-서비스-의존성)의 구현 표를 본다(예: application → chatbot `createCandidateBot`, application → support `createProductionRoom`·`claimForAction`, knowledge → application 작업 상태 전이, 업무 → notification `recordOnce`). 패키지 내부 계층과 순환 의존 방지 규칙은 개발 컨벤션에서 확정한다. F 식별자 범위는 기능명세서 참조.
 
 ## 5. 인증 및 보안 구조
 
-**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy_V1.md#4-jwt-인증-및-http-보안) · [API 명세서 · 2. 공통 요청·응답 계약](api_V1.md#2-공통-요청응답-계약) · [기술 스택 · 3.3 보안](./tech-stack_V1.md#33-보안)
+**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy.md#4-jwt-인증-및-http-보안) · [API 명세서 · 2. 공통 요청·응답 계약](api.md#2-공통-요청응답-계약) · [기술 스택 · 3.3 보안](./tech-stack.md#33-보안)
 
 - 공통 Google OAuth/OIDC 로그인, 검증된 issuer+sub 기반 운영자 사전 등록, 신규 일반 회원 CLIENT 권한. 필수 정보 완료 후 클라이언트 워크스페이스 중복 없이 생성. 이메일 일치 권한 상승 금지.
-- 관리 API는 Spring Security JWT Stateless 인증과 역할·소유권·상태 검증. JWT 저장·만료·갱신·폐기 및 요청 위조 방지 방식은 권한 및 보안정책에서 확정(C-12). OAuth state 검증은 유지한다.
-- STOMP CONNECT 인증 및 SEND/SUBSCRIBE 목적지별 권한 검사. 탈퇴 완료 시 기존 JWT 및 STOMP 접근도 차단할 수 있어야 한다. 구체적인 폐기 방식은 보안 설계로 이관한다.
+- 관리 API는 Spring Security JWT Stateless 인증과 역할·소유권·상태 검증. C-12는 보안정책 부록으로 결정됐다. **구현(#10):** Access Token(HS256, 30분, 클레임 `iss`·`sub`·`sid`·`role`)은 브라우저 메모리 + `Authorization: Bearer`, Refresh Token은 `rd_refresh` HttpOnly·Secure·SameSite=Strict 쿠키(최초 로그인부터 절대 7일, DB에는 해시만), CSRF는 `csrf.spa()`(`XSRF-TOKEN` 쿠키 → `X-XSRF-TOKEN` 헤더). 요청마다 `sid`·계정 상태를 DB로 재확인하고 역할은 토큰이 아니라 DB 값을 쓴다. OAuth state·nonce는 서버 세션 대신 서명 쿠키에 보관한다. 1차는 Refresh 회전·로그아웃 시 DB 폐기 없이 단순 갱신(P1 #66).
+- STOMP CONNECT의 `Authorization: Bearer`로 인증하고 SEND/SUBSCRIBE 목적지별 권한 검사(`StompAccessInterceptor`). 탈퇴·폐기 시 기존 STOMP 연결 강제 종료는 P1 #66.
 - 위젯은 쿠키 없는 단기 토큰(초기 10분), 공개 ID와 챗봇 결합, 정확한 허용 origin 기반 CSP frame-ancestors, 와일드카드 금지. postMessage의 targetOrigin/event.origin/source 검사. 브라우저 외 직접 호출을 origin만으로 막을 수 없다는 한계를 유지한다.
-- 위젯 분당 10회, IP 분당 30회, 토큰 발급 IP 제한. 신뢰 Nginx 전달 IP만 사용하며 메모리 카운터는 동시 안전하게 갱신·만료한다. 재시작 시 초기화되는 한계가 있다.
-- S3/RDS 비공개, 권한 확인 후 짧은 서명 URL(초기 5분), 비밀값·방문자 원문 로그 금지.
+- 위젯 분당 10회, IP 분당 30회, 토큰 발급 IP 10회/분. 신뢰 Nginx 전달 IP만 사용하며(`prod`의 `forward-headers-strategy: framework`) 메모리 카운터(`InMemoryWidgetRateLimiter`, 1분 고정 창)는 동시 안전하게 갱신·만료한다. 재시작 시 초기화되는 한계가 있다. 위젯 경로는 관리 체인과 분리된 별도 보안 체인(인증·CSRF·X-Frame-Options 없음)이 처리한다.
+- S3/RDS 비공개, 권한 확인 후 짧은 서명 URL(5분, 운영 S3 Presigned GET·로컬 서명 링크), 비밀값·방문자 원문 로그 금지.
 
 ## 6. 주요 업무 처리 구조
 
@@ -127,7 +128,7 @@ sequenceDiagram
 
 ### 6.1 제작 및 결제
 
-**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec_V1.md#24-결제) · [ERD · 7.2 견적 및 결제](./erd_V1.md#72-견적-및-결제)
+**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec.md#24-결제) · [ERD · 7.2 견적 및 결제](./erd.md#72-견적-및-결제)
 
 워크스페이스당 진행 최초 제작 한 건, 챗봇당 진행 교체 한 건을 DB에서 원자적으로 보장한다. 제출·견적·주문 버전을 연결하고 결제 확정과 생성 작업 등록 또는 충전 원장 반영을 같은 트랜잭션에서 처리한다. 견적 7일, 주문 초기 30분. 미확정 거래 중 변경·취소 제한. 결제 후 계약 내 보완은 추가 결제 없이 처리한다.
 
@@ -141,7 +142,7 @@ DB 메시지 저장 후 STOMP 발행, 재접속 시 누락 조회 및 중복 제
 
 ## 7. RAG 시스템 구조
 
-**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec_V1.md#25-rag-생성검수) · [상세설계서 · 7. RAG 생성 및 자동 테스트](./detailed-design_V1.md#7-rag-생성-및-자동-테스트) · [ERD · 4.15 `knowledge_versions` — GEN](./erd_V1.md#415-knowledge_versions--gen)
+**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec.md#25-rag-생성검수) · [상세설계서 · 7. RAG 생성 및 자동 테스트](./detailed-design.md#7-rag-생성-및-자동-테스트) · [ERD · 4.15 `knowledge_versions` — GEN](./erd.md#415-knowledge_versions--gen)
 
 ```mermaid
 flowchart TD
@@ -164,7 +165,7 @@ flowchart TD
 
 ### 7.1 파일 및 검색 구성
 
-**관련 문서** · [기술 스택 · 5. 파일 저장 (S3)과 base64 미사용 설계](./tech-stack_V1.md#5-파일-저장-s3과-base64-미사용-설계) · [상세설계서 · 8. 검색 및 답변 생성 알고리즘](./detailed-design_V1.md#8-검색-및-답변-생성-알고리즘)
+**관련 문서** · [기술 스택 · 5. 파일 저장 (S3)과 base64 미사용 설계](./tech-stack.md#5-파일-저장-s3과-base64-미사용-설계) · [상세설계서 · 8. 검색 및 답변 생성 알고리즘](./detailed-design.md#8-검색-및-답변-생성-알고리즘)
 
 PDF 1개, 20MB/100쪽, 시그니처·파싱·텍스트 검증, OCR 제외. 비공개 S3 원본과 DB 메타데이터를 분리한다. 제출본 및 이전 지식 버전을 보존한다. 파일 저장과 DB 실패 사이 고아 객체 정리 방식은 상세설계에서 확정한다.
 
@@ -177,23 +178,25 @@ PDF 1개, 20MB/100쪽, 시그니처·파싱·텍스트 검증, OCR 제외. 비�
 | RRF | 가중 순위 융합 및 최종 근거 선택 |
 | LLM | 현재 검색 근거 기반 답변, 인용 ID 검증 |
 
-초기 청크 800자/중첩 100자, dense/sparse 각 10개, RRF k=60 및 1:1, 최종 3개. 임계값은 평가 후 결정(C-10). 임베딩 캐시는 버전·모델 식별값으로 격리하고 메모리 상한 및 만료를 둔다. 검색 청크 소유권 재검증, 자료 속 지시 무시, 비밀값 미전송. 인젝션 및 사실성 완전 보장은 불가하다.
+초기 청크 800자/중첩 100자(`rag.chunk`), dense/sparse 각 10개, RRF k=60 및 1:1, 최종 3개(`HybridRetriever` 상수). 근거 임계값(C-10)은 최종 청크의 dense 최고 코사인 0.35 이상으로 적용했다(#193, [검색 평가 결과](search-eval-results.md)). 미달이면 LLM을 부르지 않고 FALLBACK. Dense 캐시는 (버전, 모델)별 LRU 최대 20개 버전. 임베딩 캐시는 버전·모델 식별값으로 격리하고 메모리 상한 및 만료를 둔다. 검색 청크 소유권 재검증, 자료 속 지시 무시, 비밀값 미전송. 인젝션 및 사실성 완전 보장은 불가하다.
+
+**검색 인덱스 개선(P2, 설계):** 구성 요소는 그대로 두고 키워드 검색 대상·검색 설정을 고쳐 전후를 숫자로 비교한다. 새 구성 요소나 외부 검색 서비스는 도입하지 않는다. 기준·후보는 [상세설계서 · 8장](./detailed-design.md#검색-인덱스-개선-설계-p2-2026-12-15).
 
 ### 7.2 생성 및 검수
 
-DB 작업 레코드와 bounded executor로 비동기 생성. 커밋 후 실행, 중복 실행 방지, 중단된 생성·테스트는 재기동 시 실패 처리하고 명시적 재시도. 후보 버전만 수정하며 부분 생성 실패 버전 활성화 금지. 자동 테스트 실행 슬롯은 작업당 하나, 실행 상태와 품질 판정 분리. 최신 질문·지식·검색 설정 스냅샷 검증, 실행 중 질문 변경 금지.
+DB 작업 레코드와 bounded executor로 비동기 생성(구현: `GenerationDispatcher` 전용 실행기 2스레드·대기 100, 커밋 후 이벤트로 실행, 1분마다 QUEUED 재확인; 재테스트는 `AutoTestDispatcher` 1스레드·대기 20; PDF 제출 검증·생성 추출은 각각 2스레드·문서당 5초 제한). 커밋 후 실행, 중복 실행 방지, 중단된 생성·테스트는 재기동 시 실패 처리하고 명시적 재시도. 후보 버전만 수정하며 부분 생성 실패 버전 활성화 금지. 자동 테스트 실행 슬롯은 작업당 하나, 실행 상태와 품질 판정 분리. 최신 질문·지식·검색 설정 스냅샷 검증, 실행 중 질문 변경 금지.
 
 자동 테스트는 고객 질문 80% 이상 실제 근거 판정 및 상위 3개 청크 기대 페이지 교집합, 범위 밖 정확히 2개 모두 근거 부족, 전체 페이지 추출 실패율 10% 이하를 모두 만족해야 한다. 빈 텍스트·이미지·스캔·추출 오류는 실패, 텍스트 추출 가능한 표는 성공. LLM 생성 및 서비스 토큰 차감 없음. 운영자 실제 답변 검수 필수, 자동 반려 금지. 최초 승인 시 활성화 및 기본 100개 지급 원자 처리.
 
 ### 7.3 지식 버전 전환 (P1 교체)
 
-**관련 문서** · [기능명세서 · 2.7 PDF 교체](./functional-spec_V1.md#27-pdf-교체) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design_V1.md#12-위젯pdf-교체캐시) · [ERD · 7.5 지식 버전·캐시](./erd_V1.md#75-지식-버전캐시)
+**관련 문서** · [기능명세서 · 2.7 PDF 교체](./functional-spec.md#27-pdf-교체) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design.md#12-위젯pdf-교체캐시) · [ERD · 7.5 지식 버전·캐시](./erd.md#75-지식-버전캐시)
 
 기존 상담방 재사용, 별도 작업·견적·결제. 승인 전 기존 활성 버전 유지. 승인 시 최신 운영 표시 설정과 검수 후보 검색 설정을 병합한 불변 설정 버전과 신규 지식 버전을 원자 전환한다. 표시값만 변경되면 기존 검색 테스트 유효, 검색 설정 변경 시 재테스트. 공개 ID·설치 코드·토큰 유지, 기본 토큰 추가 지급 없음. 진행 질문은 시작 시 고정한 지식 및 설정으로 처리한다.
 
 ## 8. 방문자 질문 처리 구조
 
-**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec_V1.md#26-설치질문) · [상세설계서 · 9. 방문자 질문 및 멀티 턴](./detailed-design_V1.md#9-방문자-질문-및-멀티-턴) · [보안 정책 · 6. 위젯 및 방문자 접근](./security-policy_V1.md#6-위젯-및-방문자-접근)
+**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec.md#26-설치질문) · [상세설계서 · 9. 방문자 질문 및 멀티 턴](./detailed-design.md#9-방문자-질문-및-멀티-턴) · [보안 정책 · 6. 위젯 및 방문자 접근](./security-policy.md#6-위젯-및-방문자-접근)
 
 ```mermaid
 flowchart TD
@@ -207,7 +210,7 @@ flowchart TD
  E -->|경합 부족| Y
  E --> F{후속 질문 여부}
  F -->|예| W[독립 검색 질문 재구성]
- W -->|실패| U[대응 미확정 C-11]
+ W -->|실패| U[검색하지 않음: 반환 및 오류 기록]
  W -->|성공| G[현재 자료 검색]
  F -->|아니오| G
  G -->|근거 부족| H[반환 및 문의처 안내]
@@ -217,7 +220,7 @@ flowchart TD
  I -->|오류 또는 시간 초과| K[반환 및 오류 기록]
 ```
 
-위 순서는 기존 아키텍처의 질문 처리 설계를 유지한 것이며 재구성 실패 분기는 C-11 확정 전 구현 정책으로 간주하지 않는다. 해당 분기에서도 예약 만료 및 슬롯 누수 방지는 필요하다.
+위 순서는 기존 아키텍처의 질문 처리 설계를 유지한 것이며 재구성 실패 시 원래 질문으로 검색하지 않고 `ERROR`로 처리한다(C-11 확정, RAG-D03). 해당 분기에서도 예약 만료 및 슬롯 누수 방지는 필요하다.
 
 ### 8.1 위젯 및 멀티 턴 (P0)
 
@@ -239,13 +242,13 @@ flowchart TD
 
 ### 8.3 답변 캐시 (P2)
 
-**관련 문서** · [기능명세서 · 2.13 캐시](./functional-spec_V1.md#213-캐시) · [업무 규칙 · 2.14 답변 캐시](./business-rules.md#214-답변-캐시) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design_V1.md#12-위젯pdf-교체캐시)
+**관련 문서** · [기능명세서 · 2.13 캐시](./functional-spec.md#213-캐시) · [업무 규칙 · 2.14 답변 캐시](./business-rules.md#214-답변-캐시) · [상세설계서 · 12. 위젯·PDF 교체·캐시](./detailed-design.md#12-위젯pdf-교체캐시)
 
 적합한 독립 첫 질문만 캐시, 챗봇·지식 버전·답변 설정·질문 해시 기준 격리, 최대 7일 TTL, 버전·설정 변경 시 논리 무효화. 인증·상태·빈도·잔액 검증 우회 금지, 적중도 1토큰. 개인정보 가능 답변 제외. 캐시 적중 시 슬롯 처리와 경합·해시 보호는 C-15 검증 후 확정. 의미 캐시는 제외한다.
 
 ## 9. 동시성 및 데이터 무결성
 
-**관련 문서** · [상세설계서 · 16. 트랜잭션 및 잠금 순서](./detailed-design_V1.md#16-트랜잭션-및-잠금-순서) · [ERD · 7. 트랜잭션과 동시성](./erd_V1.md#7-트랜잭션과-동시성) · [개발 컨벤션 · 4. 백엔드 개발 규칙](./conventions_V1.md#4-백엔드-개발-규칙)
+**관련 문서** · [상세설계서 · 16. 트랜잭션 및 잠금 순서](./detailed-design.md#16-트랜잭션-및-잠금-순서) · [ERD · 7. 트랜잭션과 동시성](./erd.md#7-트랜잭션과-동시성) · [개발 컨벤션 · 4. 백엔드 개발 규칙](./conventions.md#4-백엔드-개발-규칙)
 
 | 업무 | 무결성 경계 |
 |---|---|
@@ -262,7 +265,7 @@ flowchart TD
 
 ### 9.1 토큰 및 환불 구조
 
-**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec_V1.md#28-토큰) · [상세설계서 · 10. 토큰 및 동시성 제어](./detailed-design_V1.md#10-토큰-및-동시성-제어) · [ERD · 7.3 토큰 예약·확정](./erd_V1.md#73-토큰-예약확정)
+**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec.md#28-토큰) · [상세설계서 · 10. 토큰 및 동시성 제어](./detailed-design.md#10-토큰-및-동시성-제어) · [ERD · 7.3 토큰 예약·확정](./erd.md#73-토큰-예약확정)
 
 서비스 토큰은 AI 과금 토큰과 별개. 예약→확정/반환, 만료 회수, 늦은 응답 폐기. 충전 후 부족 제한만 해제하고 수동 비활성·환불 제한은 유지한다.
 
@@ -272,15 +275,17 @@ flowchart TD
 
 ## 10. 개발 및 배포 환경
 
-**관련 문서** · [기술 스택 · 9. 배포·운영](./tech-stack_V1.md#9-배포운영) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions_V1.md#12-보안-및-배포-규칙)
+**관련 문서** · [기술 스택 · 9. 배포·운영](./tech-stack.md#9-배포운영) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions.md#12-보안-및-배포-규칙)
 
 | 환경 | DB / 파일 / 외부 연동 |
 |---|---|
-| local | Docker MySQL 8.4 / 로컬 파일 / Fake 또는 테스트 API |
-| CI | Testcontainers MySQL 8.4 / 임시 파일 / Fake |
-| prod | RDS MySQL 8.4 / S3 / Real |
+| local | Docker MySQL 8.4(`127.0.0.1:3307`, 시드 포함) / `LocalFileStorage` / Fake LLM·임베딩·PG, 개발용 로그인 헤더 |
+| CI (`test`) | Testcontainers MySQL 8.4 / `LocalFileStorage` / Fake |
+| prod | RDS MySQL 8.4 / `S3FileStorage` / Real Claude·Voyage (PG 실제 구현은 아직 없음) |
 
-H2를 기본 개발·CI DB로 사용하지 않는다. FULLTEXT·락·중복 결제·환불은 실제 MySQL 검증 필수. Flyway, utf8mb4, ngram 2, UTC 저장 및 KST 집계. RDS private SG는 EC2만 접근, S3 public block 및 IAM role. EC2 2GB 이상은 기존 후보이며 실측 후 결정(C-04).
+프로파일 기본값이 `local`이라 운영 `.env`에 `SPRING_PROFILES_ACTIVE=prod`가 빠지면 개발용 로그인이 켜진 채로 뜬다. 배포 가이드 체크리스트로 확인한다.
+
+H2를 기본 개발·CI DB로 사용하지 않는다. FULLTEXT·락·중복 결제·환불은 실제 MySQL 검증 필수. Flyway, utf8mb4, ngram 2, UTC 저장 및 KST 집계. RDS private SG는 EC2만 접근, S3 public block 및 IAM role. EC2·RDS·S3는 시드니(ap-southeast-2) 리전, EC2 t4g.small(2GiB)로 시작했다(C-04, 무료 플랜 리전 제약으로 서울 대신 시드니).
 
 ```mermaid
 flowchart LR
@@ -299,7 +304,7 @@ flowchart LR
 
 ## 11. 장애 대응 및 운영
 
-**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec_V1.md#214-운영품질) · [상세설계서 · 17. 테스트 및 기능 추적](./detailed-design_V1.md#17-테스트-및-기능-추적) · [개발 컨벤션 · 10. 테스트 및 CI](./conventions_V1.md#10-테스트-및-ci)
+**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec.md#214-운영품질) · [상세설계서 · 17. 테스트 및 기능 추적](./detailed-design.md#17-테스트-및-기능-추적) · [개발 컨벤션 · 10. 테스트 및 CI](./conventions.md#10-테스트-및-ci)
 
 | 장애 | 대응 |
 |---|---|
@@ -318,12 +323,12 @@ RDS 자동 백업 7일, 로그 30일, 통계 1년. 이전 PDF·지식·상담 �
 
 | ID | 검증 대상 |
 |---|---|
-| C-01~02 | AI 제공자·모델·비용·한도·한국어 품질·약관 — **C-01 확정**: 답변 Claude `claude-haiku-5-5`, 임베딩 Voyage `voyage-4` (#12). C-02는 PoC 1차 확인, 정식 평가 #47 |
-| C-03~04 | 정확한 기술 버전·호환 빌드·EC2 사양 — **C-04 확정**: t4g.small (2 vCPU·2GiB, Arm64), 측정 후 4GiB 상향 가능 (#23) |
+| C-01~02 | AI 제공자·모델·비용·한도·한국어 품질·약관 — **C-01 확정**: 답변 Claude `claude-haiku-5-5`, 임베딩 Voyage `voyage-4` (#12). 운영 클라이언트 구현 완료(`ClaudeLlmClient`·`VoyageEmbeddingClient`, `prod` 프로파일). C-02는 PoC 1차 확인, 정식 평가 #47 완료 |
+| C-03~04 | 정확한 기술 버전·호환 빌드·EC2 사양 — **C-03 사실상 확정**: 3장 버전으로 고정·CI 통과. **C-04 확정**: t4g.small (2 vCPU·2GiB, Arm64, 시드니), 측정 후 4GiB 상향 가능 (#23) |
 | C-05~07 | PG 수동 승인·채널·결제수단·부분 환불·복구 |
 | C-08~09 | 제작 가격·토큰 판매가 |
-| C-10~11 | 근거 임계값·질문 재구성 실패 대응 |
-| C-12~13 | JWT 세부 정책·질문 키 보존 기간 |
+| C-10~11 | 근거 임계값 — **C-10 적용**: dense 최고 코사인 0.35 (#193, 실제 거절 로그로 재조정 예정) / **C-11 확정**: 질문 재구성 실패 시 `ERROR`·토큰 반환 (RAG-D03) |
+| C-12~13 | JWT 세부 정책 — **C-12 결정**(보안정책 부록, 1차 단순 갱신 구현, 회전·폐기 P1 #66) / 질문 키 보존 기간(C-13) 미결정 |
 | C-14~15 | 개인정보·법률·캐시 개인정보 및 경합 |
 | C-16 | 일정 및 작업량 |
 
@@ -333,15 +338,39 @@ RDS 자동 백업 7일, 로그 30일, 통계 1년. 이전 PDF·지식·상담 �
 
 | 문서 | 책임 |
 |---|---|
-| [PRD](./prd_V2.md) | 요구사항 및 완료 기준 |
+| [PRD](./prd.md) | 요구사항 및 완료 기준 |
 | [업무 규칙](./business-rules.md) | 업무 정책 및 상태 전이 |
-| [기능명세서](./functional-spec_V1.md) | 기능별 입력·처리·출력 |
-| [개발 컨벤션](./conventions_V1.md) | 패키지·코드·협업 규칙 |
-| [권한 및 보안정책](./security-policy_V1.md) | 인증·인가·보안 세부 정책 |
+| [기능명세서](./functional-spec.md) | 기능별 입력·처리·출력 |
+| [개발 컨벤션](./conventions.md) | 패키지·코드·협업 규칙 |
+| [권한 및 보안정책](./security-policy.md) | 인증·인가·보안 세부 정책 |
 | [화면설계서 및 와이어프레임](./screens.md) | 화면과 조작 |
-| [ERD](./erd_V1.md) / [API 명세서](api_V1.md) / [상세설계서](./detailed-design_V1.md) | 물리 데이터·통신 계약·내부 구현 |
-| QA / 배포 및 운영 가이드 `[링크]` | 검증 및 운영 절차 |
+| [ERD](./erd.md) / [API 명세서](api.md) / [상세설계서](./detailed-design.md) | 물리 데이터·통신 계약·내부 구현 |
+| QA `[링크]` / [배포 및 운영 가이드](./deploy.md) / [검색 품질 평가 결과](./search-eval-results.md) | 검증 및 운영 절차 |
 
 v1.3: 개편 인터뷰 A/A/A/A 반영. 후속 승인 정책을 본문에 통합하고 원본 전체를 이관 목록에 보존. 이전 문서 추가 검증 및 수정은 사용자 요청에 따라 생략. 본 문서는 실제 구현·성능·외부 연동 검증 전 개정 검토본이다.
 
+v2 (2026-12-14): dev 최신 코드 대조. 2장 AI 제공자, 3장 실제 버전, 4장 패키지(`global`)·하위 패키지, 5장 JWT·CSRF·위젯 보안 체인 구현, 7.1 근거 임계값 0.35, 7.2 실행기 크기, 10장 프로파일별 환경·시드니 리전, 12장 C-01·03·10·12 상태, 13장 링크 갱신. 14장 구현 현황 추가.
+
+v2.1 (2026-12-15): 4장 모듈 표와 14장 구현 현황에 게시판(board, 설계) 추가. 7.1에 검색 인덱스 개선(P2) 설계 메모 추가. 공지 P0(12/18 이전 구현·시연 범위), 이벤트 P2.
+
 v1 (2026-12-08): 10장 배포 흐름의 "수동 승인"을 "수동 실행"으로 수정하고 `-rc` 시험 배포·자동 복귀 규칙 추가, 12장 C-04 확정 표시 (#23).
+
+## 14. 구현 현황 (2026-12-14 dev 기준)
+
+1차 시연 흐름 기준으로 모듈별 구현 상태를 요약한다. 세부 클래스는 [상세설계서 부록 B](./detailed-design.md#부록-b-구현-클래스-현황-2026-12-14-dev-기준), 경로별 상태는 [API 명세서 3장 구현 열](./api.md#3-전체-api-목록)을 본다.
+
+| 모듈 | 구현됨 | 아직 없음 |
+|---|---|---|
+| account | 구글 로그인·JWT 발급·단순 갱신·쿠키 로그아웃, `/me`, 필수정보·워크스페이스, 회원정보 수정 | Refresh 회전·DB 폐기·STOMP 강제 종료(P1 #66), 탈퇴(P1) |
+| application | 제작 신청(후보 챗봇·상담방·작업 원자 생성), 자료 제출 요청·PDF 제출(검증·저장)·보완 요청·취소, 목록·상세·제출 이력·파일 열람 링크, 업무 카드 이력 | 견적(#37), 결제 후 보완, 교체 |
+| payment | 결제 요약 읽기(`ProductionPaymentQueryService`), 환불 요청 조회·고객 취소·운영자 승인(기록)·반려 | 주문·결제·웹훅·대조(#38), 환불 신청 API·PG 실행·정산(#31 후속) — 결제 엔티티 4개 빈 클래스 |
+| knowledge | 생성 실행(PDF 추출 → 청킹 → Voyage 임베딩 저장), 재기동 복구, 생성 재시도, 자동 테스트·재테스트·결과 조회, 테스트 질문 저장·수정, 하이브리드 검색·프롬프트·인용 검증·RAG 답변 서비스 | 검수 질문·최초 승인(#46), 설정 조정(#82), 제작 불가(#80) — 결제 확정에서 `enqueueGeneration` 호출처 없음(#38) |
+| chatbot | 목록·상세·설치 코드·허용 도메인·활성화, 위젯 loader.js·iframe HTML·CSP·세션(위젯 토큰) 발급, 빈도 제한 | 방문자 질문 API(#49), 위젯 iframe 화면(#50), 설정 수정(P1) |
+| token | 지갑·묶음·예약·확정/반환·원장, 기본/충전 지급 계약, 만료 예약 1분 회수, 지갑·원장 조회, 충전 상품 목록 | 충전 주문(#38와 함께), 묶음 FIFO·환불 잠금 경합(P1 #67) |
+| support | 상담방 생성·목록·상세·메시지·업무 카드 이력, STOMP 송수신·ACK·오류·빈도 제한, 최초 담당 선점, 업무 변경 신호 | 인계·강제 인계(#74), 일반 문의·읽음(P1) |
+| notification | 단건·운영자 전원 알림 기록(중복 방지), 목록·미확인 수·확인 처리, 프론트 30초 폴링 | 개별·전체 읽음(P1 #84) |
+| statistics | 운영자 대기 업무 집계(09-06) | 질문 결과 기록(#49와 함께), 대시보드·통계(P1) |
+| board (설계) | 구현 전(설계만 있음). 공지 P0는 12/18 이전 구현·시연 범위 — 게시글 조회·운영자 작성·수정·삭제, 댓글, 댓글 허용 설정 | 이벤트·기간·토큰 보상 연동(P2), 공지 알림 연동 |
+| global | 보안 체인 2개, 공통 응답·오류·요청 ID, Clock, Local/S3 저장소, Claude·Voyage·Fake 클라이언트, 헬스체크 | 포트원 실제 `PaymentGateway` |
+| frontend | 라우터·레이아웃·가드·`apiClient`(Bearer·CSRF·401 시 1회 갱신), P02 로그인, P04 필수정보, C09 토큰, C16 회원정보, O01 대시보드, O08·O09 환불, 알림 벨·패널 | 나머지 C·O 화면(자리 표시), 위젯 iframe 화면 |
+| 배포 | `v*` 태그 → GHCR(arm64·amd64) → EC2 Compose 배포·헬스체크·자동 복귀, Nginx(HTTPS·WSS·위젯 경로), 테스트 고객사 페이지 4개(shop-a·b·c, agency) | 고객사 페이지에 위젯 설치 코드 삽입(#25) |
