@@ -9,6 +9,7 @@ import com.ragdesk.platform.payment.error.PaymentErrorCode;
 import com.ragdesk.platform.payment.service.WebhookEventTx.Claim;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,13 +21,18 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class WebhookService {
 
-    private final PaymentGateway paymentGateway;
+    private final ObjectProvider<PaymentGateway> paymentGatewayProvider;
     private final ObjectMapper objectMapper;
     private final WebhookEventTx webhookEventTx;
     private final PaymentConfirmationTx paymentConfirmationTx;
 
     @Transactional(propagation = Propagation.NEVER)
     public void receive(String rawBody, Map<String, String> signatureHeaders) {
+        PaymentGateway paymentGateway = paymentGatewayProvider.getIfAvailable();
+        if (paymentGateway == null) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_GATEWAY_UNAVAILABLE);
+        }
+
         if (!paymentGateway.verifyWebhook(rawBody, signatureHeaders)) {
             throw invalidRequest();
         }

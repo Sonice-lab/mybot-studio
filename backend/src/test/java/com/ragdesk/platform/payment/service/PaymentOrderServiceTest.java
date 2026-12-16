@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.ragdesk.platform.application.dto.PayableQuote;
@@ -12,8 +13,8 @@ import com.ragdesk.platform.application.service.QuotePaymentAccessService;
 import com.ragdesk.platform.application.service.QuotePaymentAccessService.OrderSource;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.BusinessException;
-import com.ragdesk.platform.payment.error.PaymentErrorCode;
 import com.ragdesk.platform.payment.entity.PaymentOrder;
+import com.ragdesk.platform.payment.error.PaymentErrorCode;
 import com.ragdesk.platform.payment.repository.PaymentOrderRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -55,6 +56,8 @@ class PaymentOrderServiceTest {
         assertThat(order.getPgPaymentId()).startsWith("pay-");
         assertThat(order.getPendingSlot()).isEqualTo(1);
         assertThat(order.getExpiresAt()).isEqualTo(NOW.plusSeconds(1800));
+
+        verify(orders).expireUnstartedQuoteOrders(20L, NOW);
     }
 
     @Test
@@ -65,6 +68,7 @@ class PaymentOrderServiceTest {
             .isInstanceOf(BusinessException.class)
             .hasMessage(PaymentErrorCode.PAYMENT_PENDING.message());
 
-        verifyNoInteractions(orders);
+        verify(orders).expireUnstartedQuoteOrders(20L, NOW);
+        verify(orders, never()).save(any(PaymentOrder.class));
     }
 }

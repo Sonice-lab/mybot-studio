@@ -10,7 +10,9 @@ public enum PaymentErrorCode implements ErrorCode {
     PAYMENT_APPROVAL_FAILED(HttpStatus.CONFLICT, "결제 승인이 실패했습니다."),
     PAYMENT_CONFIRMATION_REJECTED(HttpStatus.CONFLICT, "결제 정보를 확인할 수 없습니다."),
     WEBHOOK_PROCESSING_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE,
-        "결제 알림을 처리 중이거나 일시적으로 처리할 수 없습니다.");
+        "결제 알림을 처리 중이거나 일시적으로 처리할 수 없습니다."),
+    PAYMENT_GATEWAY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE,
+        "현재 결제 연동을 사용할 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

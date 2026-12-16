@@ -9,6 +9,7 @@ import com.ragdesk.platform.payment.dto.OrderView;
 import com.ragdesk.platform.payment.error.PaymentErrorCode;
 import com.ragdesk.platform.payment.service.PaymentApprovalStartTx.ApprovalPlan;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,12 +19,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentReconcileFacade {
 
     private final PaymentApprovalStartTx approvalStartTx;
-    private final PaymentGateway paymentGateway;
+    private final ObjectProvider<PaymentGateway> paymentGatewayProvider;
     private final PaymentConfirmationTx paymentConfirmationTx;
     private final PaymentOrderViewService orderViewService;
 
     @Transactional(propagation = Propagation.NEVER)
     public ConfirmResult confirm(LoginUser actor, Long orderId, String paymentToken) {
+        PaymentGateway paymentGateway = paymentGatewayProvider.getIfAvailable();
+        if (paymentGateway == null) {
+            throw new BusinessException(PaymentErrorCode.PAYMENT_GATEWAY_UNAVAILABLE);
+        }
+
         ApprovalPlan plan = approvalStartTx.prepare(actor, orderId, paymentToken);
         if (plan.alreadyPaid()) {
             return new ConfirmResult(orderViewService.getOrder(actor, orderId), false);
