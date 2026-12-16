@@ -30,7 +30,7 @@ import java.util.Map;
 @Service
 public class BoardPostService {
 
-    static final int PAGE_SIZE = 20; // API-10-01은 limit 요청 값이 없음 → 고정
+    static final int PAGE_SIZE = 30; // API-10-01은 limit 요청 값이 없음 → api.md 2장 목록 기본값 30으로 고정
 
     private final AccountService accountService;
     private final BoardPostRepository postRepository;
@@ -45,7 +45,7 @@ public class BoardPostService {
         this.clock = clock;
     }
 
-    // category가 없으면 공지. 게시 상태 글만 최신순 20건
+    // category가 없으면 공지. 게시 상태 글만 최신순 30건
     @Transactional(readOnly = true)
     public CursorPage<BoardPostSummary> list(LoginUser loginUser, BoardPostCategory category, String cursor) {
         accountService.requireActiveMember(loginUser);
