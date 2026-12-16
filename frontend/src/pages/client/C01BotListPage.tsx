@@ -1,6 +1,116 @@
-import { PlaceholderPage } from '../../shared/ui/PlaceholderPage';
+// C01 내 챗봇 — "내 챗봇 공방" (#103, F-BOT-001·F-APP-001, API-06-01 + 진행 작업)
+// 챗봇 카드 목록 / 진행 중인 제작 안내(기존 상담방으로) / 아무것도 없으면 제작 신청 안내
+// 진행 작업 목록은 챗봇 목록과 따로 불러옴: 작업 목록이 실패해도 챗봇 카드는 보여 줌
+import { useCallback } from 'react';
+import { generatePath, Link } from 'react-router';
+import { paths } from '../../app/router/paths';
+import { useLoad } from '../../shared/hooks/useLoad';
+import { ErrorView } from '../../shared/ui/ErrorView';
+import { LoadingView } from '../../shared/ui/LoadingView';
+import { BotCard } from '../../features/chatbot/BotCard';
+import { chatbotApi } from '../../features/chatbot/chatbotApi';
+import { isJobInProgress } from '../../features/chatbot/chatbotFormat';
+import type { BotView, JobSummary } from '../../features/chatbot/types';
+import '../../features/chatbot/chatbot.css';
 
-// C01 내 챗봇 — 담당자가 이 파일을 채움 (#27 빈 자리)
 export function C01BotListPage() {
-  return <PlaceholderPage screenId="C01" title="내 챗봇" />;
+  const load = useCallback(async () => {
+    const [bots, jobs] = await Promise.allSettled([
+      chatbotApi.list(),
+      chatbotApi.listJobs(),
+    ]);
+    if (bots.status === 'rejected') throw bots.reason; // 챗봇 목록이 없으면 화면을 못 보여 줌
+    return {
+      bots: bots.value.items,
+      // 작업 목록 실패(null)와 "진행 작업 없음"([])을 구분
+      jobs: jobs.status === 'fulfilled' ? jobs.value.items : null,
+    };
+  }, []);
+  const { state, reload } = useLoad(load, '챗봇 목록을 불러오지 못했습니다.');
+
+  return (
+    <section className="bot-page">
+      <header className="bot-page__header">
+        <h1>내 챗봇 공방</h1>
+        <p className="bot-muted">
+          챗봇의 운영 상태와 토큰 잔액을 확인하고, 설치 코드를 복사할 수
+          있습니다.
+        </p>
+      </header>
+
+      {state.status === 'loading' && <LoadingView />}
+      {state.status === 'error' && (
+        <ErrorView message={state.message} onRetry={reload} />
+      )}
+      {state.status === 'ready' && <Ready {...state.data} />}
+    </section>
+  );
+}
+
+function Ready({ bots, jobs }: { bots: BotView[]; jobs: JobSummary[] | null }) {
+  const inProgress = (jobs ?? []).filter(isJobInProgress);
+
+  return (
+    <>
+      {inProgress.map((job) => (
+        <div key={job.id} className="bot-notice" role="status">
+          <span className="bot-avatar" aria-hidden="true">
+            🛠️
+          </span>
+          <div>
+            <strong>챗봇을 만드는 중입니다</strong>
+            <p>
+              현재 단계: {job.displayStatus}. 진행 상황은 상담방에서 확인하고
+              자료를 제출할 수 있습니다.
+            </p>
+          </div>
+          <div className="bot-notice__actions">
+            <Link
+              className="button button--primary"
+              to={generatePath(paths.C04, { roomId: job.roomId })}
+            >
+              상담방으로 이동
+            </Link>
+            <Link className="button" to={paths.C03}>
+              상담 목록
+            </Link>
+          </div>
+        </div>
+      ))}
+
+      {jobs === null && (
+        <p className="bot-muted" role="status">
+          진행 중인 제작 작업은 지금 확인하지 못했습니다. 새로고침해 주세요.
+        </p>
+      )}
+
+      {bots.length > 0 && (
+        <ul className="bot-grid">
+          {bots.map((bot) => (
+            <BotCard key={bot.id} initial={bot} />
+          ))}
+        </ul>
+      )}
+
+      {/* 발급 챗봇도 없고 진행 작업도 없을 때만 빈 목록 안내 (중복 신청 방지) */}
+      {bots.length === 0 && jobs !== null && inProgress.length === 0 && (
+        <div className="bot-empty">
+          <span className="bot-avatar bot-avatar--large" aria-hidden="true">
+            🤖
+          </span>
+          <h2>아직 만든 챗봇이 없습니다</h2>
+          <p>
+            PDF 자료로 우리 사이트만의 안내 챗봇을 만들어 보세요. 상담부터
+            설치까지 함께 진행합니다.
+          </p>
+          <Link
+            className="button button--primary bot-button--accent"
+            to={paths.C02}
+          >
+            챗봇 제작 신청
+          </Link>
+        </div>
+      )}
+    </>
+  );
 }
