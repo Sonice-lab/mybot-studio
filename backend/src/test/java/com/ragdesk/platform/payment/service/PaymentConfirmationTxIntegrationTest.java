@@ -14,6 +14,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -87,6 +89,37 @@ class PaymentConfirmationTxIntegrationTest {
         assertThat(payments.findByOrderId(order.getId())).isEmpty();
         assertThat(order.getStatus()).isEqualTo("PENDING");
         assertThat(order.getPendingSlot()).isEqualTo(1);
+    }
+
+    @ParameterizedTest(name = "{0} 불일치")
+    @ValueSource(strings = {"paymentId", "amount", "currency"})
+    void PG_조회_정보가_주문과_일치하지_않으면_확정하지_않는다(String mismatchedField) {
+        PaymentOrder order = saveOrder(CREATED_AT.plusSeconds(1));
+        PgPayment lookup = new PgPayment(
+            "paymentId".equals(mismatchedField) ? "another-payment" : order.getPgPaymentId(),
+            PgStatus.SUCCEEDED,
+            "amount".equals(mismatchedField) ? order.getAmount() + 1 : order.getAmount(),
+            "currency".equals(mismatchedField) ? "USD" : order.getCurrency(),
+            "tx-" + UUID.randomUUID(),
+            CREATED_AT.plusSeconds(2)
+        );
+
+        assertThat(confirmation.confirm(order.getId(), lookup, null)).isEmpty();
+        orders.flush();
+
+        assertThat(payments.findByOrderId(order.getId())).isEmpty();
+        assertThat(jdbc.queryForObject(
+            "SELECT status FROM payment_orders WHERE id = ?", String.class, order.getId()
+        )).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject(
+            "SELECT pending_slot FROM payment_orders WHERE id = ?", Integer.class, order.getId()
+        )).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*)
+            FROM token_lots lot
+            JOIN token_wallets wallet ON wallet.id = lot.wallet_id
+            WHERE wallet.bot_id = ?
+            """, Long.class, order.getBotId())).isZero();
     }
 
     private PaymentOrder saveOrder(Instant approvalTime) {
