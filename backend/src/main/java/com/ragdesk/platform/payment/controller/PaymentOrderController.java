@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
+import com.ragdesk.platform.payment.service.PaymentReconcileFacade;
+import com.ragdesk.platform.payment.service.PaymentReconcileFacade.ConfirmResult;
 
 @RestController
 @RequiredArgsConstructor
@@ -27,6 +29,7 @@ public class PaymentOrderController {
 
     private final PaymentOrderService orderService;
     private final PaymentOrderViewService orderViewService;
+    private final PaymentReconcileFacade reconcileFacade;
 
     @PostMapping("/quotes/{quoteId}/payment-orders")
     public ResponseEntity<ApiResponse<OrderView>> createQuoteOrder(
@@ -49,5 +52,27 @@ public class PaymentOrderController {
         @PathVariable("orderId") Long orderId
     ) {
         return ApiResponse.of(orderViewService.getOrder(actor, orderId));
+    }
+
+    @PostMapping("/payment-orders/{orderId}/confirm")
+    public ResponseEntity<ApiResponse<OrderView>> confirm(
+        @AuthenticationPrincipal LoginUser actor,
+        @PathVariable("orderId") Long orderId,
+        @RequestBody JsonNode request
+    ) {
+        if (!request.isObject()) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+
+        JsonNode token = request.get("paymentToken");
+        if (request.size() > (token == null ? 0 : 1)
+            || (token != null && !token.isNull() && !token.isTextual())) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+
+        String paymentToken = token == null || token.isNull() ? null : token.asText();
+        ConfirmResult result = reconcileFacade.confirm(actor, orderId, paymentToken);
+        HttpStatus status = result.pending() ? HttpStatus.ACCEPTED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(ApiResponse.of(result.order()));
     }
 }

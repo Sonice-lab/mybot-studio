@@ -40,8 +40,12 @@ public class PaymentApprovalStartTx {
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
         chatbotService.requireOwnedBot(order.getBotId(), workspaceId);
 
+        if ("PAID".equals(order.getStatus())) {
+            return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), false, true);
+        }
+
         if ("PENDING".equals(order.getStatus()) || "UNKNOWN".equals(order.getStatus())) {
-            return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), false);
+            return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), false, false);
         }
 
         Instant now = clock.instant();
@@ -61,9 +65,14 @@ public class PaymentApprovalStartTx {
         }
 
         order.startApproval(now.truncatedTo(ChronoUnit.MICROS));
-        return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), true);
+        return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), true, false);
     }
 
-    public record ApprovalPlan(String pgPaymentId, long amount, boolean startApproval) {
+    public record ApprovalPlan(
+        String pgPaymentId,
+        long amount,
+        boolean startApproval,
+        boolean alreadyPaid
+    ) {
     }
 }
