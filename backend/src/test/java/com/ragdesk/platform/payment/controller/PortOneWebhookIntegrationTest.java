@@ -68,14 +68,7 @@ class PortOneWebhookIntegrationTest {
     void setUp() {
         new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
             customer = TokenTestFixture.create(jdbc);
-            paymentId = "pay-" + UUID.randomUUID();
-            Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-            PaymentOrder order = PaymentOrder.create(
-                customer.botId, null, "TOKEN", 10000L, "KRW",
-                paymentId, 500, "토큰 500개", now
-            );
-            order.startApproval(now);
-            orderId = orders.saveAndFlush(order).getId();
+            createOrder(true);
         });
     }
 
@@ -83,7 +76,11 @@ class PortOneWebhookIntegrationTest {
     void tearDown() {
         if (customer != null) {
             new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
-                jdbc.update("DELETE FROM pg_events WHERE order_id = ?", orderId);
+                jdbc.update("""
+                    DELETE event FROM pg_events event
+                    JOIN payment_orders payment_order ON payment_order.id = event.order_id
+                    WHERE payment_order.bot_id = ?
+                    """, customer.botId);
                 customer.delete();
             });
         }
@@ -143,6 +140,46 @@ class PortOneWebhookIntegrationTest {
         assertThat(events.findByProviderEventKey(eventKey).orElseThrow().getStatus())
             .isEqualTo("PROCESSED");
         assertThat(payments.findByOrderId(orderId)).isPresent();
+    }
+
+    @Test
+    void 승인_시작_기록_없는_PG_성공_웹훅은_결제와_지급을_반영하지_않는다() throws Exception {
+        new TransactionTemplate(transactionManager)
+            .executeWithoutResult(transaction -> createOrder(false));
+        recordSuccess();
+        String eventKey = UUID.randomUUID().toString();
+
+        receive(eventKey, "Transaction.Paid", FakePaymentGateway.VALID_SIGNATURE)
+            .andExpect(status().isServiceUnavailable());
+
+        assertThat(events.findByProviderEventKey(eventKey).orElseThrow().getStatus())
+            .isEqualTo("FAILED");
+        assertThat(payments.findByOrderId(orderId)).isEmpty();
+
+        PaymentOrder order = orders.findById(orderId).orElseThrow();
+        assertThat(order.getStatus()).isEqualTo("CREATED");
+        assertThat(order.getApprovalCommittedAt()).isNull();
+        assertThat(order.getPendingSlot()).isEqualTo(1);
+
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*)
+            FROM token_lots lot
+            JOIN token_wallets wallet ON wallet.id = lot.wallet_id
+            WHERE wallet.bot_id = ?
+            """, Long.class, customer.botId)).isZero();
+    }
+
+    private void createOrder(boolean startApproval) {
+        paymentId = "pay-" + UUID.randomUUID();
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        PaymentOrder order = PaymentOrder.create(
+            customer.botId, null, "TOKEN", 10000L, "KRW",
+            paymentId, 500, "토큰 500개", now
+        );
+        if (startApproval) {
+            order.startApproval(now);
+        }
+        orderId = orders.saveAndFlush(order).getId();
     }
 
     private void recordSuccess() {
