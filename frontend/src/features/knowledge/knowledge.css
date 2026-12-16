@@ -1,0 +1,177 @@
+/* 생성·자동 테스트·검수(O07) 화면 전용 스타일 (#103)
+   카드·뱃지·버튼은 chatbot.css(bot-*)를 같이 씀. 색은 index.css의 :root 변수만 사용 */
+.kn-table-wrap {
+  margin: 0 0 16px;
+  overflow-x: auto;
+}
+
+.kn-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text);
+}
+
+.kn-table th,
+.kn-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.kn-table thead th {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.kn-question {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+
+.kn-nowrap {
+  white-space: nowrap;
+}
+
+.kn-verdict {
+  min-width: 200px;
+}
+
+.kn-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kn-page .bot-card {
+  position: relative;
+}
+
+/* 검수 채팅 */
+.kn-chat {
+  max-height: 360px;
+  margin: 0 0 12px;
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.kn-turn {
+  margin-bottom: 16px;
+}
+
+.kn-q {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.kn-a {
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+}
+
+.kn-a p {
+  margin: 8px 0 0;
+}
+
+.kn-answer {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.kn-sources-title {
+  font-weight: 600;
+}
+
+.kn-sources {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.kn-sources p {
+  margin: 2px 0 8px;
+  font-size: 14px;
+}
+
+.kn-textarea {
+  flex: 1;
+  min-width: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.kn-textarea[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.kn-approve {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* O05 테스트 질문 편집 */
+.kn-qlist {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.kn-qrow {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.kn-qrow__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.kn-qlabel {
+  display: block;
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+
+.kn-qpages {
+  width: 100%;
+  max-width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.kn-qpages[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.kn-qrow .kn-textarea {
+  width: 100%;
+}
