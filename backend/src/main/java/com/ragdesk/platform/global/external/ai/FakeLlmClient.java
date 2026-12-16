@@ -2,6 +2,9 @@ package com.ragdesk.platform.global.external.ai;
 
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.Map;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,8 +20,15 @@ public class FakeLlmClient implements LlmClient {
     // PromptBuilder의 자료 태그 <자료 id="12" ...>에서 id를 찾음
     private static final Pattern FIRST_CHUNK_ID = Pattern.compile("<자료 id=\"(\\d+)\"");
 
+    // #81 QuestionRewriter의 현재 질문 태그. 로컬에서는 고치지 않고 그대로 돌려줌
+    private static final Pattern CURRENT_QUESTION = Pattern.compile("<현재질문>\n(.*)\n</현재질문>$", Pattern.DOTALL);
+
     @Override
     public String complete(String systemPrompt, String userPrompt) {
+        Matcher q = CURRENT_QUESTION.matcher(userPrompt);
+        if (q.find()) {
+            return new JsonMapper().writeValueAsString(Map.of("question", q.group(1)));
+        }
         Matcher m = FIRST_CHUNK_ID.matcher(userPrompt);
         if (!m.find()) {
             return "{\"answer\": \"\", \"citedChunkIds\": []}"; // 자료가 없으면 "모른다"
