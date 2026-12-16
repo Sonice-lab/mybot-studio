@@ -13,7 +13,7 @@
 
 ## 2. 저장소 및 폴더 구조
 
-**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd_V3.md#8-주요-데이터-개념) · [상세설계서 · 2. 모듈 구조 및 서비스 의존성](./detailed-design_V2.md#2-모듈-구조-및-서비스-의존성)
+**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd.md#8-주요-데이터-개념) · [상세설계서 · 2. 모듈 구조 및 서비스 의존성](./detailed-design.md#2-모듈-구조-및-서비스-의존성)
 
 단일 저장소를 사용한다. 저장소는 `Sonice-lab/mybot-studio`, 기본 Java 패키지는 `com.ragdesk.platform`(Gradle group 동일, 애플리케이션 이름 `ragdesk`)으로 확정했다. 아래는 2026-12-14 dev의 실제 구조다.
 
@@ -64,7 +64,7 @@ Java 4칸, TS/CSS/JSON/YAML/HTML 2칸, UTF-8, LF(`.bat`·`.cmd`·`.ps1`만 CRLF)
 
 ## 4. 백엔드 개발 규칙
 
-**관련 문서** · [시스템 아키텍처 · 9. 동시성 및 데이터 무결성](./architecture_V2.md#9-동시성-및-데이터-무결성) · [ERD · 7. 트랜잭션과 동시성](./erd_V2.md#7-트랜잭션과-동시성)
+**관련 문서** · [시스템 아키텍처 · 9. 동시성 및 데이터 무결성](./architecture.md#9-동시성-및-데이터-무결성) · [ERD · 7. 트랜잭션과 동시성](./erd.md#7-트랜잭션과-동시성)
 
 백엔드 업무 모듈 내부는 controller, service, repository, entity, dto를 기본으로 하고 복잡한 업무만 하위 패키지로 분리한다. 빈 패키지를 미리 만들지 않는다. 단, 엔티티는 충돌 방지를 위해 모듈별 `entity` 패키지에 빈 클래스로 미리 두고(#55) 담당자가 채운다(2026-12-14 남은 빈 클래스: `Quote`, `PaymentOrder`, `Payment`, `PgEvent`, `QuestionOutcome`). `ddl-auto: validate`라 `@Entity`를 붙일 때는 Flyway DDL과 컬럼이 맞아야 서버·테스트가 뜬다. 공통 패키지 `global`에는 업무 상태나 특정 모듈의 비즈니스 로직을 넣지 않는다. 실제로 쓰는 하위 패키지: 모듈별 `error`(ErrorCode enum), `auth`·`widget`·`websocket`·`config`(모듈 전용 설정), `pdf`·`chunk`·`embedding`. 다른 모듈 repository 직접 접근 금지, 서비스 계약 사용. 통계 조회 전용 조인/집계는 아키텍처의 예외를 따른다. 순환 의존성은 공통으로 이동시키기보다 책임과 호출 방향을 재검토한다.
 
@@ -89,7 +89,7 @@ Java 생성자 주입(Lombok `@RequiredArgsConstructor` 허용), DTO와 entity �
 
 ## 5. 프론트엔드 개발 규칙
 
-**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens_V1.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack_V2.md#6-프론트엔드)
+**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack.md#6-프론트엔드)
 
 프론트는 pages가 features를 조합하고 features는 shared를 사용한다. shared가 features/pages를 역참조하지 않는다. 위젯은 관리 화면의 JWT 인증 상태나 라우터에 의존하지 않는다. 업무별 API 호출을 컴포넌트 곳곳에 중복하지 않는다. 공통 UI·디자인 토큰 변경은 담당자에게 사전 공유한다.
 
@@ -97,7 +97,7 @@ TS strict 사용, any는 원칙적으로 금지하고 외부 입력은 런타임
 
 ## 6. API 및 예외 처리 규칙
 
-**관련 문서** · [API 명세서 · 2. 공통 요청·응답 계약](api_V2.md#2-공통-요청응답-계약)
+**관련 문서** · [API 명세서 · 2. 공통 요청·응답 계약](api.md#2-공통-요청응답-계약)
 
 기능 개발 전에 인증/인가 기반, 공통 예외, HTTP 클라이언트, 로깅, Flyway, 테스트 기반을 마련한다. API 경로와 응답 계약은 승인된 API 명세서를 따른다. BIGINT ID는 JSON 문자열이다.
 
@@ -113,7 +113,7 @@ HTTP 상태 코드를 의미에 맞게 사용(400 입력 오류, 401 인증, 403
 
 ## 7. DB 및 개발 환경
 
-**관련 문서** · [ERD · 10. Flyway 및 마이그레이션](./erd_V2.md#10-flyway-및-마이그레이션) · [기술 스택 · 4. 데이터베이스](./tech-stack_V2.md#4-데이터베이스)
+**관련 문서** · [ERD · 10. Flyway 및 마이그레이션](./erd.md#10-flyway-및-마이그레이션) · [기술 스택 · 4. 데이터베이스](./tech-stack.md#4-데이터베이스)
 
 | 환경 | 사용 기준 |
 |---|---|
@@ -122,7 +122,7 @@ HTTP 상태 코드를 의미에 맞게 사용(400 입력 오류, 401 인증, 403
 | dev | 팀 공유 환경이 필요한 경우 별도 설정, 운영 데이터 금지 (현재 없음) |
 | prod | RDS MySQL 8.4, 비공개 S3, Real AI(Claude·Voyage). PG는 실제 구현 전. 값은 모두 환경 변수(`infra/.env.example` [운영] 구역) |
 
-Java 21, Gradle Wrapper(9.9.3), Node(`.nvmrc` 26) 및 npm, 의존성 lockfile(`package-lock.json`), Docker 이미지 버전(`mysql:8.4`)을 저장소에 고정했다. Spring Boot 4.1.3 등 정확한 버전은 [기술 스택](./tech-stack_V2.md) 1장. 운영 DB는 `ddl-auto: validate`(검증 모드)로 확정. npm을 사용하며 npm ci로 설치한다. Flyway 적용된 마이그레이션 수정 금지, 새 버전으로 추가한다. 동시 마이그레이션 번호는 담당자끼리 조율한다. MySQL 8.4 기준으로 SQL과 마이그레이션을 작성하고 실제 검색·락 동작을 검증한다. 운영 DB는 자동 스키마 변경 대신 검증 모드 사용 제안. 로컬 초기 데이터는 가상 정보만 사용한다.
+Java 21, Gradle Wrapper(9.9.3), Node(`.nvmrc` 26) 및 npm, 의존성 lockfile(`package-lock.json`), Docker 이미지 버전(`mysql:8.4`)을 저장소에 고정했다. Spring Boot 4.1.3 등 정확한 버전은 [기술 스택](./tech-stack.md) 1장. 운영 DB는 `ddl-auto: validate`(검증 모드)로 확정. npm을 사용하며 npm ci로 설치한다. Flyway 적용된 마이그레이션 수정 금지, 새 버전으로 추가한다. 동시 마이그레이션 번호는 담당자끼리 조율한다. MySQL 8.4 기준으로 SQL과 마이그레이션을 작성하고 실제 검색·락 동작을 검증한다. 운영 DB는 자동 스키마 변경 대신 검증 모드 사용 제안. 로컬 초기 데이터는 가상 정보만 사용한다.
 
 ## 8. 이슈 및 Git 관리
 
@@ -154,7 +154,7 @@ PR 제목은 브랜치 이름 형식(예: `f/12-결제 검증 및 중복 처리 
 
 ## 10. 테스트 및 CI
 
-**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec_V2.md#214-운영품질) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture_V2.md#11-장애-대응-및-운영)
+**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec.md#214-운영품질) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture.md#11-장애-대응-및-운영)
 
 JUnit/MockMvc, Fake 외부 연동, 고정 Clock, Testcontainers MySQL 사용(공통 `TestcontainersConfiguration`, Docker 필수). 프론트 테스트 도구는 아직 정하지 않았다(`npm run test` 스크립트 없음). 핵심 로직 단위 테스트, API 성공/실패 통합 테스트, 권한·격리·중복 결제·토큰 경합·환불 상태 전이 검증. P1/P2는 구현 범위에 따라 별도 QA. 실제 외부 결제나 AI 호출을 기본 CI에서 수행하지 않는다. 검색 품질 수동 평가와 실제 연동 PoC는 CI와 구분한다.
 
@@ -164,7 +164,7 @@ Spotless·pre-commit 훅은 도입하지 않았다. 포맷은 `.editorconfig`와
 
 ## 11. 작업 완료 기준
 
-**관련 문서** · [PRD · 5. 완료 기준](./prd_V3.md#5-완료-기준) · [보안 정책 · 12. 보안 검증 및 추적](./security-policy_V2.md#12-보안-검증-및-추적)
+**관련 문서** · [PRD · 5. 완료 기준](./prd.md#5-완료-기준) · [보안 정책 · 12. 보안 검증 및 추적](./security-policy.md#12-보안-검증-및-추적)
 
 완료 기준:
 - [ ] 기능 ID 및 관련 AC/QA 케이스 충족
@@ -179,7 +179,7 @@ Spotless·pre-commit 훅은 도입하지 않았다. 포맷은 `.editorconfig`와
 
 ## 12. 보안 및 배포 규칙
 
-**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy_V2.md#4-jwt-인증-및-http-보안) · [기술 스택 · 3.3 보안](./tech-stack_V2.md#33-보안) · [시스템 아키텍처 · 10. 개발 및 배포 환경](./architecture_V2.md#10-개발-및-배포-환경) · [기술 스택 · 9. 배포·운영](./tech-stack_V2.md#9-배포운영)
+**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy.md#4-jwt-인증-및-http-보안) · [기술 스택 · 3.3 보안](./tech-stack.md#33-보안) · [시스템 아키텍처 · 10. 개발 및 배포 환경](./architecture.md#10-개발-및-배포-환경) · [기술 스택 · 9. 배포·운영](./tech-stack.md#9-배포운영)
 
 .env, 키 파일, 로컬 AI 설정(.claude/, CLAUDE.local.md, .omc/)은 커밋 금지. .env.example에는 키 이름과 안전한 예시만. 비밀값 유출 시 즉시 폐기/재발급하고 팀에 알린다. 프론트 VITE_ 변수는 공개되므로 비밀값 금지. 운영자 issuer+sub 사전 등록, 공통 Google OAuth/OIDC 로그인, JWT Stateless 인증, 요청 위조 방지 및 STOMP 권한, 위젯 CSP 및 단기 파일 URL은 보안 문서에 따라 구현한다. JWT 저장·만료·갱신·폐기 및 요청 위조 방지 세부 정책은 권한 및 보안정책에서 확정한다. 서명 URL 자체도 로그에 남기지 않는다.
 
@@ -207,7 +207,7 @@ AI 작업 요청에는 이슈 번호, 기능 ID, 기준 문서, 변경 범위, �
 
 ## 15. 미확정 사항 및 변경 이력
 
-저장소 이름·기본 Java 패키지·기술 버전·운영 스키마 검증 설정(validate)은 확정했고, 포맷 엔진(Spotless)·pre-commit 훅은 도입하지 않기로 했다(2026-12-14 실제 세팅 기준). 프론트 테스트 도구, AI 사용 공개 범위는 미정이다. 일일 공유는 GitHub Discussions 업무일지(`daily-log` 템플릿, `daily-log-digest` 워크플로)로 운영한다. PG 등 PRD C 항목은 [PRD 9장](./prd_V3.md#9-미확정-사항-및-기술-검증-항목) 기준을 따른다(C-01·C-04·C-10·C-12 확정, C-03 사실상 확정).
+저장소 이름·기본 Java 패키지·기술 버전·운영 스키마 검증 설정(validate)은 확정했고, 포맷 엔진(Spotless)·pre-commit 훅은 도입하지 않기로 했다(2026-12-14 실제 세팅 기준). 프론트 테스트 도구, AI 사용 공개 범위는 미정이다. 일일 공유는 GitHub Discussions 업무일지(`daily-log` 템플릿, `daily-log-digest` 워크플로)로 운영한다. PG 등 PRD C 항목은 [PRD 9장](./prd.md#9-미확정-사항-및-기술-검증-항목) 기준을 따른다(C-01·C-04·C-10·C-12 확정, C-03 사실상 확정).
 
 2026-12-02 v0.8: 인터뷰 7개 A안 반영, 고정 PRD의 JWT 및 MySQL 기준 적용, 세부 업무 계약 분리. 기존 원문은 이관 목록에 보존. 실제 저장소 설정·CI 실행 및 전수 정합성 검증은 수행하지 않았다.
 

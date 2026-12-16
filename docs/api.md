@@ -11,7 +11,7 @@
 
 ## 2. 공통 요청·응답 계약
 
-**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy_V2.md#4-jwt-인증-및-http-보안) · [시스템 아키텍처 · 5. 인증 및 보안 구조](./architecture_V2.md#5-인증-및-보안-구조) · [개발 컨벤션 · 6. API 및 예외 처리 규칙](./conventions_V2.md#6-api-및-예외-처리-규칙)
+**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy.md#4-jwt-인증-및-http-보안) · [시스템 아키텍처 · 5. 인증 및 보안 구조](./architecture.md#5-인증-및-보안-구조) · [개발 컨벤션 · 6. API 및 예외 처리 규칙](./conventions.md#6-api-및-예외-처리-규칙)
 
 - REST 기본 경로 `/api/v1`; 아래 표는 상대 경로. OAuth, 정적 위젯, WS는 예외. JSON UTF-8, multipart는 PDF 제출만. camelCase. DB BIGINT ID는 JSON 문자열(정밀도 보존), 금액 KRW 정수, 토큰 정수, 시간 ISO 8601 UTC, 통계 날짜 Asia/Seoul. enum은 ERD §5. null은 명시적 부재, PATCH 미전달은 유지. 입력 DTO에 없는 권한/금액/소유자 필드는 거절.
 - 성공 `{"data":{...}}`; 목록 `{"data":{"items":[],"nextCursor":null}}`; 오류 `{"code":"QUOTE_EXPIRED","message":"견적 유효기간이 만료되었습니다.","requestId":"uuid"}`. 필드 오류는 선택 `fieldErrors:[{field,message}]`. 204, OAuth redirect, 파일, 웹훅, STOMP 예외. X-Request-Id 서버 생성/검증 후 응답. 200 조회/변경, 201 생성, 202 비동기 접수, 204 삭제/로그아웃. 표에서 별도 표시 없는 조회/변경은 200, 생성은 201.
@@ -121,7 +121,7 @@
 구현 열: ✅ 구현(dev 머지) · ◐ 일부 구현(차이는 부록 B) · ✗ 미구현. 표에 없는 구현 경로: `POST /auth/refresh`(API-02-10, JWT 부록), `GET /submissions/{submissionId}/file/content`(로컬 전용 열람, 부록 B), `GET /api/health`(헬스체크), STOMP `SEND /app/rooms/{roomId}/messages`(12장).
 ## 4. 계정 및 인증 API
 
-**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec_V2.md#21-계정) · [업무 규칙 · 2.1 계정 및 탈퇴](./business-rules_V1.md#21-계정-및-탈퇴) · [상세설계서 · 3. 인증·인가 및 회원 관리](./detailed-design_V2.md#3-인증인가-및-회원-관리)
+**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec.md#21-계정) · [업무 규칙 · 2.1 계정 및 탈퇴](./business-rules.md#21-계정-및-탈퇴) · [상세설계서 · 3. 인증·인가 및 회원 관리](./detailed-design.md#3-인증인가-및-회원-관리)
 
 ### API-02-01 — GET `/oauth2/authorization/google` (루트)
 
@@ -131,7 +131,7 @@
 | 요청 | OAuth 시작 |
 | 응답 및 조건 | redirect |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-ACC-002](./functional-spec_V2.md#f-acc-002-공통-google-로그인-p0) / [F-ACC-004](./functional-spec_V2.md#f-acc-004-운영자-로그인-p0) |
+| 기능 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0) / [F-ACC-004](./functional-spec.md#f-acc-004-운영자-로그인-p0) |
 | 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 · AC-32 · AC-62 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -144,7 +144,7 @@
 | 요청 | 프레임워크 callback |
 | 응답 및 조건 | 역할별 화면 redirect |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-ACC-002](./functional-spec_V2.md#f-acc-002-공통-google-로그인-p0) / [F-ACC-004](./functional-spec_V2.md#f-acc-004-운영자-로그인-p0) |
+| 기능 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0) / [F-ACC-004](./functional-spec.md#f-acc-004-운영자-로그인-p0) |
 | 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 · AC-32 · AC-62 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -159,7 +159,7 @@
 | 요청 | 기존 경로 후보; 유지 여부 미결정 |
 | 응답 및 조건 | 원본 계약: 기존 경로 후보; 유지 여부 미결정 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-ACC-002](./functional-spec_V2.md#f-acc-002-공통-google-로그인-p0) |
+| 기능 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0) |
 | 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -172,7 +172,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | MemberView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-ACC-003](./functional-spec_V2.md#f-acc-003-필수정보-및-워크스페이스-p0) |
+| 기능 | [F-ACC-003](./functional-spec.md#f-acc-003-필수정보-및-워크스페이스-p0) |
 | 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 · AC-62 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -185,7 +185,7 @@
 | 요청 | email,name,phone |
 | 응답 및 조건 | MemberView; 최초 workspace 원자 생성 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-ACC-003](./functional-spec_V2.md#f-acc-003-필수정보-및-워크스페이스-p0) |
+| 기능 | [F-ACC-003](./functional-spec.md#f-acc-003-필수정보-및-워크스페이스-p0) |
 | 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 · AC-62 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -198,7 +198,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | 204, 인증 및 WS 접근 차단. 1차 구현: Refresh 쿠키만 만료(`Max-Age=0`), DB 인증 행 폐기·STOMP 종료는 P1 #66 |
 | 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
-| 기능 | [F-ACC-002](./functional-spec_V2.md#f-acc-002-공통-google-로그인-p0) |
+| 기능 | [F-ACC-002](./functional-spec.md#f-acc-002-공통-google-로그인-p0) |
 | 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -211,7 +211,7 @@
 | 요청 | email,name,phone 선택 |
 | 응답 및 조건 | MemberView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-ACC-005](./functional-spec_V2.md#f-acc-005-회원정보-수정-p1) |
+| 기능 | [F-ACC-005](./functional-spec.md#f-acc-005-회원정보-수정-p1) |
 | 업무 규칙·완료 기준 | BR-ACC-01 · AC-37 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -224,7 +224,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | eligible,blockers,forfeitSummary |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-ACC-006](./functional-spec_V2.md#f-acc-006-회원-탈퇴-p1) |
+| 기능 | [F-ACC-006](./functional-spec.md#f-acc-006-회원-탈퇴-p1) |
 | 업무 규칙·완료 기준 | BR-ACC-02 · BR-DATA-01 · AC-48 · AC-54 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -237,7 +237,7 @@
 | 요청 | agreeForfeit |
 | 응답 및 조건 | 204 또는 409; 신청 접수 및 재검증, 완료 시 JWT/STOMP 차단 |
 | 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
-| 기능 | [F-ACC-006](./functional-spec_V2.md#f-acc-006-회원-탈퇴-p1) |
+| 기능 | [F-ACC-006](./functional-spec.md#f-acc-006-회원-탈퇴-p1) |
 | 업무 규칙·완료 기준 | BR-ACC-02 · BR-DATA-01 · AC-48 · AC-54 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -252,7 +252,7 @@
 
 ## 5. 제작·자료·견적 API
 
-**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec_V2.md#22-신청자료) · [상세설계서 · 4. 제작·자료 제출·견적](./detailed-design_V2.md#4-제작자료-제출견적) · [ERD · 4.8 `production_jobs` — APP/REP](./erd_V2.md#48-production_jobs--apprep) · [기능명세서 · 2.3 견적](./functional-spec_V2.md#23-견적) · [업무 규칙 · 2.4 견적](./business-rules_V1.md#24-견적) · [ERD · 4.11 `quotes` — QUO](./erd_V2.md#411-quotes--quo)
+**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec.md#22-신청자료) · [상세설계서 · 4. 제작·자료 제출·견적](./detailed-design.md#4-제작자료-제출견적) · [ERD · 4.8 `production_jobs` — APP/REP](./erd.md#48-production_jobs--apprep) · [기능명세서 · 2.3 견적](./functional-spec.md#23-견적) · [업무 규칙 · 2.4 견적](./business-rules.md#24-견적) · [ERD · 4.11 `quotes` — QUO](./erd.md#411-quotes--quo)
 
 ### API-03-01 — POST `/production-jobs`
 
@@ -262,7 +262,7 @@
 | 요청 | {} |
 | 응답 및 조건 | JobView,roomId (자동 생성); 진행 INITIAL 존재 시 409 INITIAL_JOB_EXISTS |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-APP-001](./functional-spec_V2.md#f-app-001-제작-신청-p0) |
+| 기능 | [F-APP-001](./functional-spec.md#f-app-001-제작-신청-p0) |
 | 업무 규칙·완료 기준 | BR-SUB-01 · AC-38 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -275,7 +275,7 @@
 | 요청 | status,kind,cursor,limit |
 | 응답 및 조건 | JobView 목록(소유/전체). 운영자 항목은 `customerName`·`siteName` 추가 (#36) |
 | 성공 상태 | 200 |
-| 기능 | [F-APP-007](./functional-spec_V2.md#f-app-007-운영자-제작-상세-p0) / [F-APP-001](./functional-spec_V2.md#f-app-001-제작-신청-p0) |
+| 기능 | [F-APP-007](./functional-spec.md#f-app-007-운영자-제작-상세-p0) / [F-APP-001](./functional-spec.md#f-app-001-제작-신청-p0) |
 | 업무 규칙·완료 기준 | BR-APP-01 · AC-65 · BR-SUB-01 · AC-38 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -296,7 +296,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | JobDetail (역할별 필드) |
 | 성공 상태 | 200 |
-| 기능 | [F-APP-007](./functional-spec_V2.md#f-app-007-운영자-제작-상세-p0) |
+| 기능 | [F-APP-007](./functional-spec.md#f-app-007-운영자-제작-상세-p0) |
 | 업무 규칙·완료 기준 | BR-APP-01 · AC-65 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -318,7 +318,7 @@
 | 요청 | {} |
 | 응답 및 조건 | JobView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-APP-002](./functional-spec_V2.md#f-app-002-자료-제출-요청-p0) |
+| 기능 | [F-APP-002](./functional-spec.md#f-app-002-자료-제출-요청-p0) |
 | 업무 규칙·완료 기준 | BR-SUB-01 · AC-38 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -331,7 +331,7 @@
 | 요청 | multipart file,metadata |
 | 응답 및 조건 | SubmissionView,roomId |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-APP-003](./functional-spec_V2.md#f-app-003-자료-제출-p0) / [F-APP-005](./functional-spec_V2.md#f-app-005-보완-요청재제출-p0) |
+| 기능 | [F-APP-003](./functional-spec.md#f-app-003-자료-제출-p0) / [F-APP-005](./functional-spec.md#f-app-005-보완-요청재제출-p0) |
 | 업무 규칙·완료 기준 | BR-SUB-02 · BR-SUB-03 · BR-SUB-04 · AC-1 · AC-38 · AC-39 · BR-GEN-05 · AC-41 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -344,7 +344,7 @@
 | 요청 | cursor |
 | 응답 및 조건 | SubmissionView 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-APP-004](./functional-spec_V2.md#f-app-004-자료-조회검토-p0) |
+| 기능 | [F-APP-004](./functional-spec.md#f-app-004-자료-조회검토-p0) |
 | 업무 규칙·완료 기준 | BR-SUB-03 · BR-OPS-02 · AC-39 · AC-68 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -357,7 +357,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | url,expiresAt (5분; 소유/업무 검증) |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-APP-004](./functional-spec_V2.md#f-app-004-자료-조회검토-p0) |
+| 기능 | [F-APP-004](./functional-spec.md#f-app-004-자료-조회검토-p0) |
 | 업무 규칙·완료 기준 | BR-SUB-03 · BR-OPS-02 · AC-39 · AC-68 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -370,7 +370,7 @@
 | 요청 | questions[{id?,text,kind,expectedPages,enabled}] |
 | 응답 및 조건 | 질문 목록; 검토 중/결제 후 보완 검토 중/검수 중, 실행 중 제외 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-APP-004](./functional-spec_V2.md#f-app-004-자료-조회검토-p0) / [F-GEN-005](./functional-spec_V2.md#f-gen-005-자동-테스트-p0) |
+| 기능 | [F-APP-004](./functional-spec.md#f-app-004-자료-조회검토-p0) / [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) |
 | 업무 규칙·완료 기준 | BR-SUB-03 · BR-OPS-02 · AC-39 · AC-68 · BR-GEN-02 · AC-7 · AC-8 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -383,7 +383,7 @@
 | 요청 | reason |
 | 응답 및 조건 | JobView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-APP-005](./functional-spec_V2.md#f-app-005-보완-요청재제출-p0) / [F-GEN-009](./functional-spec_V2.md#f-gen-009-결제-후-보완-p0) |
+| 기능 | [F-APP-005](./functional-spec.md#f-app-005-보완-요청재제출-p0) / [F-GEN-009](./functional-spec.md#f-gen-009-결제-후-보완-p0) |
 | 업무 규칙·완료 기준 | BR-SUB-03 · BR-GEN-05 · AC-39 · AC-41 · AC-67 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -396,7 +396,7 @@
 | 요청 | submissionId |
 | 응답 및 조건 | runId,status (202); PAID_REVISION_REVIEW만 |
 | 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
-| 기능 | [F-GEN-009](./functional-spec_V2.md#f-gen-009-결제-후-보완-p0) |
+| 기능 | [F-GEN-009](./functional-spec.md#f-gen-009-결제-후-보완-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-05 · AC-41 · AC-67 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -409,7 +409,7 @@
 | 요청 | reason(선택) |
 | 응답 및 조건 | JobView; 결제 전만 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-APP-006](./functional-spec_V2.md#f-app-006-신청-취소-p0) |
+| 기능 | [F-APP-006](./functional-spec.md#f-app-006-신청-취소-p0) |
 | 업무 규칙·완료 기준 | BR-QTE-02 · BR-PAY-02 · AC-41 · AC-49 · AC-63 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -422,7 +422,7 @@
 | 요청 | submissionId,amount,reason |
 | 응답 및 조건 | QuoteView; 최초 견적 등록으로 검토 통과 확정 / 새 견적 |
 | 성공 상태 | 201 |
-| 기능 | [F-QUO-001](./functional-spec_V2.md#f-quo-001-견적-등록-p0) / [F-QUO-003](./functional-spec_V2.md#f-quo-003-견적-변경만료재안내-p0) |
+| 기능 | [F-QUO-001](./functional-spec.md#f-quo-001-견적-등록-p0) / [F-QUO-003](./functional-spec.md#f-quo-003-견적-변경만료재안내-p0) |
 | 업무 규칙·완료 기준 | BR-QTE-01 · AC-2 · AC-3 · BR-QTE-02 · BR-QTE-03 · BR-PAY-02 · AC-40 · AC-63 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -441,7 +441,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | QuoteView 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-QUO-003](./functional-spec_V2.md#f-quo-003-견적-변경만료재안내-p0) |
+| 기능 | [F-QUO-003](./functional-spec.md#f-quo-003-견적-변경만료재안내-p0) |
 | 업무 규칙·완료 기준 | BR-QTE-02 · BR-QTE-03 · BR-PAY-02 · AC-3 · AC-40 · AC-63 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -454,7 +454,7 @@
 | 요청 | {} |
 | 응답 및 조건 | QuoteView; 최신 유효 견적만 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-QUO-002](./functional-spec_V2.md#f-quo-002-견적-동의-p0) |
+| 기능 | [F-QUO-002](./functional-spec.md#f-quo-002-견적-동의-p0) |
 | 업무 규칙·완료 기준 | BR-QTE-01 · BR-QTE-02 · AC-40 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -467,7 +467,7 @@
 | 요청 | {} |
 | 응답 및 조건 | JobView,roomId; 기존 방 재사용 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-REP-001](./functional-spec_V2.md#f-rep-001-pdf-교체-신청-p1) |
+| 기능 | [F-REP-001](./functional-spec.md#f-rep-001-pdf-교체-신청-p1) |
 | 업무 규칙·완료 기준 | BR-REP-01 · AC-43 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -489,7 +489,7 @@
 
 ## 6. 결제 및 PG API
 
-**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec_V2.md#24-결제) · [업무 규칙 · 2.5 결제](./business-rules_V1.md#25-결제) · [상세설계서 · 6. 결제 및 PG 연동](./detailed-design_V2.md#6-결제-및-pg-연동)
+**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec.md#24-결제) · [업무 규칙 · 2.5 결제](./business-rules.md#25-결제) · [상세설계서 · 6. 결제 및 PG 연동](./detailed-design.md#6-결제-및-pg-연동)
 
 ### API-04-01 — POST `/quotes/{quoteId}/payment-orders`
 
@@ -499,7 +499,7 @@
 | 요청 | {} |
 | 응답 및 조건 | OrderView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-PAY-001](./functional-spec_V2.md#f-pay-001-제작-주문-및-결제-p0) / [F-REP-002](./functional-spec_V2.md#f-rep-002-교체-견적결제생성-p1) |
+| 기능 | [F-PAY-001](./functional-spec.md#f-pay-001-제작-주문-및-결제-p0) / [F-REP-002](./functional-spec.md#f-rep-002-교체-견적결제생성-p1) |
 | 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-3 · AC-4 · AC-63 · BR-REP-01 · BR-REP-02 · AC-26 · AC-43 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -515,7 +515,7 @@
 | 현재 견적이 기간 내이지만 아직 `OFFERED` 상태 (미동의) | `409 INVALID_STATE` |
 | 미확정 주문이 있어 신규 주문을 만들 수 없음 | `409 PAYMENT_PENDING` |
 
-미동의 견적의 `INVALID_STATE`는 #38의 API 계약과 테스트에 포함한다. 이미 생성된 주문의 승인·대조에는 주문의 별도 유효시간(30분)과 기존 PG 처리 계약을 적용한다. 호출 위치는 [상세설계 6장](./detailed-design_V2.md#6-결제-및-pg-연동).
+미동의 견적의 `INVALID_STATE`는 #38의 API 계약과 테스트에 포함한다. 이미 생성된 주문의 승인·대조에는 주문의 별도 유효시간(30분)과 기존 PG 처리 계약을 적용한다. 호출 위치는 [상세설계 6장](./detailed-design.md#6-결제-및-pg-연동).
 
 ### API-04-02 — GET `/token-products`
 
@@ -525,7 +525,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | products[{code,quantity,amount,currency}] |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-TOK-002](./functional-spec_V2.md#f-tok-002-충전-p0) |
+| 기능 | [F-TOK-002](./functional-spec.md#f-tok-002-충전-p0) |
 | 업무 규칙·완료 기준 | BR-TOK-03 · AC-24 · AC-51 · AC-52 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -538,7 +538,7 @@
 | 요청 | productCode |
 | 응답 및 조건 | OrderView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-TOK-002](./functional-spec_V2.md#f-tok-002-충전-p0) |
+| 기능 | [F-TOK-002](./functional-spec.md#f-tok-002-충전-p0) |
 | 업무 규칙·완료 기준 | BR-TOK-03 · AC-24 · AC-51 · AC-52 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -551,7 +551,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | OrderView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-PAY-001](./functional-spec_V2.md#f-pay-001-제작-주문-및-결제-p0) / [F-PAY-003](./functional-spec_V2.md#f-pay-003-최소-결제-조회-p0) |
+| 기능 | [F-PAY-001](./functional-spec.md#f-pay-001-제작-주문-및-결제-p0) / [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) |
 | 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-3 · AC-4 · AC-63 · BR-PAY-03 · AC-47 · AC-67 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -564,7 +564,7 @@
 | 요청 | {paymentToken?} |
 | 응답 및 조건 | OrderView (수동 승인 요청 또는 기존 결과 대조; 202 미확정; 정확한 공급자 필드 검증 조건) |
 | 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
-| 기능 | [F-PAY-002](./functional-spec_V2.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec_V2.md#f-pay-005-지연-결제-복구-p0) |
+| 기능 | [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec.md#f-pay-005-지연-결제-복구-p0) |
 | 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-4 · AC-5 · AC-24 · AC-63 · AC-63b · BR-REF-03 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -577,7 +577,7 @@
 | 요청 | 원문+서명 헤더 |
 | 응답 및 조건 | 2xx 수신/중복; 검증 실패 4xx, 일시 실패 5xx |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-PAY-002](./functional-spec_V2.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec_V2.md#f-pay-005-지연-결제-복구-p0) |
+| 기능 | [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec.md#f-pay-005-지연-결제-복구-p0) |
 | 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-4 · AC-5 · AC-24 · AC-63 · AC-63b · BR-REF-03 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -590,7 +590,7 @@
 | 요청 | cursor,limit; P1 kind,status,기간 |
 | 응답 및 조건 | PaymentView 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-PAY-003](./functional-spec_V2.md#f-pay-003-최소-결제-조회-p0) / [F-PAY-004](./functional-spec_V2.md#f-pay-004-전체-결제환불-내역-p1) |
+| 기능 | [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) / [F-PAY-004](./functional-spec.md#f-pay-004-전체-결제환불-내역-p1) |
 | 업무 규칙·완료 기준 | BR-PAY-03 · AC-47 · AC-67 · BR-PAY-01 · BR-PAY-02 · AC-29 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -603,7 +603,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | PaymentView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-PAY-003](./functional-spec_V2.md#f-pay-003-최소-결제-조회-p0) |
+| 기능 | [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) |
 | 업무 규칙·완료 기준 | BR-PAY-03 · AC-47 · AC-67 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -616,7 +616,7 @@
 | 요청 | {} |
 | 응답 및 조건 | OrderView; 서버 조회만 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-PAY-002](./functional-spec_V2.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec_V2.md#f-pay-005-지연-결제-복구-p0) |
+| 기능 | [F-PAY-002](./functional-spec.md#f-pay-002-결제-검증웹훅-p0) / [F-PAY-005](./functional-spec.md#f-pay-005-지연-결제-복구-p0) |
 | 업무 규칙·완료 기준 | BR-PAY-01 · BR-PAY-02 · AC-4 · AC-5 · AC-24 · AC-63 · AC-63b · BR-REF-03 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -635,7 +635,7 @@
 
 ## 7. RAG 생성·검수 API
 
-**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec_V2.md#25-rag-생성검수) · [업무 규칙 · 2.6 RAG 생성 및 검수](./business-rules_V1.md#26-rag-생성-및-검수) · [상세설계서 · 7. RAG 생성 및 자동 테스트](./detailed-design_V2.md#7-rag-생성-및-자동-테스트)
+**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec.md#25-rag-생성검수) · [업무 규칙 · 2.6 RAG 생성 및 검수](./business-rules.md#26-rag-생성-및-검수) · [상세설계서 · 7. RAG 생성 및 자동 테스트](./detailed-design.md#7-rag-생성-및-자동-테스트)
 
 ### API-05-01 — GET `/production-jobs/{jobId}/generation-runs`
 
@@ -645,7 +645,7 @@
 | 요청 | cursor |
 | 응답 및 조건 | GenerationRun 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-GEN-001](./functional-spec_V2.md#f-gen-001-생성-작업-등록실행-p0) |
+| 기능 | [F-GEN-001](./functional-spec.md#f-gen-001-생성-작업-등록실행-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-03 · AC-5 · AC-11 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -658,7 +658,7 @@
 | 요청 | {chunkSize?,chunkOverlap?} |
 | 응답 및 조건 | runId,status (202) |
 | 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
-| 기능 | [F-GEN-007](./functional-spec_V2.md#f-gen-007-실패-재시도-p0) |
+| 기능 | [F-GEN-007](./functional-spec.md#f-gen-007-실패-재시도-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-03 · AC-11 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -671,7 +671,7 @@
 | 요청 | cursor |
 | 응답 및 조건 | TestRun 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-GEN-005](./functional-spec_V2.md#f-gen-005-자동-테스트-p0) |
+| 기능 | [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-02 · AC-7 · AC-8 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -684,7 +684,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | TestRun,results |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-GEN-005](./functional-spec_V2.md#f-gen-005-자동-테스트-p0) |
+| 기능 | [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-02 · AC-7 · AC-8 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -697,7 +697,7 @@
 | 요청 | retrievalSettings |
 | 응답 및 조건 | settingId; candidate_setting_id 갱신, 검수 후보만 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-GEN-006](./functional-spec_V2.md#f-gen-006-설정-조정재테스트-p0) |
+| 기능 | [F-GEN-006](./functional-spec.md#f-gen-006-설정-조정재테스트-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-03 · AC-9 · AC-42 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -710,7 +710,7 @@
 | 요청 | {} |
 | 응답 및 조건 | runId,status (202) |
 | 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
-| 기능 | [F-GEN-005](./functional-spec_V2.md#f-gen-005-자동-테스트-p0) / [F-GEN-006](./functional-spec_V2.md#f-gen-006-설정-조정재테스트-p0) |
+| 기능 | [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) / [F-GEN-006](./functional-spec.md#f-gen-006-설정-조정재테스트-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-02 · AC-7 · AC-8 · BR-GEN-03 · AC-9 · AC-42 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -723,7 +723,7 @@
 | 요청 | question |
 | 응답 및 조건 | answer,outcome,sources[] |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-GEN-008](./functional-spec_V2.md#f-gen-008-검수-채팅근거-조회-p0) |
+| 기능 | [F-GEN-008](./functional-spec.md#f-gen-008-검수-채팅근거-조회-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-04 · AC-42 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -736,7 +736,7 @@
 | 요청 | {manualInspectionConfirmed:true} |
 | 응답 및 조건 | JobView,botId,activeVersionId |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-GEN-010](./functional-spec_V2.md#f-gen-010-최초-최종-승인-p0) / [F-REP-003](./functional-spec_V2.md#f-rep-003-교체-승인버전-전환-p1) |
+| 기능 | [F-GEN-010](./functional-spec.md#f-gen-010-최초-최종-승인-p0) / [F-REP-003](./functional-spec.md#f-rep-003-교체-승인버전-전환-p1) |
 | 업무 규칙·완료 기준 | BR-GEN-04 · AC-10 · AC-19 · AC-42 · BR-REP-02 · AC-26 · AC-43 · AC-44 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -749,7 +749,7 @@
 | 요청 | reason |
 | 응답 및 조건 | JobView,refundRequestId |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-GEN-011](./functional-spec_V2.md#f-gen-011-제작-불가-판정-p0) |
+| 기능 | [F-GEN-011](./functional-spec.md#f-gen-011-제작-불가-판정-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-05 · BR-REF-06 · AC-64 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -762,7 +762,7 @@
 | 요청 | reason |
 | 응답 및 조건 | JobView; PG 시작 전만 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-GEN-011](./functional-spec_V2.md#f-gen-011-제작-불가-판정-p0) |
+| 기능 | [F-GEN-011](./functional-spec.md#f-gen-011-제작-불가-판정-p0) |
 | 업무 규칙·완료 기준 | BR-GEN-05 · BR-REF-06 · AC-64 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -782,7 +782,7 @@
 - 추출 실패는 빈 텍스트 또는 추출 오류를 포함한다. 빈 페이지·이미지·스캔 페이지도 포함하며 텍스트 추출 가능한 표는 성공으로 본다. 분모는 전체 페이지이며 OCR은 제외한다.
 
 - P0: 자동 테스트 미통과 시 운영자 검색 설정 조정 및 재테스트. 청크 변경 시 재생성. 생성 실패 시 운영자 알림 및 수동 재시도. 작업·설정·테스트 이력 보존.
-- 사용자 시나리오 및 업무 규칙 [BR-GEN-02](./business-rules_V1.md#26-rag-생성-및-검수) / 자동 테스트 판정 / 기능명세서 [F-GEN-005](./functional-spec_V2.md#f-gen-005-자동-테스트-p0) / [`AC-7`](./prd_V3.md#ac-7): 운영자가 최신 제출 PDF의 각 활성 고객 테스트 질문에 기대 근거 페이지(1부터 시작, 복수 가능)를 지정한다. 실제 검색과 동일한 근거 판정 및 최종 상위 3개 청크 중 기대 페이지와 page_start~page_end가 하나라도 겹치면 해당 질문 PASS로 판정한다. 전체 활성 고객 질문 5개 이상, 기대 페이지 누락 시 테스트 준비 불가. 검색 통과율 80% 이상, 범위 밖 2/2 FALLBACK, 추출 실패율 10% 이하 모두 충족해야 한다. LLM 생성 및 서비스 토큰 차감 없음. 페이지 일치가 문장 정확성을 보장하지 않으므로 운영자 실제 답변 검수 필수.
+- 사용자 시나리오 및 업무 규칙 [BR-GEN-02](./business-rules.md#26-rag-생성-및-검수) / 자동 테스트 판정 / 기능명세서 [F-GEN-005](./functional-spec.md#f-gen-005-자동-테스트-p0) / [`AC-7`](./prd.md#ac-7): 운영자가 최신 제출 PDF의 각 활성 고객 테스트 질문에 기대 근거 페이지(1부터 시작, 복수 가능)를 지정한다. 실제 검색과 동일한 근거 판정 및 최종 상위 3개 청크 중 기대 페이지와 page_start~page_end가 하나라도 겹치면 해당 질문 PASS로 판정한다. 전체 활성 고객 질문 5개 이상, 기대 페이지 누락 시 테스트 준비 불가. 검색 통과율 80% 이상, 범위 밖 2/2 FALLBACK, 추출 실패율 10% 이하 모두 충족해야 한다. LLM 생성 및 서비스 토큰 차감 없음. 페이지 일치가 문장 정확성을 보장하지 않으므로 운영자 실제 답변 검수 필수.
 - 운영자가 최신 제출 자료 검토 시 활성 CUSTOMER 질문 5개 이상(기대 페이지 필수), OUTSIDE 질문 정확히 2개(기대 페이지 없음)를 지정. 견적 및 결제 후 보완 완료 전에 검증. 실제 검색 근거 판정과 기대 페이지 교집합으로 고객 질문 평가, 범위 밖은 근거 부족 판정 2/2. LLM 생성 및 서비스 토큰 차감 없음. 검색 오류는 통과 아님.
 - 테스트 결과 계약: test_results.question_id는 고객 질문 FK, 범위 밖 질문도 운영자 지정 질문 FK 사용. reason_code는 필수 판정 코드; 질문·기대 페이지 스냅샷과 검색 청크/페이지 증거를 보존한다.
 - 결제 후 재제출은 PAID_REVISION_REVIEW에서 담당자 검토 완료 후 기존 결제 유지, 새 생성 등록. generation-retry는 청킹 설정(길이/중첩) 선택 입력 허용, 실패 또는 검수/테스트 미통과 상태에서만, 최신 제출 기준 새 후보 생성. 진행 실행 중 중복 금지.
@@ -799,7 +799,7 @@
 
 ## 8. 챗봇 관리 및 위젯 API
 
-**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec_V2.md#26-설치질문) · [업무 규칙 · 2.7 챗봇 설치 및 방문자 질문](./business-rules_V1.md#27-챗봇-설치-및-방문자-질문) · [상세설계서 · 9. 방문자 질문 및 멀티 턴](./detailed-design_V2.md#9-방문자-질문-및-멀티-턴)
+**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec.md#26-설치질문) · [업무 규칙 · 2.7 챗봇 설치 및 방문자 질문](./business-rules.md#27-챗봇-설치-및-방문자-질문) · [상세설계서 · 9. 방문자 질문 및 멀티 턴](./detailed-design.md#9-방문자-질문-및-멀티-턴)
 
 ### API-06-01 — GET `/bots`
 
@@ -809,7 +809,7 @@
 | 요청 | cursor |
 | 응답 및 조건 | BotView 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-001](./functional-spec_V2.md#f-bot-001-챗봇-목록상태-p0) |
+| 기능 | [F-BOT-001](./functional-spec.md#f-bot-001-챗봇-목록상태-p0) |
 | 업무 규칙·완료 기준 | BR-APP-01 · AC-18 · AC-65 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -822,7 +822,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | BotView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-001](./functional-spec_V2.md#f-bot-001-챗봇-목록상태-p0) |
+| 기능 | [F-BOT-001](./functional-spec.md#f-bot-001-챗봇-목록상태-p0) |
 | 업무 규칙·완료 기준 | BR-APP-01 · AC-18 · AC-65 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -835,7 +835,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | publicId,scriptCode,origins |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-002](./functional-spec_V2.md#f-bot-002-설치-코드안내-p0) |
+| 기능 | [F-BOT-002](./functional-spec.md#f-bot-002-설치-코드안내-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-01 · AC-18 · AC-34 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -848,7 +848,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | origin 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-003](./functional-spec_V2.md#f-bot-003-허용-도메인-관리-p0) |
+| 기능 | [F-BOT-003](./functional-spec.md#f-bot-003-허용-도메인-관리-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-01 · BR-OPS-02 · AC-12 · AC-58 · AC-68 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -861,7 +861,7 @@
 | 요청 | origin |
 | 응답 및 조건 | id,origin |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-003](./functional-spec_V2.md#f-bot-003-허용-도메인-관리-p0) |
+| 기능 | [F-BOT-003](./functional-spec.md#f-bot-003-허용-도메인-관리-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-01 · BR-OPS-02 · AC-12 · AC-58 · AC-68 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -874,7 +874,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | 204 |
 | 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
-| 기능 | [F-BOT-003](./functional-spec_V2.md#f-bot-003-허용-도메인-관리-p0) |
+| 기능 | [F-BOT-003](./functional-spec.md#f-bot-003-허용-도메인-관리-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-01 · BR-OPS-02 · AC-12 · AC-58 · AC-68 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -887,7 +887,7 @@
 | 요청 | active:boolean |
 | 응답 및 조건 | BotView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-006](./functional-spec_V2.md#f-bot-006-활성화비활성화-p0) |
+| 기능 | [F-BOT-006](./functional-spec.md#f-bot-006-활성화비활성화-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-04 · AC-52 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -900,7 +900,7 @@
 | 요청 | siteName,contactText,contactUrl,botName,color,welcomeMessage |
 | 응답 및 조건 | BotView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-007](./functional-spec_V2.md#f-bot-007-기본정보디자인-수정-p1) |
+| 기능 | [F-BOT-007](./functional-spec.md#f-bot-007-기본정보디자인-수정-p1) |
 | 업무 규칙·완료 기준 | BR-BOT-07 · AC-25 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -913,7 +913,7 @@
 | 요청 | 정적 JS |
 | 응답 및 조건 | 원본 계약: 정적 JS |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-010](./functional-spec_V2.md#f-bot-010-방문자-위젯-ui-p0) |
+| 기능 | [F-BOT-010](./functional-spec.md#f-bot-010-방문자-위젯-ui-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-06 · AC-66 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -926,7 +926,7 @@
 | 요청 | iframe HTML, 동적 CSP frame-ancestors |
 | 응답 및 조건 | 원본 계약: iframe HTML, 동적 CSP frame-ancestors |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-010](./functional-spec_V2.md#f-bot-010-방문자-위젯-ui-p0) |
+| 기능 | [F-BOT-010](./functional-spec.md#f-bot-010-방문자-위젯-ui-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-06 · AC-66 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -939,7 +939,7 @@
 | 요청 | parentOrigin |
 | 응답 및 조건 | token,expiresAt,publicSettings |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-004](./functional-spec_V2.md#f-bot-004-위젯-인증요청-제한-p0) |
+| 기능 | [F-BOT-004](./functional-spec.md#f-bot-004-위젯-인증요청-제한-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-01 · BR-BOT-02 · AC-12 · AC-18 · AC-33 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -952,7 +952,7 @@
 | 요청 | Bearer + QuestionRequest |
 | 응답 및 조건 | QuestionResponse |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-BOT-005](./functional-spec_V2.md#f-bot-005-자료-기반-답변-처리-p0) / [F-BOT-008](./functional-spec_V2.md#f-bot-008-제한형-멀티-턴-p0) / [F-BOT-009](./functional-spec_V2.md#f-bot-009-임시-맥락-관리-p0) / [F-BOT-011](./functional-spec_V2.md#f-bot-011-동시-ai-처리-제한-p0) / [F-TOK-003](./functional-spec_V2.md#f-tok-003-예약확정반환-p0) / [F-STAT-002](./functional-spec_V2.md#f-stat-002-질문-결과-기록-p0) |
+| 기능 | [F-BOT-005](./functional-spec.md#f-bot-005-자료-기반-답변-처리-p0) / [F-BOT-008](./functional-spec.md#f-bot-008-제한형-멀티-턴-p0) / [F-BOT-009](./functional-spec.md#f-bot-009-임시-맥락-관리-p0) / [F-BOT-011](./functional-spec.md#f-bot-011-동시-ai-처리-제한-p0) / [F-TOK-003](./functional-spec.md#f-tok-003-예약확정반환-p0) / [F-STAT-002](./functional-spec.md#f-stat-002-질문-결과-기록-p0) |
 | 업무 규칙·완료 기준 | BR-BOT-03 · BR-OPS-02 · AC-13 · AC-14 · AC-16 · AC-17 · AC-21 · AC-66 · AC-68 · BR-BOT-05 · AC-59 · AC-69 · AC-60 · BR-BOT-02 · AC-33 · AC-55 · AC-55a · BR-TOK-01 · BR-TOK-02 · BR-STAT-01 · AC-30 · AC-54 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -980,11 +980,11 @@
 - 실패 시 기존 챗봇 유지, 보완 및 재제출 가능. 플랫폼 귀책으로 완료 불가 시 교체 결제 전액 환불. 이전 버전은 보존하며 복원 및 챗봇 삭제 기능은 P3.
 - 교체 승인 시 bot 락 아래 최신 운영 설정의 siteName/contactText/contactUrl/botName/color/welcomeMessage와 검수 후보 검색 설정을 병합하여 새 불변 setting revision 생성, 활성 지식과 함께 전환. 교체 제출의 사이트명·문의처는 검토 자료이며 최신 운영 표시값을 덮어쓰지 않는다. 최초 승인에는 제출값 사용. 검색 설정이 달라지면 재테스트 필수, 표시값만 변경되면 검색 테스트 유효. 질문 시작 스냅샷 유지.
 
-기존 RDS MySQL에 일치 기반 답변 캐시를 추가한다. 별도 DB 또는 Redis 불필요. 질문 원문 미저장, 질문 해시와 답변만 제한적 저장 허용. 최대 7일 보관, 자료·답변 관련 설정 변경 즉시 무효화. 챗봇 및 활성 지식 버전별 격리. 정상 캐시 답변도 1토큰 차감하며 권한·활성 상태·요청 제한·잔액 검사를 우회하지 않는다. 맥락에 독립적이고 개인정보가 없는 재사용 가능한 정상 답변만 캐싱한다. 새 대화의 독립적인 첫 질문 중 적합한 질문으로 제한한다. 맥락 의존 질문은 캐시 조회·저장 없이 RAG 처리한다. 재구성 질문 기반 및 의미 기반 캐싱은 P3. 개인정보 포함 답변 저장 방지, 해시 보호, 무효화 경합은 [상세설계서](./detailed-design_V2.md)에서 검토한다.
+기존 RDS MySQL에 일치 기반 답변 캐시를 추가한다. 별도 DB 또는 Redis 불필요. 질문 원문 미저장, 질문 해시와 답변만 제한적 저장 허용. 최대 7일 보관, 자료·답변 관련 설정 변경 즉시 무효화. 챗봇 및 활성 지식 버전별 격리. 정상 캐시 답변도 1토큰 차감하며 권한·활성 상태·요청 제한·잔액 검사를 우회하지 않는다. 맥락에 독립적이고 개인정보가 없는 재사용 가능한 정상 답변만 캐싱한다. 새 대화의 독립적인 첫 질문 중 적합한 질문으로 제한한다. 맥락 의존 질문은 캐시 조회·저장 없이 RAG 처리한다. 재구성 질문 기반 및 의미 기반 캐싱은 P3. 개인정보 포함 답변 저장 방지, 해시 보호, 무효화 경합은 [상세설계서](./detailed-design.md)에서 검토한다.
 
 ## 9. 토큰 API
 
-**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec_V2.md#28-토큰) · [업무 규칙 · 2.9 서비스 토큰](./business-rules_V1.md#29-서비스-토큰) · [상세설계서 · 10. 토큰 및 동시성 제어](./detailed-design_V2.md#10-토큰-및-동시성-제어)
+**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec.md#28-토큰) · [업무 규칙 · 2.9 서비스 토큰](./business-rules.md#29-서비스-토큰) · [상세설계서 · 10. 토큰 및 동시성 제어](./detailed-design.md#10-토큰-및-동시성-제어)
 
 ### API-06-09 — GET `/bots/{botId}/wallet`
 
@@ -994,7 +994,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | WalletView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-TOK-005](./functional-spec_V2.md#f-tok-005-잔액-및-거래-이력-p0) |
+| 기능 | [F-TOK-005](./functional-spec.md#f-tok-005-잔액-및-거래-이력-p0) |
 | 업무 규칙·완료 기준 | BR-TOK-02 · AC-29 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1007,7 +1007,7 @@
 | 요청 | cursor |
 | 응답 및 조건 | LedgerView 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-TOK-005](./functional-spec_V2.md#f-tok-005-잔액-및-거래-이력-p0) |
+| 기능 | [F-TOK-005](./functional-spec.md#f-tok-005-잔액-및-거래-이력-p0) |
 | 업무 규칙·완료 기준 | BR-TOK-02 · AC-29 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1022,7 +1022,7 @@
 
 ## 10. 환불 API
 
-**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec_V2.md#29-환불) · [업무 규칙 · 2.10 환불 및 정산](./business-rules_V1.md#210-환불-및-정산) · [상세설계서 · 11. 환불 및 정산](./detailed-design_V2.md#11-환불-및-정산)
+**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec.md#29-환불) · [업무 규칙 · 2.10 환불 및 정산](./business-rules.md#210-환불-및-정산) · [상세설계서 · 11. 환불 및 정산](./detailed-design.md#11-환불-및-정산)
 
 ### API-07-01 — POST `/payments/{paymentId}/refund-requests`
 
@@ -1032,7 +1032,7 @@
 | 요청 | reason |
 | 응답 및 조건 | RefundView; 유형 서버 결정; 정상 제작 완료 후 최초 제작비는 플랫폼 귀책 예외 심사만 허용 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-REF-001](./functional-spec_V2.md#f-ref-001-최초-제작-환불-신청-p0) / [F-REF-004](./functional-spec_V2.md#f-ref-004-일반-토큰-환불-p1) |
+| 기능 | [F-REF-001](./functional-spec.md#f-ref-001-최초-제작-환불-신청-p0) / [F-REF-004](./functional-spec.md#f-ref-004-일반-토큰-환불-p1) |
 | 업무 규칙·완료 기준 | BR-REF-01 · BR-REF-03 · BR-REF-06 · AC-47 · AC-64 · AC-47a · AC-64c · BR-REF-04 · AC-20 · AC-22 · AC-23b · AC-45 · AC-46 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1045,7 +1045,7 @@
 | 요청 | cursor,status,kind |
 | 응답 및 조건 | RefundView 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-REF-002](./functional-spec_V2.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
 | 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1058,7 +1058,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | RefundView,items |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-REF-002](./functional-spec_V2.md#f-ref-002-환불-승인pg-처리-공통-p0) / [F-REF-003](./functional-spec_V2.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0) |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) / [F-REF-003](./functional-spec.md#f-ref-003-최초-환불-및-예외-토큰-정산-p0) |
 | 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c · BR-REF-02 · AC-22 · AC-47 · AC-23a |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1071,7 +1071,7 @@
 | 요청 | {} |
 | 응답 및 조건 | RefundView; 승인 전 고객 신청 건만(미사용 토큰 및 제작 완료 후 플랫폼 귀책 예외 환불; 자동 등록 및 LATE_PAYMENT 제외) |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-REF-001](./functional-spec_V2.md#f-ref-001-최초-제작-환불-신청-p0) / [F-REF-004](./functional-spec_V2.md#f-ref-004-일반-토큰-환불-p1) |
+| 기능 | [F-REF-001](./functional-spec.md#f-ref-001-최초-제작-환불-신청-p0) / [F-REF-004](./functional-spec.md#f-ref-004-일반-토큰-환불-p1) |
 | 업무 규칙·완료 기준 | BR-REF-01 · BR-REF-03 · BR-REF-06 · AC-47 · AC-64 · AC-47a · AC-64c · BR-REF-04 · AC-20 · AC-22 · AC-23b · AC-45 · AC-46 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1084,7 +1084,7 @@
 | 요청 | {} |
 | 응답 및 조건 | RefundView (202); 승인만 기록, 실행은 정산 준비 후 별도 내부 선점; LATE_PAYMENT도 활성 운영자 승인 필수, 전액 환불 및 반려 불가 |
 | 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
-| 기능 | [F-REF-002](./functional-spec_V2.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
 | 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1097,7 +1097,7 @@
 | 요청 | reason |
 | 응답 및 조건 | RefundView; LATE_PAYMENT 반려 불가 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-REF-002](./functional-spec_V2.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
 | 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1110,7 +1110,7 @@
 | 요청 | {} |
 | 응답 및 조건 | RefundItemView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-REF-002](./functional-spec_V2.md#f-ref-002-환불-승인pg-처리-공통-p0) |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) |
 | 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1123,7 +1123,7 @@
 | 요청 | {} |
 | 응답 및 조건 | RefundItemView (202); 최초 제작·교체 귀책 및 LATE_PAYMENT 확정 실패만; 일반 토큰 환불 제외 |
 | 성공 상태 | 202 (원본에 미확정 표시가 있으면 보류) |
-| 기능 | [F-REF-002](./functional-spec_V2.md#f-ref-002-환불-승인pg-처리-공통-p0) / [F-REF-005](./functional-spec_V2.md#f-ref-005-교체-환불-p1) / [F-PAY-005](./functional-spec_V2.md#f-pay-005-지연-결제-복구-p0) |
+| 기능 | [F-REF-002](./functional-spec.md#f-ref-002-환불-승인pg-처리-공통-p0) / [F-REF-005](./functional-spec.md#f-ref-005-교체-환불-p1) / [F-PAY-005](./functional-spec.md#f-pay-005-지연-결제-복구-p0) |
 | 업무 규칙·완료 기준 | BR-REF-03 · BR-REF-04 · BR-REF-05 · BR-REF-06 · AC-46 · AC-64 · AC-47a · AC-63b · AC-64c · BR-REF-01 · AC-44 · BR-PAY-02 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1157,7 +1157,7 @@
 
 ## 11. 상담 REST API
 
-**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec_V2.md#210-상담) · [업무 규칙 · 2.11 실시간 채팅](./business-rules_V1.md#211-실시간-채팅)
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec.md#210-상담) · [업무 규칙 · 2.11 실시간 채팅](./business-rules.md#211-실시간-채팅)
 
 ### API-08-01 — GET `/support-rooms`
 
@@ -1167,7 +1167,7 @@
 | 요청 | cursor,type,status,limit; P1 search |
 | 응답 및 조건 | {items:RoomView[],nextCursor,hasMore}; 운영자 O13 유형별 limit=5, 최근 활동순 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-001](./functional-spec_V2.md#f-chat-001-상담방-목록입장-p0) / [F-CHAT-006](./functional-spec_V2.md#f-chat-006-이전-메시지검색-p1) |
+| 기능 | [F-CHAT-001](./functional-spec.md#f-chat-001-상담방-목록입장-p0) / [F-CHAT-006](./functional-spec.md#f-chat-006-이전-메시지검색-p1) |
 | 업무 규칙·완료 기준 | BR-CHAT-01 · AC-28 · BR-CHAT-03 · AC-50b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1180,7 +1180,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | RoomView,currentCard |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-001](./functional-spec_V2.md#f-chat-001-상담방-목록입장-p0) / [F-CHAT-004](./functional-spec_V2.md#f-chat-004-업무-카드-p0) |
+| 기능 | [F-CHAT-001](./functional-spec.md#f-chat-001-상담방-목록입장-p0) / [F-CHAT-004](./functional-spec.md#f-chat-004-업무-카드-p0) |
 | 업무 규칙·완료 기준 | BR-CHAT-01 · AC-28 · BR-CHAT-02 · AC-49 · AC-70 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1193,7 +1193,7 @@
 | 요청 | afterSeq(복구) 또는 beforeSeq(P1 이전),limit |
 | 응답 및 조건 | messages,hasMore |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-003](./functional-spec_V2.md#f-chat-003-재접속-복구-p0) / [F-CHAT-006](./functional-spec_V2.md#f-chat-006-이전-메시지검색-p1) |
+| 기능 | [F-CHAT-003](./functional-spec.md#f-chat-003-재접속-복구-p0) / [F-CHAT-006](./functional-spec.md#f-chat-006-이전-메시지검색-p1) |
 | 업무 규칙·완료 기준 | BR-CHAT-03 · AC-49 · AC-50a · AC-50b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1206,7 +1206,7 @@
 | 요청 | cursor |
 | 응답 및 조건 | 역할별 업무 이력 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-004](./functional-spec_V2.md#f-chat-004-업무-카드-p0) |
+| 기능 | [F-CHAT-004](./functional-spec.md#f-chat-004-업무-카드-p0) |
 | 업무 규칙·완료 기준 | BR-CHAT-02 · AC-49 · AC-70 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1253,7 +1253,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | 활성 운영자 id,name 목록 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-008](./functional-spec_V2.md#f-chat-008-담당-운영자-이관-p0) |
+| 기능 | [F-CHAT-008](./functional-spec.md#f-chat-008-담당-운영자-이관-p0) |
 | 업무 규칙·완료 기준 | BR-CHAT-01 · AC-70 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1266,7 +1266,7 @@
 | 요청 | targetAdminId,reason |
 | 응답 및 조건 | RoomView; 현재 담당자만 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-008](./functional-spec_V2.md#f-chat-008-담당-운영자-이관-p0) |
+| 기능 | [F-CHAT-008](./functional-spec.md#f-chat-008-담당-운영자-이관-p0) |
 | 업무 규칙·완료 기준 | BR-CHAT-01 · AC-70 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1279,7 +1279,7 @@
 | 요청 | targetAdminId,reason(필수) |
 | 응답 및 조건 | RoomView; 예외 복구 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-008](./functional-spec_V2.md#f-chat-008-담당-운영자-이관-p0) |
+| 기능 | [F-CHAT-008](./functional-spec.md#f-chat-008-담당-운영자-이관-p0) |
 | 업무 규칙·완료 기준 | BR-CHAT-01 · AC-70 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1292,7 +1292,7 @@
 | 요청 | {} |
 | 응답 및 조건 | RoomView |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-007](./functional-spec_V2.md#f-chat-007-일반-문의-생성종료-p1) |
+| 기능 | [F-CHAT-007](./functional-spec.md#f-chat-007-일반-문의-생성종료-p1) |
 | 업무 규칙·완료 기준 | BR-CHAT-02 · AC-50b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1305,7 +1305,7 @@
 | 요청 | {} |
 | 응답 및 조건 | RoomView; 일반 문의 현재 담당자만 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-007](./functional-spec_V2.md#f-chat-007-일반-문의-생성종료-p1) |
+| 기능 | [F-CHAT-007](./functional-spec.md#f-chat-007-일반-문의-생성종료-p1) |
 | 업무 규칙·완료 기준 | BR-CHAT-02 · AC-50b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1318,7 +1318,7 @@
 | 요청 | lastReadSeq |
 | 응답 및 조건 | readState |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-CHAT-005](./functional-spec_V2.md#f-chat-005-읽음미확인-수-p1) |
+| 기능 | [F-CHAT-005](./functional-spec.md#f-chat-005-읽음미확인-수-p1) |
 | 업무 규칙·완료 기준 | BR-CHAT-03 · AC-50b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1335,7 +1335,7 @@
 
 ## 12. WebSocket/STOMP 계약
 
-**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec_V2.md#210-상담) · [상세설계서 · 5. 상담 및 담당자 관리](./detailed-design_V2.md#5-상담-및-담당자-관리)
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec.md#210-상담) · [상세설계서 · 5. 상담 및 담당자 관리](./detailed-design.md#5-상담-및-담당자-관리)
 
 
 
@@ -1350,7 +1350,7 @@
 
 ## 13. 알림 및 통계 API
 
-**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec_V2.md#211-알림) · [업무 규칙 · 2.12 사이트 알림](./business-rules_V1.md#212-사이트-알림) · [상세설계서 · 13. 알림 및 통계](./detailed-design_V2.md#13-알림-및-통계) · [기능명세서 · 2.12 통계](./functional-spec_V2.md#212-통계) · [업무 규칙 · 2.13 대시보드 및 통계](./business-rules_V1.md#213-대시보드-및-통계)
+**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec.md#211-알림) · [업무 규칙 · 2.12 사이트 알림](./business-rules.md#212-사이트-알림) · [상세설계서 · 13. 알림 및 통계](./detailed-design.md#13-알림-및-통계) · [기능명세서 · 2.12 통계](./functional-spec.md#212-통계) · [업무 규칙 · 2.13 대시보드 및 통계](./business-rules.md#213-대시보드-및-통계)
 
 ### API-09-01 — GET `/notifications`
 
@@ -1360,7 +1360,7 @@
 | 요청 | cursor |
 | 응답 및 조건 | items,unreadCount |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-NOT-002](./functional-spec_V2.md#f-not-002-알림-목록폴링-p0) |
+| 기능 | [F-NOT-002](./functional-spec.md#f-not-002-알림-목록폴링-p0) |
 | 업무 규칙·완료 기준 | BR-NOT-01 · AC-57 · AC-57a |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1373,7 +1373,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | count (30초 폴링) |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-NOT-002](./functional-spec_V2.md#f-not-002-알림-목록폴링-p0) |
+| 기능 | [F-NOT-002](./functional-spec.md#f-not-002-알림-목록폴링-p0) |
 | 업무 규칙·완료 기준 | BR-NOT-01 · AC-57 · AC-57a |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1386,7 +1386,7 @@
 | 요청 | ids:[string] |
 | 응답 및 조건 | 204; 실제 열람한 본인 알림만 |
 | 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
-| 기능 | [F-NOT-002](./functional-spec_V2.md#f-not-002-알림-목록폴링-p0) |
+| 기능 | [F-NOT-002](./functional-spec.md#f-not-002-알림-목록폴링-p0) |
 | 업무 규칙·완료 기준 | BR-NOT-01 · AC-57 · AC-57a |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1399,7 +1399,7 @@
 | 요청 | {} |
 | 응답 및 조건 | 204 |
 | 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
-| 기능 | [F-NOT-003](./functional-spec_V2.md#f-not-003-전체-알림읽음이동-p1) |
+| 기능 | [F-NOT-003](./functional-spec.md#f-not-003-전체-알림읽음이동-p1) |
 | 업무 규칙·완료 기준 | BR-NOT-01 · AC-51 · AC-57b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1412,7 +1412,7 @@
 | 요청 | {} |
 | 응답 및 조건 | 204 |
 | 성공 상태 | 204 (조건 충돌 시 오류 계약 적용) |
-| 기능 | [F-NOT-003](./functional-spec_V2.md#f-not-003-전체-알림읽음이동-p1) |
+| 기능 | [F-NOT-003](./functional-spec.md#f-not-003-전체-알림읽음이동-p1) |
 | 업무 규칙·완료 기준 | BR-NOT-01 · AC-51 · AC-57b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1425,7 +1425,7 @@
 | 요청 | 없음 |
 | 응답 및 조건 | counts,workItems |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-STAT-001](./functional-spec_V2.md#f-stat-001-운영자-대기-업무-p0) |
+| 기능 | [F-STAT-001](./functional-spec.md#f-stat-001-운영자-대기-업무-p0) |
 | 업무 규칙·완료 기준 | BR-APP-01 · AC-57 · AC-65 · AC-57a |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1438,7 +1438,7 @@
 | 요청 | botId(선택),period |
 | 응답 및 조건 | bots,ongoingJobs,dailyUsage,outcomes |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-STAT-003](./functional-spec_V2.md#f-stat-003-클라이언트-대시보드-p1) |
+| 기능 | [F-STAT-003](./functional-spec.md#f-stat-003-클라이언트-대시보드-p1) |
 | 업무 규칙·완료 기준 | BR-STAT-01 · BR-STAT-02 · AC-29 · AC-30 · AC-57b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1451,7 +1451,7 @@
 | 요청 | period,granularity(day/week/month) |
 | 응답 및 조건 | members,bots,payments,refunds,top10,outcomes,usageSeries[{startDate,tokens}] |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-STAT-004](./functional-spec_V2.md#f-stat-004-운영자-대시보드-p1) |
+| 기능 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
 | 업무 규칙·완료 기준 | BR-STAT-01 · BR-STAT-02 · AC-29 · AC-30 · AC-57b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1464,7 +1464,7 @@
 | 요청 | cursor,limit |
 | 응답 및 조건 | items[{id,name,status}],nextCursor,hasMore |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-STAT-004](./functional-spec_V2.md#f-stat-004-운영자-대시보드-p1) |
+| 기능 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
 | 업무 규칙·완료 기준 | BR-STAT-01 · BR-STAT-02 · AC-29 · AC-30 · AC-57b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1477,7 +1477,7 @@
 | 요청 | cursor,limit |
 | 응답 및 조건 | items[{id,name,status,workspaceId,usedTokens}],nextCursor,hasMore |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
-| 기능 | [F-STAT-004](./functional-spec_V2.md#f-stat-004-운영자-대시보드-p1) |
+| 기능 | [F-STAT-004](./functional-spec.md#f-stat-004-운영자-대시보드-p1) |
 | 업무 규칙·완료 기준 | BR-STAT-01 · BR-STAT-02 · AC-29 · AC-30 · AC-57b |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
@@ -1495,7 +1495,7 @@
 - 알림 확인 처리 (P0): 알림 목록을 실제 열람하면 화면에 조회된 본인 알림만 확인 처리한다. 백그라운드 폴링은 확인 처리하지 않는다. P1 개별·전체 읽음 및 이동 유지. 지연 결제 운영자 알림도 P0이다.
 - P0: 클라이언트 챗봇 관리 목록, 운영자 처리 대기 업무 현황 및 제작 작업 목록·상세(자료·견적·결제·생성·검수·이력 조회), 결제 상세 및 대기 업무 클릭 시 필터 목록 이동. P1: 클라이언트 전체 챗봇·진행 작업, 개별 챗봇 잔액·예약량·일별 사용량·답변 결과 분포(최근 30일). 운영자 회원·챗봇 현황, 결제·환불 통계, 토큰 사용량 상위 10개, 오늘/최근 7일/최근 30일/이번 달 선택.
 
-운영자 사이드 메뉴는 대시보드(O01), 환불(O08), 문의(O13), 제작(O02), 공지(O16) 5개만 노출한다(공지는 2026-12-15 추가, O17은 O16 내부 화면). [화면설계서](./screens_V1.md) 기준 O03/O05/O06/O07은 선택한 제작 작업 내부 화면, O04/O12는 문의 상세 채팅방, O09는 환불 상세, O10/O11은 대시보드 하위 화면이다. O12 일반 문의 채팅 및 O11 상세 통계는 P1. O13 제작 문의는 P0, 일반 문의 영역은 P1. 기존 상담 업무 카드와 제작 상세 양쪽에서 동일 권한·상태 검증으로 업무 조작 가능하며 기존 API를 재사용한다.
+운영자 사이드 메뉴는 대시보드(O01), 환불(O08), 문의(O13), 제작(O02), 공지(O16) 5개만 노출한다(공지는 2026-12-15 추가, O17은 O16 내부 화면). [화면설계서](./screens.md) 기준 O03/O05/O06/O07은 선택한 제작 작업 내부 화면, O04/O12는 문의 상세 채팅방, O09는 환불 상세, O10/O11은 대시보드 하위 화면이다. O12 일반 문의 채팅 및 O11 상세 통계는 P1. O13 제작 문의는 P0, 일반 문의 영역은 P1. 기존 상담 업무 카드와 제작 상세 양쪽에서 동일 권한·상태 검증으로 업무 조작 가능하며 기존 API를 재사용한다.
 
 문의 목록은 제작/일반 각각 5개씩 독립 서버 페이지네이션(이전/다음 커서, 현재 페이지 표시)을 적용한다. 최근 메시지 시각 내림차순, 메시지 없는 방은 생성 시각, 동률은 방 ID 내림차순. 유형별 커서 이력 및 필터를 분리하고 채팅방 복귀 시 유지한다. 목록 실시간 이벤트 또는 재진입 시 첫 페이지 갱신, 이전 페이지는 현재 목록을 유지하고 새로고침 안내; 메시지·읽음 상태는 표시된 방만 갱신하며 중복 제거한다. 채팅방 내부 메시지 페이지네이션과 별개다.
 
@@ -1603,7 +1603,7 @@ PG 금액 불일치 등은 내부 대조 기록 및 안전한 오류로 처리, 
 
 ## 16. 기능·화면·업무 규칙 추적
 
-**관련 문서** · [PRD · 5. 완료 기준](./prd_V3.md#5-완료-기준) · [상세설계서 · 17. 테스트 및 기능 추적](./detailed-design_V2.md#17-테스트-및-기능-추적) · [ERD · 11. 기능 추적 및 검증](./erd_V2.md#11-기능-추적-및-검증)
+**관련 문서** · [PRD · 5. 완료 기준](./prd.md#5-완료-기준) · [상세설계서 · 17. 테스트 및 기능 추적](./detailed-design.md#17-테스트-및-기능-추적) · [ERD · 11. 기능 추적 및 검증](./erd.md#11-기능-추적-및-검증)
 
 | 기능 그룹 | API 절 | 화면 | 핵심 테스트 |
 |---|---|---|---|
@@ -1627,16 +1627,16 @@ P0 먼저 구현, P1/P2는 기능 플래그/미등록 경로로 분리. 내부 �
 ### 미확정 및 검증 항목
 
 - 멀티 턴 최근 5쌍·React 임시 저장·초기화 방식은 확정. 연속 질문 품질, 재구성 실패 대응, 추가 AI 비용·전체 응답 지연 및 작업량 검증 필요. 기존 자동 검색 테스트 유지, P0 연속 질문 평가 필수.
-- C-01 확정 (2026-12-07, #12): 답변 `claude-haiku-5-5`(Anthropic), 임베딩 `voyage-4`(Voyage AI), 운영 클라이언트 구현 완료. C-10 근거 임계값 0.35 적용(#193). C-12 JWT는 보안정책 부록으로 결정. 근거·데이터 정책은 [PRD 9장](./prd_V3.md#9-미확정-사항-및-기술-검증-항목).
+- C-01 확정 (2026-12-07, #12): 답변 `claude-haiku-5-5`(Anthropic), 임베딩 `voyage-4`(Voyage AI), 운영 클라이언트 구현 완료. C-10 근거 임계값 0.35 적용(#193). C-12 JWT는 보안정책 부록으로 결정. 근거·데이터 정책은 [PRD 9장](./prd.md#9-미확정-사항-및-기술-검증-항목).
 - **C-04 확정 (2026-12-08, #23):** EC2는 t4g.small(2 vCPU·2GiB, 시드니 ap-southeast-2, Ubuntu 24.04 LTS Arm64, CPU 크레딧 standard, `-Xmx1g` + 스왑 2GB)로 시작한다. M2(12/12) 직후와 기본 기능 완성 후(12/21~22) 두 차례 측정해 부족하면 4GiB로 한 단계 상향할 수 있다.
-- 실제 AI 비용·한도(C-02, PoC 1차 확인), EC2 성능 측정(C-04 상향 판단). 기술 버전은 [기술 스택](./tech-stack_V2.md) 1장으로 고정됨.
+- 실제 AI 비용·한도(C-02, PoC 1차 확인), EC2 성능 측정(C-04 상향 판단). 기술 버전은 [기술 스택](./tech-stack.md) 1장으로 고정됨.
 - 포트원 실제 PG 채널, 카드/간편결제 및 부분 취소 검증, 상용 환불·개인정보 법적 적합성. 임시 상품 가격은 확정 판매가가 아님.
 - 결제 유효시간 30분, 예약 정리 및 항목별 환불 정책은 확정. 늦은 PG 성공, 실제 부분 취소 복구, 법정 보존 및 캐시 개인정보 검증은 남음.
-- 운영자 사전 등록, 담당자 종료·읽음 기준, [ERD](./erd_V2.md) 및 [API 명세서](./api_V2.md) 계약은 승인됨. 실제 구현 검증은 남음.
+- 운영자 사전 등록, 담당자 종료·읽음 기준, [ERD](./erd.md) 및 [API 명세서](./api.md) 계약은 승인됨. 실제 구현 검증은 남음.
 - 일정 및 담당자별 작업량, P1 착수 시점 팀 승인 필요.
-- [기술 스택 문서](./tech-stack_V2.md)는 2026-12-14 실제 세팅 기준으로 개정(v2). 환불·교체·캐시 관련 AC 참조 개정은 남음.
-- C-01(AI 제공자·모델), C-04(EC2 사양), C-10(근거 임계값), C-12(JWT)는 확정·적용, C-03(기술 버전)은 사실상 확정([PRD 9장](./prd_V3.md#9-미확정-사항-및-기술-검증-항목)). C-02, C-05~C-09, C-11, C-13~C-16 미확정: 비용·한도·한국어 품질, PG 수동 승인 지원, PG 채널·결제수단, 부분 환불·복구, 제작 가격, 토큰 판매가, 질문 재구성 실패, 질문 키 보존 기간, 개인정보·법률, 캐시 개인정보·경합, 일정. 기술 검증 또는 팀 승인 후 확정한다.
-- 업무 카드 이력(API-08-04): `work_events.event_key`의 이벤트별 생성·중복 처리 규칙(동일 조작 재시도는 중복 이력 없음, 별개 재제출은 각각 기록)과 기존 `(job_id, id)` 인덱스에서 `createdAt DESC, id DESC` 페이지 분할 쿼리의 실행 계획 확인이 남음. 상세는 [ERD 12장](./erd_V2.md#12-미결정-사항-및-기술-검증).
+- [기술 스택 문서](./tech-stack.md)는 2026-12-14 실제 세팅 기준으로 개정(v2). 환불·교체·캐시 관련 AC 참조 개정은 남음.
+- C-01(AI 제공자·모델), C-04(EC2 사양), C-10(근거 임계값), C-12(JWT)는 확정·적용, C-03(기술 버전)은 사실상 확정([PRD 9장](./prd.md#9-미확정-사항-및-기술-검증-항목)). C-02, C-05~C-09, C-11, C-13~C-16 미확정: 비용·한도·한국어 품질, PG 수동 승인 지원, PG 채널·결제수단, 부분 환불·복구, 제작 가격, 토큰 판매가, 질문 재구성 실패, 질문 키 보존 기간, 개인정보·법률, 캐시 개인정보·경합, 일정. 기술 검증 또는 팀 승인 후 확정한다.
+- 업무 카드 이력(API-08-04): `work_events.event_key`의 이벤트별 생성·중복 처리 규칙(동일 조작 재시도는 중복 이력 없음, 별개 재제출은 각각 기록)과 기존 `(job_id, id)` 인덱스에서 `createdAt DESC, id DESC` 페이지 분할 쿼리의 실행 계획 확인이 남음. 상세는 [ERD 12장](./erd.md#12-미결정-사항-및-기술-검증).
 
 
 JWT 회의 항목은 보안정책 부록으로 결정됐고 1차 구현은 부록 B 참조(회전·폐기 P1 #66). `/auth/csrf`는 만들지 않고 `XSRF-TOKEN` 쿠키로 대체했다(폐기 후보). C-10 근거 임계값은 dense 최고 코사인 0.35로 적용(#193, [검색 평가 결과](search-eval-results.md)). PG 실제 필드, context/body 상한, 오류 부가 필드 위치 및 개별 성공 상태는 구현 전 검토. 도메인 수정은 기존 POST/DELETE 조합의 적합성 및 별도 수정 API 필요 여부 검토(신규 경로 미확정).
@@ -1662,7 +1662,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 - **API-02-06** · 기존 `POST /auth/logout`은 해당 요청과 일치하는 현재 인증을 폐기하고 Refresh 쿠키를 만료시킨다. 정상 응답은 기존 `204`다. 쿠키로 인증하는 요청에는 CSRF 방어를 적용한다.
 - 관리 HTTP 요청과 `/ws`의 STOMP CONNECT 프레임은 `Authorization: Bearer <accessToken>`을 사용한다. 폐기되거나 만료된 인증의 연결은 종료하며, 새 Access Token으로 재연결할 수 있다. 기존 화면·목적지·권한·누락 조회 계약을 따른다.
 
-[JWT 적용 기준](./security-policy_V2.md#부록-jwt-인증-적용-기준)
+[JWT 적용 기준](./security-policy.md#부록-jwt-인증-적용-기준)
 
 ---
 
@@ -1776,7 +1776,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 
 ## 부록 C. 게시판 API 설계 (2026-12-15)
 
-**관련 문서** · [PRD · 3.12 게시판](./prd_V3.md#312-게시판-공지-p0-이벤트-p2) · [기능명세서 · 2.15 게시판](./functional-spec_V2.md#215-게시판) · [업무 규칙 · 2.17 게시판](./business-rules_V1.md#217-게시판) · [ERD · 4.35 게시판 설계](./erd_V2.md#435-게시판-설계) · [상세설계서 · 부록 C. 게시판 설계](./detailed-design_V2.md#부록-c-게시판-설계-2026-12-15)
+**관련 문서** · [PRD · 3.12 게시판](./prd.md#312-게시판-공지-p0-이벤트-p2) · [기능명세서 · 2.15 게시판](./functional-spec.md#215-게시판) · [업무 규칙 · 2.17 게시판](./business-rules.md#217-게시판) · [ERD · 4.35 게시판 설계](./erd.md#435-게시판-설계) · [상세설계서 · 부록 C. 게시판 설계](./detailed-design.md#부록-c-게시판-설계-2026-12-15)
 
 > 구현 전 설계다. 공지는 P0로 12/18 이전 구현·시연 범위이고 이벤트는 P2이다. 3장 구현 열은 구현하면서 ✅로 바꾼다. 경로는 다른 API처럼 `/api/v1` 아래이다.
 
@@ -1790,7 +1790,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 요청 | category(선택, 기본 `NOTICE`), cursor |
 | 응답 및 조건 | items:[BoardPostSummary], nextCursor. 게시 상태 글만, 최신순 |
 | 성공 상태 | 200 |
-| 기능 | [F-BRD-001](./functional-spec_V2.md#f-brd-001-공지-목록상세-조회-p0) |
+| 기능 | [F-BRD-001](./functional-spec.md#f-brd-001-공지-목록상세-조회-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-02 · AC-71 |
 
 ### API-10-02 — GET `/board/posts/{postId}`
@@ -1801,7 +1801,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 요청 | 없음 |
 | 응답 및 조건 | BoardPostDetail. 삭제되었거나 없는 글은 404 `RESOURCE_NOT_FOUND` |
 | 성공 상태 | 200 |
-| 기능 | [F-BRD-001](./functional-spec_V2.md#f-brd-001-공지-목록상세-조회-p0) |
+| 기능 | [F-BRD-001](./functional-spec.md#f-brd-001-공지-목록상세-조회-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-02 · AC-71 |
 
 ### API-10-03 — POST `/admin/board/posts`
@@ -1812,7 +1812,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 요청 | category(P0는 `NOTICE`만), title(100자 이하), content(5,000자 이하, 일반 텍스트), commentsEnabled(선택, 기본 true) |
 | 응답 및 조건 | BoardPostDetail. 입력 오류 400 `VALIDATION_FAILED`(분류가 `NOTICE`가 아닌 경우 포함) |
 | 성공 상태 | 201 |
-| 기능 | [F-BRD-002](./functional-spec_V2.md#f-brd-002-공지-작성수정삭제-p0), [F-BRD-004](./functional-spec_V2.md#f-brd-004-글별-댓글-허용-설정-p0) |
+| 기능 | [F-BRD-002](./functional-spec.md#f-brd-002-공지-작성수정삭제-p0), [F-BRD-004](./functional-spec.md#f-brd-004-글별-댓글-허용-설정-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-01 · BR-BRD-04 · AC-71 · AC-72 · AC-73 · AC-75 |
 
 ### API-10-04 — PUT `/admin/board/posts/{postId}`
@@ -1823,7 +1823,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 요청 | title, content, commentsEnabled (분류는 바꾸지 않는다) |
 | 응답 및 조건 | BoardPostDetail. 삭제되었거나 없는 글은 404 |
 | 성공 상태 | 200 |
-| 기능 | [F-BRD-002](./functional-spec_V2.md#f-brd-002-공지-작성수정삭제-p0), [F-BRD-004](./functional-spec_V2.md#f-brd-004-글별-댓글-허용-설정-p0) |
+| 기능 | [F-BRD-002](./functional-spec.md#f-brd-002-공지-작성수정삭제-p0), [F-BRD-004](./functional-spec.md#f-brd-004-글별-댓글-허용-설정-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-01 · BR-BRD-04 · AC-72 · AC-73 · AC-75 |
 
 ### API-10-05 — DELETE `/admin/board/posts/{postId}`
@@ -1834,7 +1834,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 요청 | 없음 |
 | 응답 및 조건 | 204. 상태만 `DELETED`로 바꾸는 소프트 삭제. 이미 삭제되었거나 없는 글은 404 |
 | 성공 상태 | 204 |
-| 기능 | [F-BRD-002](./functional-spec_V2.md#f-brd-002-공지-작성수정삭제-p0) |
+| 기능 | [F-BRD-002](./functional-spec.md#f-brd-002-공지-작성수정삭제-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-01 · AC-71 · AC-72 |
 
 ### API-10-06 — GET `/board/posts/{postId}/comments`
@@ -1845,7 +1845,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 요청 | cursor |
 | 응답 및 조건 | items:[BoardCommentView], nextCursor. 보이는 댓글만, 오래된 순. 댓글 비허용 글도 읽을 수 있다. 삭제되었거나 없는 글은 404 |
 | 성공 상태 | 200 |
-| 기능 | [F-BRD-003](./functional-spec_V2.md#f-brd-003-댓글-작성삭제-p0) |
+| 기능 | [F-BRD-003](./functional-spec.md#f-brd-003-댓글-작성삭제-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-03 · AC-73 · AC-74 |
 
 ### API-10-07 — POST `/board/posts/{postId}/comments`
@@ -1856,7 +1856,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 요청 | content(500자 이하, 일반 텍스트) |
 | 응답 및 조건 | BoardCommentView. 댓글 비허용 글은 409 `COMMENTS_DISABLED`, 연속 작성 초과는 429 `RATE_LIMITED`(분당 5건 — 안), 입력 오류 400 |
 | 성공 상태 | 201 |
-| 기능 | [F-BRD-003](./functional-spec_V2.md#f-brd-003-댓글-작성삭제-p0) |
+| 기능 | [F-BRD-003](./functional-spec.md#f-brd-003-댓글-작성삭제-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-03 · AC-73 · AC-74 · AC-75 |
 
 ### API-10-08 — DELETE `/board/comments/{commentId}`
@@ -1867,7 +1867,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 | 요청 | 없음 |
 | 응답 및 조건 | 204. 상태만 `DELETED`로 바꾸는 소프트 삭제. 타인 댓글을 삭제하려는 클라이언트는 403 `FORBIDDEN`, 이미 삭제되었거나 없는 댓글은 404 |
 | 성공 상태 | 204 |
-| 기능 | [F-BRD-003](./functional-spec_V2.md#f-brd-003-댓글-작성삭제-p0) |
+| 기능 | [F-BRD-003](./functional-spec.md#f-brd-003-댓글-작성삭제-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-03 · AC-74 |
 
 ### C.1 DTO

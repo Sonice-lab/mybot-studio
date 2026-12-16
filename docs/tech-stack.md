@@ -3,7 +3,7 @@
 | 항목 | 내용 |
 |---|---|
 | 문서 역할 | **어떻게 만드는가** (기술, 구현 방식, 인프라) |
-| 짝 문서 | `docs/prd_V3.md` — **무엇을 만드는가** (기능, 인수 기준, 범위) |
+| 짝 문서 | `docs/prd.md` — **무엇을 만드는가** (기능, 인수 기준, 범위) |
 | 작성일 | 2026-12-01 / 개정 v2 2026-12-14 (dev 코드·설정 대조) / 2026-12-15 검색 인덱스 개선 설계 메모 |
 | 원칙 | 팀이 배운 스택으로 할 수 있는 부분은 **직접 구현**하고, 외부 라이브러리·서비스는 꼭 필요한 곳에만 씁니다 |
 
@@ -13,7 +13,7 @@
 
 ## 1. 한눈에 보기
 
-**관련 문서** · [PRD · 7. 기술 스택 및 개발 일정](./prd_V3.md#7-기술-스택-및-개발-일정) · [시스템 아키텍처 · 3. 기술 스택](./architecture_V2.md#3-기술-스택)
+**관련 문서** · [PRD · 7. 기술 스택 및 개발 일정](./prd.md#7-기술-스택-및-개발-일정) · [시스템 아키텍처 · 3. 기술 스택](./architecture.md#3-기술-스택)
 
 | 영역 | 기술 |
 |---|---|
@@ -90,7 +90,7 @@
 | PDF 파싱 | Apache PDFBox 3.0.8 | 텍스트 추출은 직접 구현할 수 없어 라이브러리 사용 |
 | 파일 저장 | AWS SDK for Java v2 (S3) 2.59.16 (BOM) | `FileStorage` 인터페이스 뒤에 둠 |
 | 시간 | `java.time.Clock` 빈 | 만료·주기 작업을 테스트에서 고정 시각으로 검증 |
-| 선택 | Lombok (사용 중) | springdoc-openapi(Swagger UI)는 **도입하지 않음** — API 계약은 `docs/api_V2.md` |
+| 선택 | Lombok (사용 중) | springdoc-openapi(Swagger UI)는 **도입하지 않음** — API 계약은 `docs/api.md` |
 
 ### 3.2 기능별 구현 방식
 
@@ -115,7 +115,7 @@
 
 ### 3.3 보안
 
-**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy_V2.md#4-jwt-인증-및-http-보안) · [시스템 아키텍처 · 5. 인증 및 보안 구조](./architecture_V2.md#5-인증-및-보안-구조) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions_V2.md#12-보안-및-배포-규칙)
+**관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy.md#4-jwt-인증-및-http-보안) · [시스템 아키텍처 · 5. 인증 및 보안 구조](./architecture.md#5-인증-및-보안-구조) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions.md#12-보안-및-배포-규칙)
 
 | 항목 | 방식 |
 |---|---|
@@ -147,7 +147,7 @@
 
 ## 4. 데이터베이스
 
-**관련 문서** · [ERD · 10. Flyway 및 마이그레이션](./erd_V2.md#10-flyway-및-마이그레이션) · [개발 컨벤션 · 7. DB 및 개발 환경](./conventions_V2.md#7-db-및-개발-환경)
+**관련 문서** · [ERD · 10. Flyway 및 마이그레이션](./erd.md#10-flyway-및-마이그레이션) · [개발 컨벤션 · 7. DB 및 개발 환경](./conventions.md#7-db-및-개발-환경)
 
 ### 4.1 환경별 DB
 
@@ -203,7 +203,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 
 ## 5. 파일 저장 (S3)과 base64 미사용 설계
 
-**관련 문서** · [시스템 아키텍처 · 7.1 파일 및 검색 구성](./architecture_V2.md#71-파일-및-검색-구성) · [상세설계서 · 8. 검색 및 답변 생성 알고리즘](./detailed-design_V2.md#8-검색-및-답변-생성-알고리즘)
+**관련 문서** · [시스템 아키텍처 · 7.1 파일 및 검색 구성](./architecture.md#71-파일-및-검색-구성) · [상세설계서 · 8. 검색 및 답변 생성 알고리즘](./detailed-design.md#8-검색-및-답변-생성-알고리즘)
 
 ### 5.1 원칙
 
@@ -283,7 +283,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 
 ## 6. 프론트엔드
 
-**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens_V1.md#2-공통-레이아웃-및-ui-규칙) · [상세설계서 · 15. 프론트엔드 상세 구현](./detailed-design_V2.md#15-프론트엔드-상세-구현) · [개발 컨벤션 · 5. 프론트엔드 개발 규칙](./conventions_V2.md#5-프론트엔드-개발-규칙)
+**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [상세설계서 · 15. 프론트엔드 상세 구현](./detailed-design.md#15-프론트엔드-상세-구현) · [개발 컨벤션 · 5. 프론트엔드 개발 규칙](./conventions.md#5-프론트엔드-개발-규칙)
 
 | 항목 | 기술 | 비고 |
 |---|---|---|
@@ -305,7 +305,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 | 항목 | 후보 | 확인할 것 |
 |---|---|---|
 | AI 모델 — 답변 | **확정(#12):** Anthropic `claude-haiku-5-5` | 키 `ANTHROPIC_API_KEY`. API 데이터는 학습 미사용·30일 내 삭제. 구현: Messages API, `anthropic-version: 2026-10-21`, `effort: low`, `max_tokens 2048`, 30초 제한·재시도 없음 |
-| AI 모델 — 임베딩 | **확정(#12):** Voyage AI `voyage-4` (Claude는 임베딩 API가 없어 Anthropic 권장 업체 사용) | 키 `VOYAGE_API_KEY`(`.env.example`에 추가됨). 기본값이 학습 사용이라 실제 고객 자료 전 opt-out (데이터 정책은 [PRD 9장](./prd_V3.md#9-미확정-사항-및-기술-검증-항목)) |
+| AI 모델 — 임베딩 | **확정(#12):** Voyage AI `voyage-4` (Claude는 임베딩 API가 없어 Anthropic 권장 업체 사용) | 키 `VOYAGE_API_KEY`(`.env.example`에 추가됨). 기본값이 학습 사용이라 실제 고객 자료 전 opt-out (데이터 정책은 [PRD 9장](./prd.md#9-미확정-사항-및-기술-검증-항목)) |
 | PG | 포트원 V2 테스트 모드 | 웹훅 수신에 HTTPS 공개 주소 필요 → **첫 주에 도메인·HTTPS 배포를 먼저 열어 둠**. 로컬에서는 Fake 웹훅 호출(테스트 코드·HTTP 파일)로 대신함 |
 | 로그인 | 구글 OAuth (Google Cloud 콘솔의 OAuth 클라이언트) | 현재 로컬(`localhost`)·운영(`mybot-studio.duckdns.org`) 리디렉션 주소를 같은 클라이언트에 등록한 상태. **운영용 클라이언트 분리 여부: 미확인** |
 | 도메인·인증서 | **확정(#23):** `mybot-studio.duckdns.org`(DuckDNS 무료) + 테스트 고객사 하위 주소 `shop-a`·`shop-b`·`shop-c` + 가상 운영기관 `agency`, Let's Encrypt(certbot) 인증서 1장에 주소 5개 | PG 웹훅, STOMP(wss), 외부 사이트 위젯에 HTTPS 필요. 예시 페이지는 `infra/web/shops/*` |
@@ -331,7 +331,7 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 
 ## 9. 배포·운영
 
-**관련 문서** · [시스템 아키텍처 · 10. 개발 및 배포 환경](./architecture_V2.md#10-개발-및-배포-환경) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions_V2.md#12-보안-및-배포-규칙)
+**관련 문서** · [시스템 아키텍처 · 10. 개발 및 배포 환경](./architecture.md#10-개발-및-배포-환경) · [개발 컨벤션 · 12. 보안 및 배포 규칙](./conventions.md#12-보안-및-배포-규칙)
 
 | 항목 | 기술 |
 |---|---|
@@ -394,6 +394,6 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 | 7 | 뼈대 PR(#10) 리뷰: 로컬·테스트 DB를 MySQL 8.4 하나로 통일하자 (1번 재검토) | **채택 (2026-12-02).** H2 삭제. 로컬은 Docker Compose MySQL(`local`), 테스트는 Testcontainers MySQL | Flyway `db/migration` 한 곳, Docker Desktop 필수 (§4) |
 | 8 | PRD v0.4가 이메일 발송을 제외하고 구글 로그인을 넣었다 | **채택 (2026-12-02).** 메일(SMTP) 삭제, 구글 OAuth 사용 | 알림은 사이트 알림만 (AC-2, 27, §3.2) |
 | 9 | 구글 OAuth와 함께 쓸 인증 방식 | **채택 (2026-12-02).** 세션 대신 Spring Security + JWT | 토큰 저장 위치, CSRF, 로컬 `.env` 읽는 방법은 로그인 담당자가 결정 (§3.3) |
-| 10 | #23 배포 설계 (12/7 회의 제안) | **채택 (2026-12-08).** EC2 t4g.small(측정 후 4GiB 상향), DuckDNS 도메인, arm64·amd64 이미지, `-rc` 태그 시험 배포, 헬스체크 실패 시 자동 복귀 | §7, §9. 상세 절차는 배포 가이드(`docs/deploy_V1.md`) |
+| 10 | #23 배포 설계 (12/7 회의 제안) | **채택 (2026-12-08).** EC2 t4g.small(측정 후 4GiB 상향), DuckDNS 도메인, arm64·amd64 이미지, `-rc` 태그 시험 배포, 헬스체크 실패 시 자동 복귀 | §7, §9. 상세 절차는 배포 가이드(`docs/deploy.md`) |
 | 11 | 구현 중 확정된 세팅 (2026-12-14 dev 대조) | **반영.** Spring Boot 4.1.3·Gradle 9.9.3·Node 26 등 버전 고정, JWT 보관·CSRF(#10), 공통 패키지 `global`, Lombok 사용·springdoc 미도입, TanStack Query·axios 미도입, Spotless·pre-commit 미도입(`.editorconfig`+ESLint/Prettier), 리전 시드니, 근거 임계값 0.35(#193) | §1, §3, §6, §9. 바뀐 결정이 생기면 이 표에 행을 추가 |
-| 12 | 검색 인덱스 개선 (2026-12-15, P2 설계) | **설계.** 새 기술을 들이지 않고 지금 구성(MySQL FULLTEXT ngram + 직접 구현 하이브리드)에서 개선한다. 개선 전후는 `SearchEvalTest`로 비교한다. Elasticsearch 등은 도입하지 않는다 | §4 검색, [F-OPS-008](./functional-spec_V2.md#f-ops-008-검색-인덱스-개선-p2) |
+| 12 | 검색 인덱스 개선 (2026-12-15, P2 설계) | **설계.** 새 기술을 들이지 않고 지금 구성(MySQL FULLTEXT ngram + 직접 구현 하이브리드)에서 개선한다. 개선 전후는 `SearchEvalTest`로 비교한다. Elasticsearch 등은 도입하지 않는다 | §4 검색, [F-OPS-008](./functional-spec.md#f-ops-008-검색-인덱스-개선-p2) |

@@ -6,7 +6,7 @@
 
 ## 1. 구현 원칙 및 공통 계약
 
-단일 Spring Boot 애플리케이션, React/Vite/TS, MySQL 8.4, S3, PortOne, AI REST 연동. Java 21, Spring Boot 4.1.3(버전은 [기술 스택](./tech-stack_V2.md) 기준으로 고정). Redis/MQ/별도 벡터 DB/Spring AI 추가 없음.
+단일 Spring Boot 애플리케이션, React/Vite/TS, MySQL 8.4, S3, PortOne, AI REST 연동. Java 21, Spring Boot 4.1.3(버전은 [기술 스택](./tech-stack.md) 기준으로 고정). Redis/MQ/별도 벡터 DB/Spring AI 추가 없음.
 
 구현된 패키지 구조 (`com.ragdesk.platform`, 2026-12-14 dev). 제안의 `common`은 `global`로, `payment/pg`는 `global/external/payment`로, `knowledge/{extract,search,ai}`는 `knowledge/{pdf,chunk,embedding}` + `knowledge/service` + `global/external/ai`로 정리됐다.
 
@@ -44,7 +44,7 @@ Controller는 DTO 검증/Principal/응답 변환만 담당. Service는 업무 �
 
 ## 2. 모듈 구조 및 서비스 의존성
 
-**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd_V3.md#8-주요-데이터-개념) · [시스템 아키텍처 · 4. 업무 모듈 설계](./architecture_V2.md#4-업무-모듈-설계) · [개발 컨벤션 · 2. 저장소 및 폴더 구조](./conventions_V2.md#2-저장소-및-폴더-구조)
+**관련 문서** · [PRD · 8. 주요 데이터 개념](./prd.md#8-주요-데이터-개념) · [시스템 아키텍처 · 4. 업무 모듈 설계](./architecture.md#4-업무-모듈-설계) · [개발 컨벤션 · 2. 저장소 및 폴더 구조](./conventions.md#2-저장소-및-폴더-구조)
 
 ### 모듈 계약 및 구현 순서
 
@@ -80,7 +80,7 @@ Controller는 DTO 검증/Principal/응답 변환만 담당. Service는 업무 �
 
 ## 3. 인증·인가 및 회원 관리
 
-**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec_V2.md#21-계정) · [API 명세서 · 4. 계정 및 인증 API](api_V2.md#4-계정-및-인증-api) · [보안 정책 · 3. 계정 및 인증 (계정 식별 및 인증)](./security-policy_V2.md#3-계정-및-인증-계정-식별-및-인증)
+**관련 문서** · [기능명세서 · 2.1 계정](./functional-spec.md#21-계정) · [API 명세서 · 4. 계정 및 인증 API](api.md#4-계정-및-인증-api) · [보안 정책 · 3. 계정 및 인증 (계정 식별 및 인증)](./security-policy.md#3-계정-및-인증-계정-식별-및-인증)
 
 | 클래스 | 메서드/책임 |
 |---|---|
@@ -114,7 +114,7 @@ OAuth callback은 Spring Security 검증 결과만 신뢰. issuer/sub UNIQUE 충
 
 ## 4. 제작·자료 제출·견적
 
-**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec_V2.md#22-신청자료) · [업무 규칙 · 2.3 상담 및 자료 제출](./business-rules_V1.md#23-상담-및-자료-제출) · [API 명세서 · 5. 제작·자료·견적 API](api_V2.md#5-제작자료견적-api)
+**관련 문서** · [기능명세서 · 2.2 신청·자료](./functional-spec.md#22-신청자료) · [업무 규칙 · 2.3 상담 및 자료 제출](./business-rules.md#23-상담-및-자료-제출) · [API 명세서 · 5. 제작·자료·견적 API](api.md#5-제작자료견적-api)
 
 | 클래스 | 주요 메서드 | 테이블 |
 |---|---|---|
@@ -136,7 +136,7 @@ POST /production-jobs: workspace 잠금→후보 bot/room/job 생성(동일 트�
 
 ## 5. 상담 및 담당자 관리
 
-**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec_V2.md#210-상담) · [API 명세서 · 12. WebSocket/STOMP 계약](api_V2.md#12-websocketstomp-계약) · [화면 설계서 · 8. 공통 상담 화면 및 업무 카드](./screens_V1.md#8-공통-상담-화면-및-업무-카드)
+**관련 문서** · [기능명세서 · 2.10 상담](./functional-spec.md#210-상담) · [API 명세서 · 12. WebSocket/STOMP 계약](api.md#12-websocketstomp-계약) · [화면 설계서 · 8. 공통 상담 화면 및 업무 카드](./screens.md#8-공통-상담-화면-및-업무-카드)
 
 ```mermaid
 classDiagram
@@ -204,7 +204,7 @@ P1 일반 문의 생성은 workspace 잠금 아래 기존 열린 방 조회 후 
 
 ## 6. 결제 및 PG 연동
 
-**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec_V2.md#24-결제) · [API 명세서 · 6. 결제 및 PG API](api_V2.md#6-결제-및-pg-api) · [ERD · 7.2 견적 및 결제](./erd_V2.md#72-견적-및-결제)
+**관련 문서** · [기능명세서 · 2.4 결제](./functional-spec.md#24-결제) · [API 명세서 · 6. 결제 및 PG API](api.md#6-결제-및-pg-api) · [ERD · 7.2 견적 및 결제](./erd.md#72-견적-및-결제)
 
 ```mermaid
 classDiagram
@@ -261,7 +261,7 @@ F-->>W: response
 
 ## 7. RAG 생성 및 자동 테스트
 
-**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec_V2.md#25-rag-생성검수) · [API 명세서 · 7. RAG 생성·검수 API](api_V2.md#7-rag-생성검수-api) · [시스템 아키텍처 · 7. RAG 시스템 구조](./architecture_V2.md#7-rag-시스템-구조)
+**관련 문서** · [기능명세서 · 2.5 RAG 생성·검수](./functional-spec.md#25-rag-생성검수) · [API 명세서 · 7. RAG 생성·검수 API](api.md#7-rag-생성검수-api) · [시스템 아키텍처 · 7. RAG 시스템 구조](./architecture.md#7-rag-시스템-구조)
 
 ```mermaid
 classDiagram
@@ -381,7 +381,7 @@ AutoTestService --> AutoTestJudge
 
 ## 8. 검색 및 답변 생성 알고리즘
 
-**관련 문서** · [시스템 아키텍처 · 7.1 파일 및 검색 구성](./architecture_V2.md#71-파일-및-검색-구성) · [기술 스택 · 5. 파일 저장 (S3)과 base64 미사용 설계](./tech-stack_V2.md#5-파일-저장-s3과-base64-미사용-설계)
+**관련 문서** · [시스템 아키텍처 · 7.1 파일 및 검색 구성](./architecture.md#71-파일-및-검색-구성) · [기술 스택 · 5. 파일 저장 (S3)과 base64 미사용 설계](./tech-stack.md#5-파일-저장-s3과-base64-미사용-설계)
 
 | 클래스 | 책임 |
 |---|---|
@@ -409,7 +409,7 @@ search(snapshot, query):
 
 ### 검색 인덱스 개선 설계 (P2, 2026-12-15)
 
-**관련 문서** · [기능명세서 · F-OPS-008](./functional-spec_V2.md#f-ops-008-검색-인덱스-개선-p2) · [검색 품질 평가 결과](search-eval-results.md) · [ERD · 8. 인덱스·보존·삭제](./erd_V2.md#8-인덱스보존삭제)
+**관련 문서** · [기능명세서 · F-OPS-008](./functional-spec.md#f-ops-008-검색-인덱스-개선-p2) · [검색 품질 평가 결과](search-eval-results.md) · [ERD · 8. 인덱스·보존·삭제](./erd.md#8-인덱스보존삭제)
 
 구현 전 설계다. 새 클래스를 늘리기보다 `SparseRetriever`·`HybridRetriever`·`SearchEvalTest`를 고쳐서 개선하고, 전후를 같은 평가로 비교한다.
 
@@ -424,7 +424,7 @@ search(snapshot, query):
 
 ## 9. 방문자 질문 및 멀티 턴
 
-**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec_V2.md#26-설치질문) · [API 명세서 · 8. 챗봇 관리 및 위젯 API](api_V2.md#8-챗봇-관리-및-위젯-api) · [시스템 아키텍처 · 8. 방문자 질문 처리 구조](./architecture_V2.md#8-방문자-질문-처리-구조)
+**관련 문서** · [기능명세서 · 2.6 설치·질문](./functional-spec.md#26-설치질문) · [API 명세서 · 8. 챗봇 관리 및 위젯 API](api.md#8-챗봇-관리-및-위젯-api) · [시스템 아키텍처 · 8. 방문자 질문 처리 구조](./architecture.md#8-방문자-질문-처리-구조)
 
 ```mermaid
 classDiagram
@@ -475,7 +475,7 @@ P0 context 최근 5쌍 React 메모리, 접기 유지/새로고침·새 대화 �
 
 ## 10. 토큰 및 동시성 제어
 
-**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec_V2.md#28-토큰) · [API 명세서 · 9. 토큰 API](api_V2.md#9-토큰-api) · [시스템 아키텍처 · 9.1 토큰 및 환불 구조](./architecture_V2.md#91-토큰-및-환불-구조)
+**관련 문서** · [기능명세서 · 2.8 토큰](./functional-spec.md#28-토큰) · [API 명세서 · 9. 토큰 API](api.md#9-토큰-api) · [시스템 아키텍처 · 9.1 토큰 및 환불 구조](./architecture.md#91-토큰-및-환불-구조)
 
 | 전이 | wallet available | wallet reserved | lot used | 결과 |
 |---|---:|---:|---:|---|
@@ -501,7 +501,7 @@ reserve(botId, key):
 
 ## 11. 환불 및 정산
 
-**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec_V2.md#29-환불) · [API 명세서 · 10. 환불 API](api_V2.md#10-환불-api) · [ERD · 7.4 환불](./erd_V2.md#74-환불)
+**관련 문서** · [기능명세서 · 2.9 환불](./functional-spec.md#29-환불) · [API 명세서 · 10. 환불 API](api.md#10-환불-api) · [ERD · 7.4 환불](./erd.md#74-환불)
 
 ```mermaid
 classDiagram
@@ -556,7 +556,7 @@ PG 호출 전 PROCESSING 및 attempt 기록, 외부 호출 TX 밖, 결과 불명
 
 ## 12. 위젯·PDF 교체·캐시
 
-**관련 문서** · [기능명세서 · 2.7 PDF 교체](./functional-spec_V2.md#27-pdf-교체) · [업무 규칙 · 2.8 유료 PDF 교체](./business-rules_V1.md#28-유료-pdf-교체) · [시스템 아키텍처 · 7.3 지식 버전 전환 (P1 교체)](./architecture_V2.md#73-지식-버전-전환-p1-교체) · [기능명세서 · 2.13 캐시](./functional-spec_V2.md#213-캐시) · [시스템 아키텍처 · 8.3 답변 캐시 (P2)](./architecture_V2.md#83-답변-캐시-p2) · [ERD · 4.32 `answer_cache (P2)` — CACHE](./erd_V2.md#432-answer_cache-p2--cache)
+**관련 문서** · [기능명세서 · 2.7 PDF 교체](./functional-spec.md#27-pdf-교체) · [업무 규칙 · 2.8 유료 PDF 교체](./business-rules.md#28-유료-pdf-교체) · [시스템 아키텍처 · 7.3 지식 버전 전환 (P1 교체)](./architecture.md#73-지식-버전-전환-p1-교체) · [기능명세서 · 2.13 캐시](./functional-spec.md#213-캐시) · [시스템 아키텍처 · 8.3 답변 캐시 (P2)](./architecture.md#83-답변-캐시-p2) · [ERD · 4.32 `answer_cache (P2)` — CACHE](./erd.md#432-answer_cache-p2--cache)
 
 **구현(12-14, #30):** `WidgetSessionService.issue`(발급 빈도 → 챗봇 조회 → 도메인 → 운영 상태 → 토큰), `WidgetTokenService`(HS256, 발급자 `ragdesk-widget`, 클레임 `sub`=공개 ID·`bid`·`org`·`jti`, JWT_SECRET에서 `widget` 용도 키 파생, 요청마다 현재 허용 도메인 재확인), `WidgetFrameController`·`WidgetFramePage`(loader.js, iframe HTML, CSP `default-src 'none'; script-src 'self'; style-src 'self'; … frame-ancestors <허용 origin>`), `WidgetLocalAssetsConfig`(local에서만 `../frontend/dist/widget-assets/` 서빙), `OriginNormalizer`. iframe 화면(`widget-frame.js`)은 프론트 미구현(#50). `BotSettingsService`·PDF 교체·캐시는 미구현.
 
@@ -572,7 +572,7 @@ P2 독립 첫 질문만 HMAC 정규화 키 bot/version/setting, TTL 7일, 개인
 
 ## 13. 알림 및 통계
 
-**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec_V2.md#211-알림) · [API 명세서 · 13. 알림 및 통계 API](api_V2.md#13-알림-및-통계-api) · [ERD · 4.30 `notifications` — NOT](./erd_V2.md#430-notifications--not) · [기능명세서 · 2.12 통계](./functional-spec_V2.md#212-통계) · [ERD · 4.26 `question_outcomes` — STAT](./erd_V2.md#426-question_outcomes--stat)
+**관련 문서** · [기능명세서 · 2.11 알림](./functional-spec.md#211-알림) · [API 명세서 · 13. 알림 및 통계 API](api.md#13-알림-및-통계-api) · [ERD · 4.30 `notifications` — NOT](./erd.md#430-notifications--not) · [기능명세서 · 2.12 통계](./functional-spec.md#212-통계) · [ERD · 4.26 `question_outcomes` — STAT](./erd.md#426-question_outcomes--stat)
 
 **구현(12-14, #24·#32):** `NotificationServiceImpl`(MANDATORY, `insertOnce`로 UK 충돌 시 조용히 1건 유지, `recordOnceForActiveAdmins`는 `findActiveAdminIds`로 운영자별 1건), `NotificationQueryService`(목록에 `unreadCount` 포함·미확인 수·확인), `AdminDashboardQueryService`(읽기 전용 트랜잭션 하나에서 개수와 최근 20건을 같은 스냅샷으로, 카드 정의 `PendingCard`). `StatisticsQueryService`·질문 결과 기록은 미구현.
 
@@ -603,7 +603,7 @@ NotificationService.recordOnce(memberId,eventKey,type,target,summary): 업무 �
 
 ## 15. 프론트엔드 상세 구현
 
-**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens_V1.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack_V2.md#6-프론트엔드)
+**관련 문서** · [화면 설계서 · 2. 공통 레이아웃 및 UI 규칙](./screens.md#2-공통-레이아웃-및-ui-규칙) · [기술 스택 · 6. 프론트엔드](./tech-stack.md#6-프론트엔드)
 
 ```text
 frontend/src/
@@ -679,7 +679,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 
 ## 16. 트랜잭션 및 잠금 순서
 
-**관련 문서** · [시스템 아키텍처 · 9. 동시성 및 데이터 무결성](./architecture_V2.md#9-동시성-및-데이터-무결성) · [ERD · 7. 트랜잭션과 동시성](./erd_V2.md#7-트랜잭션과-동시성)
+**관련 문서** · [시스템 아키텍처 · 9. 동시성 및 데이터 무결성](./architecture.md#9-동시성-및-데이터-무결성) · [ERD · 7. 트랜잭션과 동시성](./erd.md#7-트랜잭션과-동시성)
 
 공통 잠금: workspace→bot→support_room→production_job→quote→payment_order→payment→refund_request→refund_item→wallet→lot(ID 오름차순)→reservation. 필요한 행만 잠금, 역순 금지. 외부 호출과 STOMP 송신은 잠금 밖. Deadlock 재시도는 외부 호출 없는 짧은 TX만 제한적으로, 동일 업무 키 유지. 로컬 Docker MySQL 8.4, CI MySQL Testcontainers로 잠금/FULLTEXT/UK 검증.
 
@@ -695,7 +695,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 
 ## 17. 테스트 및 기능 추적
 
-**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec_V2.md#214-운영품질) · [업무 규칙 · 2.16 운영 및 품질](./business-rules_V1.md#216-운영-및-품질) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture_V2.md#11-장애-대응-및-운영) · [PRD · 5. 완료 기준](./prd_V3.md#5-완료-기준) · [API 명세서 · 16. 기능·화면·업무 규칙 추적](api_V2.md#16-기능화면업무-규칙-추적)
+**관련 문서** · [기능명세서 · 2.14 운영·품질](./functional-spec.md#214-운영품질) · [업무 규칙 · 2.16 운영 및 품질](./business-rules.md#216-운영-및-품질) · [시스템 아키텍처 · 11. 장애 대응 및 운영](./architecture.md#11-장애-대응-및-운영) · [PRD · 5. 완료 기준](./prd.md#5-완료-기준) · [API 명세서 · 16. 기능·화면·업무 규칙 추적](api.md#16-기능화면업무-규칙-추적)
 
 | 테스트 | 관련 기능/AC | 기대 결과 |
 |---|---|---|
@@ -765,7 +765,7 @@ v1 (2026-12-08): 5장에 업무 카드 이력 조회 및 변경 알림(support�
 
 토큰 충전 상품 가격은 서버 설정에서 읽고 신규 주문을 생성할 때 기존 주문 금액·통화·수량 스냅샷에 고정한다(PAY-D08). 가격 변경 이후에도 기존 주문의 승인·대조·환불에는 해당 주문 및 결제에 저장된 금액을 사용한다. 판매가는 AI 비용 검증 후 결정한다.
 
-[JWT API 계약](api_V2.md#부록-jwt-인증-api-계약) · [JWT 데이터 계약](./erd_V2.md#부록-jwt-인증-데이터-계약)
+[JWT API 계약](api.md#부록-jwt-인증-api-계약) · [JWT 데이터 계약](./erd.md#부록-jwt-인증-데이터-계약)
 
 ---
 
@@ -802,7 +802,7 @@ v1 (2026-12-08): 5장에 업무 카드 이력 조회 및 변경 알림(support�
 
 ## 부록 C. 게시판 설계 (2026-12-15)
 
-**관련 문서** · [PRD · 3.12 게시판](./prd_V3.md#312-게시판-공지-p0-이벤트-p2) · [기능명세서 · 2.15 게시판](./functional-spec_V2.md#215-게시판) · [업무 규칙 · 2.17 게시판](./business-rules_V1.md#217-게시판) · [API 명세서 · 부록 C. 게시판 API](./api_V2.md#부록-c-게시판-api-설계-2026-12-15) · [ERD · 4.35 게시판 설계](./erd_V2.md#435-게시판-설계) · [화면설계서](./screens_V1.md) C18·O16·O17
+**관련 문서** · [PRD · 3.12 게시판](./prd.md#312-게시판-공지-p0-이벤트-p2) · [기능명세서 · 2.15 게시판](./functional-spec.md#215-게시판) · [업무 규칙 · 2.17 게시판](./business-rules.md#217-게시판) · [API 명세서 · 부록 C. 게시판 API](./api.md#부록-c-게시판-api-설계-2026-12-15) · [ERD · 4.35 게시판 설계](./erd.md#435-게시판-설계) · [화면설계서](./screens.md) C18·O16·O17
 
 > 구현 전 설계다. 공지는 P0로 12/18 이전 구현·시연 범위, 이벤트는 P2이다. 구현이 끝나면 부록 B 클래스 현황과 15장 화면 주소 표에 옮긴다.
 

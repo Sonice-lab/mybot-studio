@@ -2,7 +2,7 @@
 
 > 대상: 배포 담당(팀장). 팀원은 [5. 배포 흐름](#5-배포-흐름-태그)과 [9. 운영 규칙](#9-운영-규칙-팀원-포함)만 읽으면 됩니다.
 > 버전: V1 (2026-12-14, dev 코드·`infra/.env.example` 대조 — 운영 `.env` 키, AI 키, 체크리스트 갱신)
-> 관련: [tech-stack 9장](./tech-stack_V2.md#9-배포운영) · [architecture 10장](./architecture_V2.md#10-개발-및-배포-환경) · [security-policy 11장](./security-policy_V2.md#11-인프라비밀값감사) · 이슈 #23
+> 관련: [tech-stack 9장](./tech-stack.md#9-배포운영) · [architecture 10장](./architecture.md#10-개발-및-배포-환경) · [security-policy 11장](./security-policy.md#11-인프라비밀값감사) · 이슈 #23
 
 ## 1. 한눈에 보기
 
