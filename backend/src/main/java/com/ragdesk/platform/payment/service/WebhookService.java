@@ -55,6 +55,10 @@ public class WebhookService {
                 && paymentConfirmationTx.confirm(claim.orderId(), lookup, null).isEmpty())) {
                 throw new BusinessException(PaymentErrorCode.WEBHOOK_PROCESSING_UNAVAILABLE);
             }
+            if (lookup.status() == PgStatus.FAILED
+                && !paymentConfirmationTx.recordFailure(claim.orderId(), lookup)) {
+                throw new BusinessException(PaymentErrorCode.WEBHOOK_PROCESSING_UNAVAILABLE);
+            }
             webhookEventTx.processed(eventKey);
         } catch (RuntimeException exception) {
             webhookEventTx.failed(eventKey);

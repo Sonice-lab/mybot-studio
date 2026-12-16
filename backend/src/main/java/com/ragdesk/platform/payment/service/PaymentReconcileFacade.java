@@ -40,6 +40,10 @@ public class PaymentReconcileFacade {
         }
 
         if (lookup.status() == PgStatus.FAILED) {
+            if (!paymentConfirmationTx.recordFailure(orderId, lookup)) {
+                throw new BusinessException(PaymentErrorCode.PAYMENT_CONFIRMATION_REJECTED);
+            }
+
             OrderView order = orderViewService.getOrder(actor, orderId);
             if ("PAID".equals(order.status())) {
                 return new ConfirmResult(order, false);

@@ -77,6 +77,33 @@ public class PaymentConfirmationTx {
         return Optional.of(payment.getId());
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public boolean recordFailure(Long orderId, PgPayment lookup) {
+        if (lookup.status() != PgStatus.FAILED) {
+            return false;
+        }
+
+        PaymentOrder order = orders.findByIdForUpdate(orderId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+
+        if (!order.getPgPaymentId().equals(lookup.paymentId())) {
+            return false;
+        }
+
+        if ("PAID".equals(order.getStatus()) || "FAILED".equals(order.getStatus())) {
+            return true;
+        }
+
+        if ((!"PENDING".equals(order.getStatus()) && !"UNKNOWN".equals(order.getStatus()))
+            || !Integer.valueOf(1).equals(order.getPendingSlot())
+            || !hasValidApprovalStart(order)) {
+            return false;
+        }
+
+        order.failPayment(clock.instant().truncatedTo(ChronoUnit.MICROS));
+        return true;
+    }
+
     private boolean matchesOrder(PaymentOrder order, PgPayment lookup, PgPayment approvalResponse) {
         if (!order.getPgPaymentId().equals(lookup.paymentId())
             || order.getAmount() != lookup.amount()

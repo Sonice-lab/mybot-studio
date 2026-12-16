@@ -104,4 +104,10 @@ public class PaymentOrder {
         pendingSlot = null;
         updatedAt = now;
     }
+
+    public void failPayment(Instant now) {
+        status = "FAILED";
+        pendingSlot = null;
+        updatedAt = now;
+    }
 }
