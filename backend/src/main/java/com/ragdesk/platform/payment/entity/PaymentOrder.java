@@ -98,4 +98,10 @@ public class PaymentOrder {
         updatedAt = approvalTime;
         status = "PENDING";
     }
+
+    public void completePayment(Instant now) {
+        status = "PAID";
+        pendingSlot = null;
+        updatedAt = now;
+    }
 }

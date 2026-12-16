@@ -3,7 +3,6 @@ package com.ragdesk.platform.global.external.payment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
-
 import org.junit.jupiter.api.Test;
 
 class FakePaymentGatewayTest {
@@ -17,11 +16,14 @@ class FakePaymentGatewayTest {
         PgPayment confirmed = gateway.confirm("pay-1", 10_000, "fake-token-1");
 
         assertThat(confirmed.status()).isEqualTo(PgStatus.SUCCEEDED);
-        assertThat(gateway.getPayment("pay-1"))
-            .isEqualTo(new PgPayment("pay-1", PgStatus.SUCCEEDED, 10_000, "KRW"));
+        assertThat(confirmed.paymentId()).isEqualTo("pay-1");
+        assertThat(confirmed.amount()).isEqualTo(10_000);
+        assertThat(confirmed.currency()).isEqualTo("KRW");
+        assertThat(confirmed.pgTransactionId()).isEqualTo("fake-tx-pay-1");
+        assertThat(confirmed.paidAt()).isNotNull();
+        assertThat(gateway.getPayment("pay-1")).isEqualTo(confirmed);
     }
 
-    // 실패·미확정 상황 테스트: 미리 넣어 둔 결과가 승인 결과로 나옴
     @Test
     void presetResultIsReturnedOnConfirm() {
         gateway.setPayment(new PgPayment("pay-2", PgStatus.FAILED, 10_000, "KRW"));

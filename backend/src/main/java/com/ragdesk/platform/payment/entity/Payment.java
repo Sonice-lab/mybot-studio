@@ -44,4 +44,19 @@ public class Payment {
 
     @Column(nullable = false, length = 32)
     private String status;
+
+    public static Payment confirmed(
+        Long orderId, String pgTransactionId, long amount, Instant paidAt, Instant now
+    ) {
+        Payment payment = new Payment();
+        payment.orderId = orderId;
+        payment.pgTransactionId = pgTransactionId;
+        payment.amount = amount;
+        payment.refundedAmount = 0;
+        payment.paidAt = paidAt;
+        payment.status = "PAID";
+        payment.createdAt = now;
+        payment.updatedAt = now;
+        return payment;
+    }
 }

@@ -15,4 +15,17 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from PaymentOrder o where o.id = :orderId")
     Optional<PaymentOrder> findByIdForUpdate(@Param("orderId") Long orderId);
+
+    @Query("""
+        select o.botId as botId, o.quoteId as quoteId
+        from PaymentOrder o
+        where o.id = :orderId
+        """)
+    Optional<ConfirmationTarget> findConfirmationTarget(@Param("orderId") Long orderId);
+
+    interface ConfirmationTarget {
+        Long getBotId();
+
+        Long getQuoteId();
+    }
 }

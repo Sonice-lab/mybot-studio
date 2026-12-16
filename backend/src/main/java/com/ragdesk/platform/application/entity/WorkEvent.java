@@ -153,6 +153,17 @@ public class WorkEvent {
         return event;
     }
 
+    public static WorkEvent paymentConfirmed(Long jobId, Long paymentId) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.type = "PAYMENT_CONFIRMED";
+        event.fromStatus = ProductionJobStatus.QUOTED;
+        event.toStatus = ProductionJobStatus.PAID;
+        event.eventKey = "PAYMENT_CONFIRMED:payment:"
+            + Objects.requireNonNull(paymentId, "paymentId");
+        return event;
+    }
+
     /**
      * #46 최초 승인으로 제작이 완료됐다는 내부 업무 이력을 생성한다.
      *

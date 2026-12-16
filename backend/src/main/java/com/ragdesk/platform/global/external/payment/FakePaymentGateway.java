@@ -1,5 +1,6 @@
 package com.ragdesk.platform.global.external.payment;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -26,10 +27,9 @@ public class FakePaymentGateway implements PaymentGateway {
 
     @Override
     public PgPayment confirm(String paymentId, long amount, String paymentToken) {
-        return payments.computeIfAbsent(
-            paymentId,
-            id -> new PgPayment(id, PgStatus.SUCCEEDED, amount, "KRW")
-        );
+        return payments.computeIfAbsent(paymentId, id -> new PgPayment(
+            id, PgStatus.SUCCEEDED, amount, "KRW", "fake-tx-" + id, Instant.now()
+        ));
     }
 
     @Override

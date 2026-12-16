@@ -55,7 +55,7 @@ public class ProductionJob {
     @Column(name = "candidate_setting_id")
     private Long candidateSettingId;
 
-    @Column(name = "paid_payment_id", insertable = false, updatable = false)
+    @Column(name = "paid_payment_id")
     private Long paidPaymentId;
 
     @Generated(event = EventType.INSERT)
@@ -78,6 +78,11 @@ public class ProductionJob {
 
     public void changeStatus(ProductionJobStatus status) {
         this.status = status;
+    }
+
+    public void recordPayment(Long paymentId) {
+        paidPaymentId = Objects.requireNonNull(paymentId, "paymentId");
+        status = ProductionJobStatus.PAID;
     }
 
     public void changeCurrentSubmission(Long submissionId) {
