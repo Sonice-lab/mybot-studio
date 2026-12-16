@@ -6,6 +6,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+
+import java.time.Duration;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -16,6 +18,8 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PaymentOrder {
+
+    private static final Duration ORDER_VALIDITY = Duration.ofMinutes(30);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -60,4 +64,32 @@ public class PaymentOrder {
 
     @Column(nullable = false, updatable = false, length = 200)
     private String productName;
+
+    public static PaymentOrder create(
+        Long botId,
+        Long quoteId,
+        String kind,
+        long amount,
+        String currency,
+        String pgPaymentId,
+        Integer tokenQuantity,
+        String productName,
+        Instant now
+    ) {
+        PaymentOrder order = new PaymentOrder();
+        order.botId = botId;
+        order.quoteId = quoteId;
+        order.kind = kind;
+        order.amount = amount;
+        order.currency = currency;
+        order.pgPaymentId = pgPaymentId;
+        order.tokenQuantity = tokenQuantity;
+        order.productName = productName;
+        order.status = "CREATED";
+        order.pendingSlot = 1;
+        order.expiresAt = now.plus(ORDER_VALIDITY);
+        order.createdAt = now;
+        order.updatedAt = now;
+        return order;
+    }
 }
