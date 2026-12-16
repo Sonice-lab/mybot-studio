@@ -5,7 +5,8 @@ import org.springframework.http.HttpStatus;
 
 public enum PaymentErrorCode implements ErrorCode {
 
-    PAYMENT_PENDING(HttpStatus.CONFLICT, "결제 결과를 확인 중입니다.");
+    PAYMENT_PENDING(HttpStatus.CONFLICT, "결제 결과를 확인 중입니다."),
+    ORDER_EXPIRED(HttpStatus.CONFLICT, "결제 주문의 유효시간이 만료되었습니다.");
 
     private final HttpStatus status;
     private final String message;

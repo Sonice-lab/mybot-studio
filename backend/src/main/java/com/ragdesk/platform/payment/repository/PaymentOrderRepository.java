@@ -3,8 +3,16 @@ package com.ragdesk.platform.payment.repository;
 import com.ragdesk.platform.payment.entity.PaymentOrder;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, Long> {
 
     Optional<PaymentOrder> findByPgPaymentId(String pgPaymentId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from PaymentOrder o where o.id = :orderId")
+    Optional<PaymentOrder> findByIdForUpdate(@Param("orderId") Long orderId);
 }

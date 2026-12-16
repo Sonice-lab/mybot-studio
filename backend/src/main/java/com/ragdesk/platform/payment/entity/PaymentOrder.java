@@ -92,4 +92,10 @@ public class PaymentOrder {
         order.updatedAt = now;
         return order;
     }
+
+    public void startApproval(Instant approvalTime) {
+        approvalCommittedAt = approvalTime;
+        updatedAt = approvalTime;
+        status = "PENDING";
+    }
 }
