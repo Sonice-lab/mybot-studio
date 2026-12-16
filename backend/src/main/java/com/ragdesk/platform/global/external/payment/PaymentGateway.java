@@ -12,7 +12,7 @@ public interface PaymentGateway {
     PgPayment getPayment(String paymentId);
 
     // 수동 승인: 서버가 주문 유효성을 확정·기록한 뒤 호출. amount는 PG가 금액 일치를 확인하도록 함께 보냄
-    PgPayment confirm(String paymentId, long amount);
+    PgPayment confirm(String paymentId, long amount, String paymentToken);
 
     // 환불(전액 또는 부분). 같은 결제에 미확정 환불이 있으면 호출하지 않음 (호출하는 쪽 책임)
     PgRefund refund(String paymentId, long amount, String reason);
