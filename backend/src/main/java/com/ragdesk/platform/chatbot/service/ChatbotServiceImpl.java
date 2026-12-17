@@ -88,6 +88,13 @@ public class ChatbotServiceImpl implements ChatbotService {
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
     }
 
+    // #39에서 결제 정렬과 페이지 제한을 적용하기 전에 사용할 소유 범위를 읽는다.
+    @Transactional(readOnly = true)
+    @Override
+    public List<Long> findOwnedBotIds(Long workspaceId) {
+        return botRepository.findIdsByWorkspaceId(workspaceId);
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     @Override
     public void lockChargeableBot(Long botId, Long workspaceId) {
