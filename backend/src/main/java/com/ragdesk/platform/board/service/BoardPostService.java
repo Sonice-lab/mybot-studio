@@ -95,26 +95,35 @@ public class BoardPostService {
     }
 
     // API-10-04. 모든 활성 운영자가 서로의 글을 고칠 수 있다 (담당 개념 없음, BR-BRD-01). 분류는 바꾸지 않는다
+    // 글을 잠그고 읽는다: 다른 운영자의 삭제와 겹쳐도 삭제된 글이 되살아나지 않는다 (삭제가 먼저면 404)
     @Transactional
     public BoardPostDetail update(LoginUser loginUser, long postId, String title, String content,
                                   boolean commentsEnabled) {
         accountService.requireActiveAdmin(loginUser);
-        BoardPost post = findPublished(postId);
+        BoardPost post = findPublishedForUpdate(postId);
         post.update(title, content, commentsEnabled, Instant.now(clock));
         long commentCount = commentRepository.countByPostIdAndStatus(postId, BoardCommentStatus.VISIBLE);
         return BoardPostDetail.from(post, commentCount);
     }
 
     // API-10-05. 소프트 삭제: 상태만 DELETED로 바꾸고 삭제 시각을 남긴다. 달린 댓글은 그대로 두고 조회되지 않는다
+    // 수정과 같은 이유로 글을 잠그고 읽는다
     @Transactional
     public void delete(LoginUser loginUser, long postId) {
         accountService.requireActiveAdmin(loginUser);
-        findPublished(postId).delete(Instant.now(clock));
+        findPublishedForUpdate(postId).delete(Instant.now(clock));
     }
 
     // 삭제되었거나 없는 글은 같은 404
     private BoardPost findPublished(long postId) {
         return postRepository.findByIdAndStatus(postId, BoardPostStatus.PUBLISHED)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    // 수정·삭제 전용: 글 행을 잠근 뒤 게시 상태인지 확인한다. 앞서 끝난 다른 운영자의 삭제는 잠금을 얻은 뒤 보이므로 404가 된다
+    private BoardPost findPublishedForUpdate(long postId) {
+        return postRepository.findByIdForUpdate(postId)
+            .filter(BoardPost::isPublished)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
     }
 
