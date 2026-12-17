@@ -295,6 +295,7 @@ class SearchEvalTest {
         List<Long> embedMs = new ArrayList<>();
         List<Long> searchMs = new ArrayList<>();
         List<Long> totalMs = new ArrayList<>();
+        int answerable = 0; // 정답 쪽을 찾았고 근거 임계값도 넘은 수
         for (EvalQuestion q : questions) {
             Long versionId = versionOf.get(q.shop());
             long t0 = System.nanoTime();
@@ -320,7 +321,14 @@ class SearchEvalTest {
                 count[0] += pass ? 1 : 0;
                 count[1] += EvalScoring.passHard(top.subList(0, Math.min(1, top.size())), q) ? 1 : 0;
                 count[2]++;
-                verdict = pass ? "PASS" : "FAIL";
+                answerable += pass && result.evidenceSufficient() ? 1 : 0;
+                verdict = (pass ? "PASS" : "FAIL") + (result.evidenceSufficient() ? "" : " (임계값 미만)");
+                // 임계값을 0.35 → 0.25로 내려 살아나는 두 질문만 답변까지 받아 봄 (전체를 물으면 LLM 호출만 늘어남)
+                if (List.of("D-H02", "D-H03").contains(q.id())) {
+                    RagAnswer answer = ragAnswerService.answer(versionId, null, q.question());
+                    System.out.println("[eval-hard-answer] " + q.id() + " " + q.question() + " → " + answer.outcome() + " | "
+                        + (answer.answer() == null ? answer.reason() : answer.answer().replaceAll("\\s+", " ")));
+                }
             }
             System.out.println("[eval-hard] " + q.id() + " " + tag + " " + verdict + " | 정답 " + q.expectedPages()
                 + " | 상위3 " + top.stream().map(p -> p.start() + "~" + p.end()).toList()
@@ -337,6 +345,7 @@ class SearchEvalTest {
         sb.append("| [없음] | 거절 %d, 답함 %d, 형식 오류 %d, 호출 오류 %d | - |%n".formatted(
             outside.getOrDefault(EvalScoring.OutsideResult.REFUSED, 0), outside.getOrDefault(EvalScoring.OutsideResult.ANSWERED, 0),
             outside.getOrDefault(EvalScoring.OutsideResult.MALFORMED, 0), outside.getOrDefault(EvalScoring.OutsideResult.ERROR, 0)));
+        sb.append("| 검색 + 임계값 통과 | %d/24 | - |%n".formatted(answerable));
         sb.append("\n| 구간 | P50 (ms) | P95 (ms) |\n|---|---|---|\n");
         sb.append(timeRow("질문 임베딩 (Voyage)", embedMs)).append(timeRow("검색 (DB + 순위 섞기)", searchMs)).append(timeRow("합계", totalMs));
         System.out.println(sb);
