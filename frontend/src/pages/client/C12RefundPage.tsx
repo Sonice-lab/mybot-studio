@@ -1,14 +1,15 @@
-// C12 환불 상세·취소 (#31, F-REF-001·002, API-07-03·04)
-// 신청 입력(API-07-01)은 결제 조회 계약이 정해지면 이 화면에 추가
+// C12 환불 신청·상세·취소 (#31, F-REF-001·002, API-07-01·03·04)
+// 주소: /app/refunds/new?paymentId=… → 신청 폼, /app/refunds/{refundId} → 상세 (paths.ts 변경 없이 C12 주소를 같이 씀)
 // 버튼은 서버가 준 allowedActions의 CANCEL만 보고 그림 (화면이 상태로 판단하지 않음)
 // 스타일: 화면 전용 CSS 없이 공통(index.css)만 사용
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
+import { RefundApplyForm } from '../../features/refund/RefundApplyForm';
 import { refundApi } from '../../features/refund/refundApi';
 import {
   formatDateTime,
@@ -18,6 +19,9 @@ import {
   statusLabel,
 } from '../../features/refund/refundFormat';
 import type { RefundView } from '../../features/refund/types';
+
+// C11의 "환불 신청" 버튼이 이 값으로 들어옴 (#39에서 연결)
+const NEW_REFUND = 'new';
 
 type PageState =
   | { status: 'loading' }
@@ -32,13 +36,27 @@ function toLoadMessage(error: unknown): string {
   return '환불 요청을 불러오지 못했습니다.';
 }
 
+// 훅은 조건에 따라 부를 수 없으므로, 여기서는 어느 화면을 보여 줄지만 고름
 export function C12RefundPage() {
   const { refundId = '' } = useParams();
+  const [searchParams] = useSearchParams();
+
+  if (refundId === NEW_REFUND) {
+    return <RefundApplyForm paymentId={searchParams.get('paymentId') ?? ''} />;
+  }
+  return <RefundDetail refundId={refundId} />;
+}
+
+function RefundDetail({ refundId }: { refundId: string }) {
+  const location = useLocation();
   const [state, setState] = useState<PageState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // 신청 직후 이동해 왔으면 신청 폼이 넘긴 안내를 처음에 보여 줌
+  const [notice, setNotice] = useState<string | null>(
+    (location.state as { notice?: string } | null)?.notice ?? null,
+  );
 
   // 다른 환불로 이동하면 늦게 온 옛 응답은 버림
   useEffect(() => {
@@ -128,7 +146,10 @@ export function C12RefundPage() {
 
           {hasAction(state.refund.allowedActions, 'CANCEL') && (
             <>
-              <p>운영자가 승인하기 전까지 신청을 취소할 수 있습니다.</p>
+              <p>
+                운영자가 승인하기 전까지 신청을 취소할 수 있습니다. 취소하면
+                챗봇 답변과 토큰 충전을 다시 이용할 수 있습니다.
+              </p>
               <p>
                 <SubmitButton
                   type="button"
