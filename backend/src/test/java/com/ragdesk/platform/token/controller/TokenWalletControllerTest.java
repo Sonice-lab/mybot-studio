@@ -20,6 +20,7 @@ import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.token.dto.LedgerView;
 import com.ragdesk.platform.token.dto.WalletView;
 import com.ragdesk.platform.token.entity.TokenLedgerKind;
+import com.ragdesk.platform.token.service.TokenUsageQueryService;
 import com.ragdesk.platform.token.service.TokenWalletQueryService;
 import java.time.Instant;
 import java.util.List;
@@ -54,6 +55,10 @@ class TokenWalletControllerTest {
 
     @MockitoBean
     private TokenWalletQueryService queryService;
+
+    @MockitoBean
+    private TokenUsageQueryService usageService;
+
 
     @BeforeEach
     void setUp() {
