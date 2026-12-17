@@ -6,6 +6,7 @@ import com.ragdesk.platform.knowledge.eval.EvalDataset.EvalQuestion;
 import com.ragdesk.platform.knowledge.eval.EvalDataset.Kind;
 import com.ragdesk.platform.knowledge.pdf.PageText;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 // #47 1단계: 평가 자료를 제대로 읽는지만 확인 (AI·DB 없음)
@@ -23,6 +24,32 @@ class EvalDatasetTest {
         // 고객 질문은 모두 정답 쪽이 있고, 범위 밖 질문은 없음
         assertThat(questions).allSatisfy(q ->
             assertThat(q.expectedPages().isEmpty()).isEqualTo(q.kind() == Kind.OUTSIDE));
+    }
+
+    // #230 근거 문장은 note의 「」 안에 있음. 정답 쪽 번호나 문장을 잘못 적으면 여기서 걸림
+    @Test
+    void 어려운_질문_30개는_종류별_6개이고_근거_문장이_정답_쪽에_있다() {
+        List<EvalQuestion> questions = EvalDataset.hardQuestions();
+
+        assertThat(questions).hasSize(30);
+        assertThat(questions).extracting(EvalQuestion::id).doesNotHaveDuplicates();
+        for (String tag : List.of("[오타]", "[다른말]", "[두군데]", "[헷갈림]", "[없음]")) {
+            assertThat(questions).as(tag).filteredOn(q -> q.note().startsWith(tag)).hasSize(6);
+        }
+        assertThat(questions).allSatisfy(q -> {
+            boolean none = q.note().startsWith("[없음]");
+            assertThat(q.kind()).as(q.id()).isEqualTo(none ? Kind.OUTSIDE : Kind.CUSTOMER);
+            assertThat(q.expectedPages()).as(q.id()).hasSize(none ? 0 : q.note().startsWith("[두군데]") ? 2 : 1);
+
+            List<String> quotes = Pattern.compile("「([^」]+)」").matcher(q.note())
+                .results().map(m -> m.group(1)).toList();
+            // 근거 문장 i번째는 정답 쪽 i번째에 있어야 함
+            assertThat(quotes).as(q.id()).hasSameSizeAs(q.expectedPages());
+            List<PageText> pages = EvalDataset.pages(q.shop());
+            for (int i = 0; i < quotes.size(); i++) {
+                assertThat(pages.get(q.expectedPages().get(i) - 1).text()).as(q.id()).contains(quotes.get(i));
+            }
+        });
     }
 
     @Test
