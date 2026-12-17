@@ -38,6 +38,15 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
     @Query("select r.id from RefundRequest r where r.status = :status and r.pgStartedAt is null order by r.id")
     List<Long> findExecutableIds(@Param("status") RefundStatus status, Limit limit);
 
+    // #39 결제 목록·상세용 읽기 전용 조회. 페이지 내 챗봇의 신청 차단 여부를 한 번에 확인한다.
+    // 실제 신청 시에는 챗봇과 결제 행을 잠근 뒤 findOpenForUpdate()로 다시 확인한다.
+    @Query("""
+        select distinct r.botId from RefundRequest r
+        where r.botId in :botIds and r.status not in :closed
+        """)
+    List<Long> findBlockingBotIds(@Param("botIds") Collection<Long> botIds,
+                                  @Param("closed") Collection<RefundStatus> closed);
+
     // 운영자 목록 (API-07-02). 조건이 null이면 그 조건은 안 씀. 최신순, cursorId보다 작은 id만
     @Query("""
         select r from RefundRequest r

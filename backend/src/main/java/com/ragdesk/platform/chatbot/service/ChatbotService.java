@@ -2,6 +2,7 @@ package com.ragdesk.platform.chatbot.service;
 
 import com.ragdesk.platform.chatbot.dto.QuestionSnapshot;
 import com.ragdesk.platform.chatbot.dto.WidgetBotView;
+import java.util.List;
 
 public interface ChatbotService {
 
@@ -40,6 +41,14 @@ public interface ChatbotService {
     // - 챗봇이 없거나 다른 워크스페이스 것 → RESOURCE_NOT_FOUND (404)
     // - 맞으면 아무것도 안 함
     void requireOwnedBot(Long botId, Long workspaceId);
+
+    /**
+     * #39 고객 결제 목록의 조회 범위를 제한할 챗봇 ID를 반환한다.
+     *
+     * 호출자는 인증된 고객의 워크스페이스 ID를 전달한다. 결제 이력 조회를 위해
+     * 운영 상태와 관계없이 워크스페이스 소속 챗봇을 포함하며, 해당 챗봇이 없으면 빈 목록을 반환한다.
+     */
+    List<Long> findOwnedBotIds(Long workspaceId);
 
     // 호출자 트랜잭션에서 봇을 잠그고 충전 가능 상태를 확인한다.
     void lockChargeableBot(Long botId, Long workspaceId);
