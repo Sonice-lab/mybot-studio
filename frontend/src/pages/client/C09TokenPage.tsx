@@ -8,6 +8,7 @@ import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
+import { DailyUsageChart } from '../../features/token/DailyUsageChart';
 import {
   formatDateTime,
   ledgerLabel,
@@ -141,6 +142,8 @@ export function C09TokenPage() {
             정상 답변 1건마다 토큰 1개를 사용합니다. 답변을 준비하는 동안 1개를
             예약해 두고, 답변에 실패하면 돌려받습니다.
           </p>
+          <h2>최근 30일 사용량</h2>
+          <DailyUsageChart botId={botId} />
 
           <h2>이력</h2>
           {state.items.length === 0 ? (

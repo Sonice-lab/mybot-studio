@@ -63,4 +63,18 @@ public class RefundAttempt {
         row.updatedAt = now;
         return row;
     }
+
+    // PG 결과 반영. 불명(UNKNOWN)은 아직 끝난 게 아니므로 완료 시각을 비워 둠 (대조는 P1 #69)
+    public void finish(RefundExecutionStatus result, String errorCode, Instant now) {
+        if (result == RefundExecutionStatus.READY || result == RefundExecutionStatus.PROCESSING) {
+            throw new IllegalArgumentException("실행 결과가 아닌 상태: " + result);
+        }
+        if (status != RefundExecutionStatus.PROCESSING) {
+            throw new IllegalStateException("진행 중이 아닌 환불 시도: " + id + " " + status);
+        }
+        this.status = result;
+        this.errorCode = errorCode;
+        this.completedAt = result == RefundExecutionStatus.UNKNOWN ? null : now;
+        this.updatedAt = now;
+    }
 }

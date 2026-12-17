@@ -20,7 +20,7 @@ import java.time.Instant;
 //   → 참여 중인 트랜잭션에서 예외가 나면 catch해도 rollback-only가 되어
 //     같은 트랜잭션의 INSUFFICIENT_TOKEN 결과 기록이 커밋되지 않기 때문
 //
-// 1차: 기본 묶음 먼저, 유료 묶음은 오래된 순. 환불 잠금 묶음 제외·만료 회수와 늦은 확정 경쟁은 P1 #67
+// 묶음 선택: 기본 먼저, 유료는 오래된 순(생성 시각, id), 환불 잠금 묶음 제외 (#67). 만료 회수와 늦은 확정은 RESERVED일 때만 바뀌어 한쪽만 성공
 public interface TokenReservationService {
 
     // 질문 1건에 토큰 1개 예약 (만료 90초)
