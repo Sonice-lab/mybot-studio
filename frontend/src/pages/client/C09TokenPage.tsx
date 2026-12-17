@@ -102,7 +102,10 @@ export function C09TokenPage() {
       <header>
         <h1>토큰 관리</h1>
         <p>
-          <Link className="button button--primary" to={paths.C10}>
+          <Link
+            className="button button--primary"
+            to={`${paths.C10}?botId=${encodeURIComponent(botId)}`}
+          >
             충전
           </Link>{' '}
           <Link className="button" to={paths.C11}>
