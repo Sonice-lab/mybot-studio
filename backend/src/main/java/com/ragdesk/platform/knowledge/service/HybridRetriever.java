@@ -26,9 +26,9 @@ public class HybridRetriever {
     static final int CANDIDATES = 10;   // 각 검색에서 가져올 후보 수
     static final int RRF_K = 60;        // 순위 차이를 얼마나 완만하게 볼지 (클수록 완만)
     static final int TOP_K = 3;         // 최종 근거 수
-    // 근거 임계값(C-10): 고객 질문 최저 0.38과 범위 밖 0.32의 가운데 (docs/search-eval-results.md 3장)
-    // shortcut: 여유가 0.03뿐이라 실제 거절 로그를 보고 조정. bot_settings.retrieval_config가 정해지면 settingId로 읽기
-    static final double MIN_DENSE_SCORE = 0.35;
+    // 근거 임계값(C-10): 오타·일상어 질문(최저 0.26)이 막히지 않게 0.35에서 내림 (#230, docs/search-eval-results.md 6장)
+    // shortcut: 평가 질문에 맞춘 값이고 범위 밖 질문 일부는 LLM이 거절해야 함. 실제 거절 로그를 보고 조정. bot_settings.retrieval_config가 정해지면 settingId로 읽기
+    static final double MIN_DENSE_SCORE = 0.25;
 
     private final DenseRetriever denseRetriever;
     private final SparseRetriever sparseRetriever;
