@@ -1,19 +1,26 @@
 package com.ragdesk.platform.payment.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
+import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.payment.ProductionPaymentFixture;
 import com.ragdesk.platform.payment.dto.PaymentView;
+import com.ragdesk.platform.payment.refund.RefundErrorCode;
 import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.entity.RefundRequest;
+import com.ragdesk.platform.payment.refund.entity.RefundStatus;
 import com.ragdesk.platform.payment.refund.repository.RefundRequestRepository;
+import com.ragdesk.platform.payment.refund.service.RefundApplyService;
 import com.ragdesk.platform.token.TokenTestFixture;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -35,6 +42,9 @@ class PaymentViewServiceIntegrationTest {
 
     @Autowired
     private RefundRequestRepository refundRequests;
+
+    @Autowired
+    private RefundApplyService refundApplyService;
 
     @Test
     void allowsCompletedInitialProductionAndReturnsStoredPaymentFields() {
@@ -58,23 +68,45 @@ class PaymentViewServiceIntegrationTest {
         assertThat(view.refundIneligibleReason()).isNull();
     }
 
-    @Test
-    void returnsTheSameBlockingReasonWhenARefundHasAlreadyBeenRequested() {
+    @ParameterizedTest
+    @EnumSource(value = RefundStatus.class, names = {"REQUESTED", "FAILED", "UNKNOWN"})
+    void blocksRefundInListDetailAndApplication(RefundStatus existingStatus) {
         var owner = TokenTestFixture.create(jdbc);
         long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
-        Long jobId = jdbc.queryForObject(
-            "select id from production_jobs where paid_payment_id = ?", Long.class, paymentId);
-
-        refundRequests.saveAndFlush(RefundRequest.requestByCustomer(
-            owner.botId, jobId, owner.memberId, RefundKind.INITIAL,
-            "고객 환불 신청", "query-test:" + UUID.randomUUID(), Instant.now()
-        ));
+        saveExistingRefund(owner, paymentId, existingStatus);
 
         var view = assertListAndDetailMatch(owner, paymentId);
 
         assertThat(view.refundEligible()).isFalse();
         assertThat(view.refundIneligibleReason())
             .isEqualTo("REFUND_REQUEST_BLOCKS_APPLICATION");
+
+        var customer = new LoginUser(owner.memberId, Role.CLIENT);
+        assertThatThrownBy(() -> refundApplyService.apply(customer, paymentId, "환불 재신청"))
+            .isInstanceOfSatisfying(BusinessException.class,
+                error -> assertThat(error.errorCode())
+                    .isEqualTo(RefundErrorCode.REFUND_NOT_ELIGIBLE));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RefundStatus.class, names = {"REJECTED", "CANCELED"})
+    void allowsRefundReapplicationAfterTheExistingRequestReleasesTheBlock(
+        RefundStatus existingStatus
+    ) {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        long existingRefundId = saveExistingRefund(owner, paymentId, existingStatus);
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.refundEligible()).isTrue();
+        assertThat(view.refundIneligibleReason()).isNull();
+
+        var customer = new LoginUser(owner.memberId, Role.CLIENT);
+        var reapplied = refundApplyService.apply(customer, paymentId, "환불 재신청");
+
+        assertThat(reapplied.status()).isEqualTo(RefundStatus.REQUESTED);
+        assertThat(reapplied.id()).isNotEqualTo(Long.toString(existingRefundId));
     }
 
     @Test
@@ -105,6 +137,24 @@ class PaymentViewServiceIntegrationTest {
         assertThat(view.refundedAmount()).isEqualTo(15000L);
         assertThat(view.refundEligible()).isFalse();
         assertThat(view.refundIneligibleReason()).isEqualTo("NO_REFUNDABLE_BALANCE");
+    }
+
+    private long saveExistingRefund(
+        TokenTestFixture owner, long paymentId, RefundStatus status
+    ) {
+        Long jobId = jdbc.queryForObject(
+            "select id from production_jobs where paid_payment_id = ?", Long.class, paymentId);
+
+        var request = refundRequests.saveAndFlush(RefundRequest.requestByCustomer(
+            owner.botId, jobId, owner.memberId, RefundKind.INITIAL,
+            "기존 환불 신청", "query-test:" + UUID.randomUUID(), Instant.now()
+        ));
+
+        // 기존 요청 상태만 바꿔 조회와 신청의 차단 기준을 같은 조건에서 검증한다.
+        jdbc.update("update refund_requests set status = ? where id = ?",
+            status.name(), request.getId());
+
+        return request.getId();
     }
 
     private PaymentView assertListAndDetailMatch(TokenTestFixture owner, long paymentId) {
