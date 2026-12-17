@@ -7,8 +7,12 @@ import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.RestClientResponseException;
 
 // #13 포트원 V2 테스트 결제 조회·승인·환불 및 웹훅 검증
+@Slf4j
 public class PortOnePaymentGateway implements PaymentGateway {
 
     private static final String CURRENCY = "KRW";
@@ -65,8 +69,11 @@ public class PortOnePaymentGateway implements PaymentGateway {
             throw new IllegalArgumentException("유효한 승인 금액과 결제 토큰이 필요합니다.");
         }
 
+        // #13 포트원 승인 호출의 시작과 결과만 기록하고 토큰과 HTTP 원문은 제외한다.
+        log.info("PortOne confirm start pgPaymentId={}", paymentId);
+
         try {
-            JsonNode response = restClient.post()
+            ResponseEntity<JsonNode> response = restClient.post()
                 .uri("/payments/{paymentId}/confirm", paymentId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
@@ -77,15 +84,53 @@ public class PortOnePaymentGateway implements PaymentGateway {
                     "isTest", true
                 ))
                 .retrieve()
-                .body(JsonNode.class);
+                .toEntity(JsonNode.class);
 
-            return response == null
+            JsonNode body = response.getBody();
+            PgPayment result = body == null
                 ? pending(paymentId)
-                : successOrPending(paymentId, amount, CURRENCY, response);
+                : successOrPending(paymentId, amount, CURRENCY, body);
+
+            log.info(
+                "PortOne confirm response pgPaymentId={} httpStatus={} approvalStatus={}",
+                paymentId,
+                response.getStatusCode().value(),
+                result.status()
+            );
+            return result;
+        } catch (RestClientResponseException exception) {
+            log.info(
+                "PortOne confirm HTTP error pgPaymentId={} httpStatus={} errorCode={}",
+                paymentId,
+                exception.getStatusCode().value(),
+                confirmationErrorCode(exception)
+            );
+            return pending(paymentId);
         } catch (RestClientException exception) {
-            // #13 승인 HTTP 오류만으로 거래 실패를 확정할 수 없으므로 서버 조회에 맡긴다.
+            // #13 통신 오류만으로 승인 실패를 확정할 수 없어 기존 조회 경로로 이어간다.
+            log.info(
+                "PortOne confirm client error pgPaymentId={} exceptionType={}",
+                paymentId,
+                exception.getClass().getSimpleName()
+            );
             return pending(paymentId);
         }
+    }
+
+    // #13 원문이나 오류 메시지 대신 정해진 형식의 포트원 오류 코드만 기록한다.
+    private String confirmationErrorCode(RestClientResponseException exception) {
+        try {
+            JsonNode error = exception.getResponseBodyAs(JsonNode.class);
+            if (error != null) {
+                String type = text(error.path("type"));
+                if (type != null && type.matches("[A-Z][A-Z0-9_]{0,63}")) {
+                    return type;
+                }
+            }
+        } catch (RestClientException | IllegalStateException ignored) {
+            // 오류 응답을 읽을 수 없어도 기존 PENDING 처리를 이어간다.
+        }
+        return "UNAVAILABLE";
     }
 
     /**
