@@ -91,4 +91,20 @@ public class TokenLedger {
         return ledger;
     }
 
+    // #67 회수 기록: 가용 -quantity, 예약 변화 없음
+    public static TokenLedger recover(long walletId, long lotId, int quantity, String eventKey, Instant now) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("회수 수량은 1 이상이어야 합니다: " + quantity);
+        }
+        TokenLedger ledger = new TokenLedger();
+        ledger.walletId = walletId;
+        ledger.lotId = lotId;
+        ledger.kind = TokenLedgerKind.RECOVER;
+        ledger.deltaAvailable = -quantity;
+        ledger.deltaReserved = 0;
+        ledger.eventKey = eventKey;
+        ledger.createdAt = now;
+        return ledger;
+    }
+
 }
