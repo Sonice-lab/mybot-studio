@@ -688,7 +688,7 @@ React/Vite/TypeScript, React Router, Recharts, STOMP 클라이언트; Java 21/Sp
 - 외부 AI 데이터 정책: Anthropic API는 학습 미사용·30일 내 삭제. Voyage는 기본값이 학습 사용(opt-in) → 데모(가상) 데이터만 쓰는 동안 기본값 유지, 실제 고객 자료 투입 전 opt-out. 그 전까지 시연에서 개인정보 입력 금지.
 - **C-04 확정 (2026-12-08, #23):** EC2는 t4g.small(2 vCPU·2GiB, 시드니 ap-southeast-2 — 무료 플랜 리전 제약으로 서울 대신, Ubuntu 24.04 LTS Arm64, CPU 크레딧 standard, `-Xmx1g` + 스왑 2GB)로 시작한다. M2(12/12) 직후와 기본 기능 완성 후(12/21~22) 두 차례 측정해 부족하면 4GiB로 한 단계 상향할 수 있다.
 - **C-03 사실상 확정 (2026-12-14 dev 기준):** Java 21, Spring Boot 4.1.3, Gradle 9.9.3, PDFBox 3.0.8, AWS SDK v2 2.59.16, Node 26, React 19.3, Vite 8.4, TypeScript 6.0, MySQL 8.4 — 저장소에 고정하고 CI 빌드·테스트 통과. 상세는 [기술 스택](./tech-stack.md) 1장.
-- **C-10 적용 (2026-12-14, #47·#193):** 근거 임계값은 최종 근거 청크의 dense 최고 코사인 0.35 이상. 데모 PDF 3개 평가에서 Recall@3·hybrid ≥ dense·범위 밖 거절률 기준을 모두 충족([검색 품질 평가 결과](./search-eval-results.md)). 고객 질문 최저값과의 여유가 0.02~0.04로 얇아 실제 거절 로그를 보고 재조정한다.
+- **C-10 적용 (2026-12-14, #47·#193):** 근거 임계값은 최종 근거 청크의 dense 최고 코사인 0.35 이상. 데모 PDF 3개 평가에서 Recall@3·hybrid ≥ dense·범위 밖 거절률 기준을 모두 충족([검색 품질 평가 결과](./search-eval-results.md)). 고객 질문 최저값과의 여유가 0.02~0.04로 얇아 실제 거절 로그를 보고 재조정한다. **조정 (2026-12-17, #230):** 오타·일상어 질문이 정답 근거를 찾고도 0.35 미만으로 막혀 0.25로 낮췄다. 범위 밖 질문 일부는 LLM의 "모른다" 규칙이 거절한다.
 - **C-12 결정 (보안정책 부록, #10 1차 구현):** Access Token 30분(브라우저 메모리, Bearer), Refresh Token 최초 로그인부터 절대 7일(HttpOnly 쿠키, DB 해시), 새 로그인 시 이전 인증 무효화, STOMP CONNECT에 Access Token, Refresh 쿠키 요청 CSRF 방어. 1차는 단순 갱신이며 회전·로그아웃 DB 폐기·STOMP 강제 종료는 P1(#66).
 - 실제 AI 비용·한도(C-02, PoC 1차 확인), EC2 성능 측정(C-04 상향 판단).
 - 포트원 실제 PG 채널, 카드/간편결제 및 부분 취소 검증, 상용 환불·개인정보 법적 적합성. 임시 상품 가격은 확정 판매가가 아님.

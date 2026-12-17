@@ -405,7 +405,7 @@ search(snapshot, query):
 ```
 초기값은 설정 파일에서 관리하며 근거 임계값은 미결정.
 
-**구현(12-14, #44·#193):** 상수는 `HybridRetriever`에 있다 — `CANDIDATES=10`, `RRF_K=60`, `TOP_K=3`, `MIN_DENSE_SCORE=0.35`(C-10, 최종 청크 중 dense 코사인 최댓값이 이보다 작으면 근거 부족). `bot_settings.retrieval_config` 형식이 정해지면 `settingId`로 읽도록 바꾼다(지금은 인자만 받고 쓰지 않음). `DenseRetriever`는 (버전, 모델)별 벡터를 LRU 최대 20개 버전까지 메모리 캐시, 동점은 청크 id 순. `SparseRetriever`는 `MATCH … AGAINST`(ngram, 1글자 질문은 0건). `RagAnswerService.answer`: 검색 예외 → `ERROR(SEARCH_ERROR)`, 근거 부족 → `FALLBACK(INSUFFICIENT_EVIDENCE)`(LLM 미호출), LLM 예외 → `ERROR(LLM_ERROR)`, `CitationValidator` 실패(`INVALID_OUTPUT`·`EMPTY_ANSWER`·`NO_CITATION`·`INVALID_CITATION`) → FALLBACK. `ClaudeLlmClient`는 30초 제한·재시도 없음·`effort: low`·`max_tokens 2048`, 거절·잘림은 예외. 평가 결과는 [검색 품질 평가 결과](search-eval-results.md).
+**구현(12-14, #44·#193):** 상수는 `HybridRetriever`에 있다 — `CANDIDATES=10`, `RRF_K=60`, `TOP_K=3`, `MIN_DENSE_SCORE=0.25`(C-10, #230에서 0.35 → 0.25, 최종 청크 중 dense 코사인 최댓값이 이보다 작으면 근거 부족). `bot_settings.retrieval_config` 형식이 정해지면 `settingId`로 읽도록 바꾼다(지금은 인자만 받고 쓰지 않음). `DenseRetriever`는 (버전, 모델)별 벡터를 LRU 최대 20개 버전까지 메모리 캐시, 동점은 청크 id 순. `SparseRetriever`는 `MATCH … AGAINST`(ngram, 1글자 질문은 0건). `RagAnswerService.answer`: 검색 예외 → `ERROR(SEARCH_ERROR)`, 근거 부족 → `FALLBACK(INSUFFICIENT_EVIDENCE)`(LLM 미호출), LLM 예외 → `ERROR(LLM_ERROR)`, `CitationValidator` 실패(`INVALID_OUTPUT`·`EMPTY_ANSWER`·`NO_CITATION`·`INVALID_CITATION`) → FALLBACK. `ClaudeLlmClient`는 30초 제한·재시도 없음·`effort: low`·`max_tokens 2048`, 거절·잘림은 예외. 평가 결과는 [검색 품질 평가 결과](search-eval-results.md).
 
 ### 검색 인덱스 개선 설계 (P2, 2026-12-15)
 
@@ -416,7 +416,7 @@ search(snapshot, query):
 | 대상 | 개선 후보(안) | 확인 |
 |---|---|---|
 | `SparseRetriever` + Flyway 새 버전 | FULLTEXT 대상에 `chunks.heading_path` 포함. 버전 필터 SQL은 그대로 | 어려운 질문 세트 정답률, `EXPLAIN` |
-| `HybridRetriever` 상수 | `CANDIDATES`·가중치 재조정은 어려운 질문 세트에서 개선될 때만 변경. `MIN_DENSE_SCORE` 0.35는 거절률 기준을 지킬 때만 변경 | Recall@3, 거절률, LLM 호출 수 |
+| `HybridRetriever` 상수 | `CANDIDATES`·가중치 재조정은 어려운 질문 세트에서 개선될 때만 변경. `MIN_DENSE_SCORE` 0.25는 거절률 기준을 지킬 때만 변경 | Recall@3, 거절률, LLM 호출 수 |
 | 검색 시간 기록 | dense·sparse·병합 단계 시간을 로그로 남김(질문 원문은 남기지 않음) | P50·P95 |
 | `SearchEvalTest` + 평가 자료 | 오타·바꿔 말한 질문·여러 조항 질문 세트를 `eval/` 자료에 추가. 기존 60문항 기준선은 바꾸지 않음 | 전후 비교표 |
 
@@ -719,7 +719,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 | 강제 인계 | 강제 인계 장기 부재 판단 | 확정: 상담방 마지막 성공 업무 동작 이후 24시간 또는 계정 비활성, 사유 필수 |
 | PG 승인 및 취소 검증 | PG 늦은 성공·취소 멱등키·부분 취소 | sandbox에서 승인 시각/최신 조회/취소 식별 검증. 미확정 차단 유지, 임의 실패 확정 금지 |
 | AI 공급자 검증 | AI 공급자·모델·차원·비용 | 첫 주 비교 PoC 완료 → 답변 `claude-haiku-5-5`, 임베딩 `voyage-4`(1024차원 명시) 확정(#12). 운영 클라이언트 구현 완료(`ClaudeLlmClient`·`VoyageEmbeddingClient`) |
-| 자동 테스트 판정 | 검색/자동 테스트 판정 | 확정·구현(#45): 기대 페이지 기반 검사(`AutoTestJudge`). 근거 임계값 0.35 적용(#193) |
+| 자동 테스트 판정 | 검색/자동 테스트 판정 | 확정·구현(#45): 기대 페이지 기반 검사(`AutoTestJudge`). 근거 임계값 0.25 적용(#193·#230) |
 | 후보 설정 포인터 | 후보 설정 포인터 | 확정: production_jobs.candidate_setting_id 추가, 최신 후보/설정/테스트 일치 보장 |
 | 질문 요청 중복 방지 | 질문 bot 범위 request_key UK 및 두 테이블 간 경합 | bot 잠금 아래 양쪽 조회, 동일 bot 키 충돌 시 중복 거절. 통계 1년 삭제 후 재호출 보장 기간 검토 |
 | 복구 설정 | 복구 설정 | 1분/5분 주기, 100건 배치 초기값 승인. 제한 재시도 세부값은 검증 대상. 실제 PG/AI 한도 검증 |
@@ -733,7 +733,7 @@ Room 목록 조회는 type별 keyset query, last_activity_at/id DESC, limit+1로
 
 - 탈퇴·재가입·법정 보존·백업 복원 삭제는 법적/기술 검증 전 구현 차단. 질문 키 보존 기간 및 PG 검증도 미완료.
 
-C-01(AI 제공자, #12), C-04(EC2 사양, #23), C-10(근거 임계값 0.35, #193), C-11(질문 재구성 실패 `ERROR`, RAG-D03), C-12(JWT, 보안정책 부록·#10 1차 구현)는 확정·적용. C-03(기술 버전)은 `build.gradle`·`package.json` 고정으로 사실상 확정. 나머지 C-02, C-05~C-09, C-13~C-16은 기존 미결정 유지. 실제 운영 전 법적 검토 필요.
+C-01(AI 제공자, #12), C-04(EC2 사양, #23), C-10(근거 임계값 0.25, #193·#230), C-11(질문 재구성 실패 `ERROR`, RAG-D03), C-12(JWT, 보안정책 부록·#10 1차 구현)는 확정·적용. C-03(기술 버전)은 `build.gradle`·`package.json` 고정으로 사실상 확정. 나머지 C-02, C-05~C-09, C-13~C-16은 기존 미결정 유지. 실제 운영 전 법적 검토 필요.
 
 ## 19. 변경 이력
 
