@@ -34,6 +34,10 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
     List<RefundRequest> findOpenForUpdate(@Param("botId") Long botId,
                                           @Param("closed") Collection<RefundStatus> closed);
 
+    // 실행 대기 (#31 4차): 승인됐고 아직 시작하지 않은 요청, 오래된 순 (스케줄러가 한 번에 정해진 수만큼)
+    @Query("select r.id from RefundRequest r where r.status = :status and r.pgStartedAt is null order by r.id")
+    List<Long> findExecutableIds(@Param("status") RefundStatus status, Limit limit);
+
     // #39 결제 목록·상세용 읽기 전용 조회. 페이지 내 챗봇의 신청 차단 여부를 한 번에 확인한다.
     // 실제 신청 시에는 챗봇과 결제 행을 잠근 뒤 findOpenForUpdate()로 다시 확인한다.
     @Query("""

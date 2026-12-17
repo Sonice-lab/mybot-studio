@@ -18,7 +18,7 @@ import org.hibernate.type.SqlTypes;
 
 // token_lots — 지급 1건 = 묶음 1행. 중복 지급 방지: UK grant_key, UK payment_id
 // 수량 보존식: initialQty = available + reserved + used + recovered (상세설계 10장)
-// 1차는 지급 시 기록만, 사용 순서(기본 먼저·유료 오래된 것부터)·환불 잠금·잔여 계산은 P1 #67
+// 사용 순서: 기본 먼저·유료는 오래된 것부터, 환불 잠금 묶음 제외 (TokenLotRepository.findUsableForUpdate, #67)
 @Entity
 @Table(name = "token_lots")
 @Getter
@@ -62,7 +62,7 @@ public class TokenLot {
     @Column(nullable = false)
     private int recovered;
 
-    // 환불 잠금 (P1 #67·#69), 1차는 항상 false
+    // 환불 잠금 (#67 TokenLotRefundService로 잠금·해제, 실제 호출은 환불 확장 #69). 잠긴 묶음은 예약에 쓰지 않음
     @Column(nullable = false)
     private boolean refundLocked;
 
@@ -116,6 +116,36 @@ public class TokenLot {
         reserved -= 1;
         available += 1;
         updatedAt = now;
+    }
+
+    // #67 환불 잠금: 환불 처리 중에는 예약에 쓰지 않음. 수량은 그대로 (지갑 available에도 포함된 채로)
+    // 이미 잠겨 있으면 아무것도 안 함 → 환불 재시도에도 안전
+    public void lockForRefund(Instant now) {
+        if (!refundLocked) {
+            refundLocked = true;
+            updatedAt = now;
+        }
+    }
+
+    // #67 환불 반려·취소 시 해제 → 다시 예약에 쓰임
+    public void unlockForRefund(Instant now) {
+        if (refundLocked) {
+            refundLocked = false;
+            updatedAt = now;
+        }
+    }
+
+    // #67 회수: 남은 가용 수량을 모두 recovered로 옮기고 그 수량을 돌려줌 (예약 중인 수량은 그대로)
+    // 남은 게 없으면 0 → 두 번 불러도 안전
+    public int recoverAvailable(Instant now) {
+        int quantity = available;
+        if (quantity == 0) {
+            return 0;
+        }
+        available = 0;
+        recovered += quantity;
+        updatedAt = now;
+        return quantity;
     }
 
     private void requireReserved() {

@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 // 만료 예약 단순 회수 (#29, F-TOK-004). 1차: 만료된 RESERVED를 반환
 // 1건마다: 새 트랜잭션 → lockBot → settle(RETURN)  (#49와 같은 잠금 순서·같은 코드)
-// 늦은 답변과 경쟁하면 챗봇 잠금 아래에서 먼저 온 쪽만 성공하고, 나중 쪽은 settle이 false (경합 세부는 P1 #67)
+// 늦은 답변과 경쟁하면 챗봇 잠금 아래에서 먼저 온 쪽만 성공하고, 나중 쪽은 settle이 false (동시 실행 테스트: ExpiredReservationRecoveryTest, #67)
 @Component
 public class ExpiredReservationRecovery {
 

@@ -256,6 +256,65 @@ class TokenReservationServiceImplTest {
             .isEqualTo(2); // RESERVE, CONFIRM
     }
 
+    @Test
+    void 유료_묶음이_여러_개면_오래된_것부터_쓴다() {
+        long olderPayment = fixture.createPayment("fifo-old-" + fixture.botId);
+        long newerPayment = fixture.createPayment("fifo-new-" + fixture.botId);
+        tx.executeWithoutResult(status -> grantService.grantBasic(fixture.botId));
+        tx.executeWithoutResult(status -> grantService.grantPurchased(fixture.botId, olderPayment, 50));
+        tx.executeWithoutResult(status -> grantService.grantPurchased(fixture.botId, newerPayment, 50));
+        useUpBasicLot();
+
+        ReserveResult.Reserved reserved = (ReserveResult.Reserved) reserve("q-fifo");
+
+        assertThat(lotPaymentOf(reserved.reservationId())).isEqualTo(olderPayment);
+    }
+
+    @Test
+    void 환불_잠긴_묶음은_건너뛰고_다음_묶음을_쓴다() {
+        long paymentId = fixture.createPayment("locked-skip-" + fixture.botId);
+        tx.executeWithoutResult(status -> {
+            grantService.grantBasic(fixture.botId);
+            grantService.grantPurchased(fixture.botId, paymentId, 50);
+        });
+        lockLot("BASIC");
+
+        ReserveResult.Reserved reserved = (ReserveResult.Reserved) reserve("q-skip-locked");
+
+        assertThat(lotKindOf(reserved.reservationId())).isEqualTo("PAID");
+    }
+
+    @Test
+    void 잠긴_묶음만_남으면_지갑에_가용이_있어도_부족이다() {
+        tx.executeWithoutResult(status -> grantService.grantBasic(fixture.botId));
+        lockLot("BASIC");
+
+        assertThat(reserve("q-only-locked")).isInstanceOf(ReserveResult.Insufficient.class);
+        assertThat(walletState()).isEqualTo("100:0"); // 지갑 available은 잠긴 수량을 포함 (ERD 7.3)
+    }
+
+    @Test
+    void 모든_동작_뒤_지갑은_묶음_합계와_같고_묶음마다_수량_보존식이_맞다() {
+        long paymentId = fixture.createPayment("lot-sum-" + fixture.botId);
+        tx.executeWithoutResult(status -> {
+            grantService.grantBasic(fixture.botId);
+            grantService.grantPurchased(fixture.botId, paymentId, 50);
+        });
+        assertThat(lotSum()).isEqualTo(walletState()); // 지급 직후 150:0
+
+        long confirmed = ((ReserveResult.Reserved) reserve("q-lot-1")).reservationId();
+        long returned = ((ReserveResult.Reserved) reserve("q-lot-2")).reservationId();
+        reserve("q-lot-3"); // 예약 중으로 남김
+        settle(confirmed, Settlement.CONFIRM);
+        settle(returned, Settlement.RETURN);
+
+        assertThat(lotSum()).isEqualTo(walletState()); // 148:1
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM token_lots t JOIN token_wallets w ON t.wallet_id = w.id
+                WHERE w.bot_id = ? AND t.initial_qty <> t.available + t.reserved + t.used + t.recovered
+                """, Integer.class, fixture.botId)).isZero(); // 보존식이 깨진 묶음 0개
+    }
+
 
     private ReserveResult reserve(String requestKey) {
         return tx.execute(status -> reservationService.reserve(fixture.botId, requestKey,
@@ -300,5 +359,24 @@ class TokenReservationServiceImplTest {
         jdbc.update("UPDATE token_lots t JOIN token_wallets w ON t.wallet_id = w.id"
             + " SET t.used = 99, t.available = 1 WHERE w.bot_id = ? AND t.kind = 'BASIC'", fixture.botId);
         jdbc.update("UPDATE token_wallets SET available = 1 WHERE bot_id = ?", fixture.botId);
+    }
+
+    // 환불 잠금 계약(커밋 3) 전이라 SQL로 잠금 상태만 만듦
+    private void lockLot(String kind) {
+        jdbc.update("UPDATE token_lots t JOIN token_wallets w ON t.wallet_id = w.id"
+            + " SET t.refund_locked = TRUE WHERE w.bot_id = ? AND t.kind = ?", fixture.botId, kind);
+    }
+
+    private long lotPaymentOf(long reservationId) {
+        return jdbc.queryForObject("SELECT t.payment_id FROM token_reservations r JOIN token_lots t ON r.lot_id = t.id"
+            + " WHERE r.id = ?", Long.class, reservationId);
+    }
+
+    // 지갑 walletState()와 같은 모양(가용:예약)으로 묶음 합계
+    private String lotSum() {
+        return jdbc.queryForObject("""
+                SELECT CONCAT(SUM(t.available), ':', SUM(t.reserved))
+                FROM token_lots t JOIN token_wallets w ON t.wallet_id = w.id WHERE w.bot_id = ?
+                """, String.class, fixture.botId);
     }
 }

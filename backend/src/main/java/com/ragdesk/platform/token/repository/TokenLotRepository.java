@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.ragdesk.platform.token.entity.TokenLot;
+import com.ragdesk.platform.token.entity.TokenLotKind;
 import jakarta.persistence.LockModeType;
 
 import org.springframework.data.domain.Limit;
@@ -35,6 +36,15 @@ public interface TokenLotRepository extends JpaRepository<TokenLot, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from TokenLot l where l.id = :id")
     Optional<TokenLot> findByIdForUpdate(@Param("id") long id);
+
+    // #67 환불용: 지갑의 유료 묶음을 오래된 순(예약과 같은 정렬)으로 잠가서 읽음
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select l from TokenLot l
+            where l.walletId = :walletId and l.kind = :kind
+            order by l.createdAt asc, l.id asc
+            """)
+    List<TokenLot> findByKindForUpdate(@Param("walletId") long walletId, @Param("kind") TokenLotKind kind);
 
     // API-06-09 잔액 계산: 종류·환불 잠금 여부별 가용 합계
     @Query("""

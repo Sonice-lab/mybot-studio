@@ -12,7 +12,7 @@ package com.ragdesk.platform.token.service;
 // 지급 가능 여부(최초 승인 후, 환불 차단 아님 등)는 여기서 검사하지 않음
 //   → 충전은 주문 생성(API-04-03)에서 검사. 결제가 끝난 뒤 지급을 거절하면 "결제됐는데 토큰 없음"이 되기 때문
 //
-// 1차: 지갑 잔액 증가 + 묶음(token_lots) 1행 + 원장 1행. 묶음 사용 순서·잔여 계산은 P1 #67
+// 지급 1건 = 지갑 잔액 증가 + 묶음(token_lots) 1행 + 원장 1행 → 지갑 available = 묶음 available 합계 (#67 테스트로 확인)
 public interface TokenGrantService {
 
     // #46 최초 승인: 기본 토큰 100개, 챗봇당 한 번

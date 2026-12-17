@@ -71,4 +71,25 @@ public class RefundItem {
         item.updatedAt = now;
         return item;
     }
+
+    // PG 호출 직전 (실행 시작 트랜잭션)
+    public void startProcessing(Instant now) {
+        if (status != RefundExecutionStatus.READY) {
+            throw new IllegalStateException("실행을 시작할 수 없는 환불 항목: " + id + " " + status);
+        }
+        this.status = RefundExecutionStatus.PROCESSING;
+        this.updatedAt = now;
+    }
+
+    // PG 결과 반영: 성공·실패·불명
+    public void finish(RefundExecutionStatus result, Instant now) {
+        if (result == RefundExecutionStatus.READY || result == RefundExecutionStatus.PROCESSING) {
+            throw new IllegalArgumentException("실행 결과가 아닌 상태: " + result);
+        }
+        if (status != RefundExecutionStatus.PROCESSING) {
+            throw new IllegalStateException("진행 중이 아닌 환불 항목: " + id + " " + status);
+        }
+        this.status = result;
+        this.updatedAt = now;
+    }
 }
