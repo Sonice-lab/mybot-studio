@@ -1,4 +1,4 @@
-// 환불 API 호출 모음 (#31, API-07-02·03·05·06)
+// 환불 API 호출 모음 (#31, API-07-01·02·03·04·05·06)
 import { apiClient } from '../../shared/api/apiClient';
 import type { RefundPage, RefundView } from './types';
 
@@ -13,6 +13,12 @@ function refundPath(refundId: string): string {
 }
 
 export const refundApi = {
+  // API-07-01. 고객 환불 신청 (사유 필수, 최대 1000자). 유형·금액은 서버가 정함
+  apply: (paymentId: string, reason: string) =>
+    apiClient.post<RefundView>(
+      `/payments/${encodeURIComponent(paymentId)}/refund-requests`,
+      { reason },
+    ),
   // API-07-02. 운영자 목록, 최신순 30건 (조건이 바뀌면 cursor 없이 첫 페이지부터)
   list: ({ status, kind, cursor }: RefundListQuery = {}) => {
     const params = new URLSearchParams();
@@ -27,6 +33,10 @@ export const refundApi = {
 
   // API-07-03
   get: (refundId: string) => apiClient.get<RefundView>(refundPath(refundId)),
+
+  // API-07-04. 고객만, 승인 전까지 (요청 본문 없음)
+  cancel: (refundId: string) =>
+    apiClient.post<RefundView>(`${refundPath(refundId)}/cancel`),
 
   // API-07-05. 202: 승인만 기록, 환불 실행은 별도
   approve: (refundId: string) =>
