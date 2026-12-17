@@ -8,6 +8,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
+import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.external.payment.PaymentGateway;
@@ -15,6 +16,7 @@ import com.ragdesk.platform.global.external.payment.PgRefund;
 import com.ragdesk.platform.global.external.payment.PgStatus;
 import com.ragdesk.platform.payment.ProductionPaymentFixture;
 import com.ragdesk.platform.token.TokenTestFixture;
+import com.ragdesk.platform.token.service.TokenGrantService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 승인된 환불의 PG 실행 (#31 4차). PG 결과를 정하려고 게이트웨이를 Mock으로 바꿈
 // Facade는 트랜잭션 밖에서만 돌아서(NEVER) 테스트에 @Transactional을 붙이지 않고 끝나면 직접 지움
@@ -43,6 +46,15 @@ class RefundExecutionFacadeTest {
 
     @MockitoBean
     private PaymentGateway gateway;
+
+    @Autowired
+    private TransactionTemplate tx;
+
+    @Autowired
+    private ChatbotService chatbotService;
+
+    @Autowired
+    private TokenGrantService grantService;
 
     private TokenTestFixture customer;
     private long paymentId;
@@ -93,6 +105,26 @@ class RefundExecutionFacadeTest {
         assertThat(text("SELECT status FROM production_jobs WHERE bot_id = ?", customer.botId)).isEqualTo("COMPLETED");
         assertThat(text("SELECT lifecycle FROM bots WHERE id = ?", customer.botId)).isEqualTo("REVOKED");
         assertThat(notificationCount("REFUND_COMPLETED:refund:" + refundId)).isEqualTo(1);
+    }
+
+    @Test
+    void PG_성공이면_남은_기본_토큰을_회수하고_원장에_기록한다() {
+        // 최초 승인 때처럼 챗봇을 잠그고 기본 100개 지급
+        tx.executeWithoutResult(status -> {
+            chatbotService.lockBot(customer.botId);
+            grantService.grantBasic(customer.botId);
+        });
+        given(gateway.refund(anyString(), anyLong(), anyString()))
+            .willReturn(new PgRefund("pg", PgStatus.SUCCEEDED, 15000));
+
+        facade.execute(refundId);
+
+        assertThat(text("SELECT available FROM token_wallets WHERE bot_id = ?", customer.botId)).isEqualTo("0");
+        assertThat(text("""
+            SELECT CONCAT(l.kind, ':', l.delta_available) FROM token_ledger l
+            JOIN token_wallets w ON l.wallet_id = w.id
+            WHERE w.bot_id = ? AND l.kind = 'RECOVER'
+            """, customer.botId)).isEqualTo("RECOVER:-100");
     }
 
     @Test
