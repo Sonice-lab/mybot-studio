@@ -1,7 +1,7 @@
 // 토큰 관련 API 호출 모음 (화면마다 주소를 따로 쓰지 않게)
 import { apiClient } from '../../shared/api/apiClient';
 import type { OrderView, TokenProductsView } from './orderTypes';
-import type { LedgerPage, WalletView } from './types';
+import type { LedgerPage, TokenUsageView, WalletView } from './types';
 
 function botPath(botId: string): string {
   return `/bots/${encodeURIComponent(botId)}`;
@@ -18,6 +18,10 @@ export const tokenApi = {
       `${botPath(botId)}/token-ledger` +
         (cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''),
     ),
+
+  // #71 일별 사용량 (오늘 포함 최근 days일, KST). 기본 30일
+  getUsage: (botId: string, days = 30) =>
+    apiClient.get<TokenUsageView>(`${botPath(botId)}/token-usage?days=${days}`),
 
   // API-04-02 충전 상품 (가격은 서버 설정값)
   getProducts: () => apiClient.get<TokenProductsView>('/token-products'),

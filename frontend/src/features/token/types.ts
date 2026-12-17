@@ -31,3 +31,16 @@ export interface LedgerPage {
   items: LedgerView[];
   nextCursor: string | null;
 }
+
+// #71 일별 사용량. 날짜는 KST 달력 날짜(YYYY-MM-DD), 사용량은 확정 차감 기준. 사용이 없던 날도 0으로 옴
+export interface DailyUsage {
+  date: string;
+  used: number;
+}
+
+export interface TokenUsageView {
+  from: string;
+  to: string;
+  total: number;
+  days: DailyUsage[];
+}
