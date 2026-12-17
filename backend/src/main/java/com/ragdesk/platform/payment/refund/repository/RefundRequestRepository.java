@@ -34,6 +34,10 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
     List<RefundRequest> findOpenForUpdate(@Param("botId") Long botId,
                                           @Param("closed") Collection<RefundStatus> closed);
 
+    // 실행 대기 (#31 4차): 승인됐고 아직 시작하지 않은 요청, 오래된 순 (스케줄러가 한 번에 정해진 수만큼)
+    @Query("select r.id from RefundRequest r where r.status = :status and r.pgStartedAt is null order by r.id")
+    List<Long> findExecutableIds(@Param("status") RefundStatus status, Limit limit);
+
     // 운영자 목록 (API-07-02). 조건이 null이면 그 조건은 안 씀. 최신순, cursorId보다 작은 id만
     @Query("""
         select r from RefundRequest r
