@@ -21,12 +21,16 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+
+import com.ragdesk.platform.token.service.TokenLotRefundService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+
+
 // 환불 PG 실행의 두 트랜잭션 (#31 4차). PG 호출은 이 둘 사이, 트랜잭션 밖에서 (RefundExecutionFacade)
 // 잠금 순서(두 트랜잭션 같음): bot → refund_request → payment(계약 A·C)
-// 1차 범위: 고객 신청(제작 완료 후) 최초 제작비 결제 1건 전액. 재시도·대조·토큰 정산은 P1 #69
+// 1차 범위: 고객 신청(제작 완료 후) 최초 제작비 결제 1건 전액 + 기본 토큰 회수. 유료 토큰 비례 환불·재시도·대조는 P1 #69
 // 제작 작업은 바꾸지 않음: 완료(COMPLETED)된 작업은 제작 이력으로 유지하고 챗봇만 종료(REVOKED)
 //   계약 B(startRefund·completeRefund)는 결제 후 미완료 작업용(COMPLETED 불가) → 완료 전 제작 불가 환불(P1 #80)에서 사용
 @Component
@@ -40,11 +44,13 @@ public class RefundExecutionTx {
     private final RefundAttemptRepository attemptRepository;
     private final RefundLockSupport lockSupport;
     private final Clock clock;
+    private final TokenLotRefundService tokenLotRefundService;
 
-    public RefundExecutionTx(ChatbotService chatbotService, PaymentRefundSupport paymentRefundSupport,
+
+    RefundExecutionTx(ChatbotService chatbotService, PaymentRefundSupport paymentRefundSupport,
                              NotificationService notificationService, RefundRequestRepository requestRepository,
                              RefundItemRepository itemRepository, RefundAttemptRepository attemptRepository,
-                             RefundLockSupport lockSupport, Clock clock) {
+                             RefundLockSupport lockSupport, Clock clock, TokenLotRefundService tokenLotRefundService) {
         this.chatbotService = chatbotService;
         this.paymentRefundSupport = paymentRefundSupport;
         this.notificationService = notificationService;
@@ -53,6 +59,7 @@ public class RefundExecutionTx {
         this.attemptRepository = attemptRepository;
         this.lockSupport = lockSupport;
         this.clock = clock;
+        this.tokenLotRefundService = tokenLotRefundService;
     }
 
     // TX A: 실행 시작. 다른 실행이 먼저 시작했거나 실행할 상태가 아니면 비어 있음 (아무것도 바꾸지 않음)
@@ -113,6 +120,7 @@ public class RefundExecutionTx {
                 paymentRefundSupport.applyRefund(plan.paymentId(), plan.amount()); // 계약 C (결제 행)
                 request.finishExecution(RefundStatus.COMPLETED, now);
                 chatbotService.revoke(plan.botId()); // 최초 환불 완료 → 챗봇 종료
+                tokenLotRefundService.recoverBasic(plan.botId()); // 남은 기본 토큰 회수 (AC-47c, 원장 RECOVER)
                 notifyCustomer(plan, "REFUND_COMPLETED", "환불이 완료되었습니다. 챗봇 서비스는 종료되었습니다.");
             }
             case FAILED -> {
