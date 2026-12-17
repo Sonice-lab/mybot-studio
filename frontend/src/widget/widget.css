@@ -196,6 +196,20 @@ body,
   margin-top: 8px;
 }
 
+.rw-close {
+  flex: none;
+  width: 36px;
+  height: 36px; /* 모바일 터치 영역 */
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
 button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
