@@ -1,0 +1,188 @@
+/* 공지 게시판 화면(C18·O16·O17) 전용 스타일 (#227)
+   색·글꼴·모서리·그림자는 index.css의 :root 변수(--color-*, --font-sans, --radius-*, --shadow-card)만 사용
+   (색 값을 직접 쓰지 않음). 이름 규칙: board- */
+.board-page {
+  max-width: 880px;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+}
+
+.board-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.board-page__header h1 {
+  margin: 0;
+}
+
+.board-muted {
+  color: var(--color-text-muted);
+}
+
+.board-card {
+  padding: 16px 20px;
+  margin: 0 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+}
+
+.board-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.board-list__item {
+  display: block;
+  padding: 14px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 8px;
+}
+
+.board-list__item:hover,
+.board-list__item:focus-visible {
+  border-color: var(--color-primary);
+}
+
+.board-list__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.board-list__meta {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.board-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.board-post__title {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+/* 본문·댓글은 글자로만 표시 (줄바꿈은 유지, HTML은 해석하지 않음) */
+.board-text {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.board-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.board-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 0.8125rem;
+}
+
+.board-comment {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.board-comment:first-child {
+  border-top: 0;
+}
+
+.board-comment__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+
+.board-comment__body {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.board-form__field {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.board-form__label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.board-form__input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.board-form__input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.board-form__count {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.board-form__error {
+  margin: 4px 0 0;
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.board-error {
+  margin: 12px 0 0;
+  color: var(--color-error);
+}
+
+.board-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.board-confirm__text {
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.board-comment-closed {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
