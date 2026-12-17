@@ -183,4 +183,24 @@ class AccountServiceImplTest {
             .doesNotContainKeys(clientId, Long.MAX_VALUE);
     }
 
+    @Test
+    void findMemberProfilesReturnsNameAndRoleOfClientsAndAdminsWithoutCheckingStatus() {
+        Long admin = insertMember("prof-admin", Role.ADMIN, "ACTIVE");
+        Long disabledClient = insertMember("prof-client", Role.CLIENT, "DISABLED");
+        jdbc.update("UPDATE members SET name = ? WHERE id = ?", "운영자 A", admin);
+
+        var profiles = accountService.findMemberProfiles(List.of(admin, disabledClient, Long.MAX_VALUE));
+
+        assertThat(profiles)
+            .hasSize(2)
+            .containsEntry(admin, new MemberProfile("운영자 A", Role.ADMIN))
+            .containsEntry(disabledClient, new MemberProfile(null, Role.CLIENT))
+            .doesNotContainKey(Long.MAX_VALUE);
+    }
+
+    @Test
+    void findMemberProfilesWithNoIdsReturnsEmptyMap() {
+        assertThat(accountService.findMemberProfiles(List.of())).isEmpty();
+    }
+
 }
