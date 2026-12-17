@@ -133,4 +133,28 @@ public class RefundRequest {
         this.status = RefundStatus.CANCELED;
         this.updatedAt = now;
     }
+
+    // PG 실행을 시작할 수 있는지 (#31 4차): 승인됐고 아직 시작하지 않은 건만. pg_started_at은 처음 한 번만 기록
+    public boolean isExecutable() {
+        return status == RefundStatus.APPROVED && pgStartedAt == null;
+    }
+
+    public void startExecution(Instant now) {
+        if (!isExecutable()) {
+            throw new IllegalStateException("실행을 시작할 수 없는 환불 요청: " + id + " " + status);
+        }
+        this.status = RefundStatus.PROCESSING;
+        this.pgStartedAt = now;
+        this.updatedAt = now;
+    }
+
+    // PG 결과 반영: 진행 중인 건만 완료·실패·불명으로
+    public void finishExecution(RefundStatus result, Instant now) {
+        if (result != RefundStatus.COMPLETED && result != RefundStatus.FAILED && result != RefundStatus.UNKNOWN) {
+            throw new IllegalArgumentException("실행 결과가 아닌 상태: " + result);
+        }
+        requireStatus(RefundStatus.PROCESSING);
+        this.status = result;
+        this.updatedAt = now;
+    }
 }

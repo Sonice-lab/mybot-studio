@@ -66,6 +66,29 @@ public class PaymentRefundSupport {
     }
 
     /**
+     * 계약 C. PG 환불 성공을 확인한 트랜잭션에서 호출한다 (호출자가 bot → production_job을 먼저 잠근 뒤).
+     *
+     * <p>결제 행의 환불액을 늘리고, 전액이면 REFUNDED, 일부면 PARTIALLY_REFUNDED로 바꾼다.
+     * 결제 금액을 넘으면 아무것도 바꾸지 않고 IllegalStateException을 던져 호출자 트랜잭션을 롤백한다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void applyRefund(long paymentId, long amount) {
+        if (amount < 1) {
+            throw new IllegalArgumentException("환불 금액은 1원 이상이어야 합니다: " + amount);
+        }
+        // MySQL은 SET을 왼쪽부터 계산한다 → 상태를 먼저 정해야 바뀌기 전 환불액으로 판단한다
+        int updated = jdbc.update("""
+                UPDATE payments
+                SET status = CASE WHEN refunded_amount + ? = amount THEN 'REFUNDED' ELSE 'PARTIALLY_REFUNDED' END,
+                    refunded_amount = refunded_amount + ?
+                WHERE id = ? AND refunded_amount + ? <= amount
+                """, amount, amount, paymentId, amount);
+        if (updated != 1) {
+            throw new IllegalStateException("환불 금액을 반영할 수 없는 결제: " + paymentId + ", " + amount);
+        }
+    }
+
+    /**
      * 환불 신청·실행에 필요한 결제 정보. 금액은 KRW 정수.
      *
      * @param orderKind 주문 종류 (PRODUCTION·TOKEN)

@@ -15,6 +15,9 @@ app:
     expiry-scheduler:
       # 테스트 중 견적이 자동으로 만료되는 것을 막고, 고정 Clock과 직접 호출로 처리 시점을 제어한다.
       enabled: false
+  refund:
+    execution:
+      enabled: false   # 테스트 중 다른 테스트의 승인 환불을 집어 가지 않게. 실행은 테스트가 직접 호출
 
 spring:
   security:
