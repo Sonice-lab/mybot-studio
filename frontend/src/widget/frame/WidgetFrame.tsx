@@ -5,6 +5,9 @@ import { useWidgetChat } from '../hooks/useWidgetChat';
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
+// iframe은 loader만 닫을 수 있어 부탁만 함. 담긴 정보가 없어 '*', 출처 검사는 받는 loader가 함
+const requestClose = () => window.parent.postMessage({ type: 'ragdesk:close' }, '*');
+
 // iframe 안 위젯 화면. 부모 페이지와의 약속은 백엔드 loader.js(#30)와 같음:
 // 1) 화면이 ragdesk:ready를 보냄 2) loader가 ragdesk:init으로 답함 3) init의 event.origin을 parentOrigin으로 세션 발급
 export function WidgetFrame({ publicId }: { publicId: string }) {
@@ -30,6 +33,22 @@ export function WidgetFrame({ publicId }: { publicId: string }) {
   useEffect(() => {
     if (session.status === 'ready') formRef.current?.focus();
   }, [session.status]);
+
+  useEffect(() => {
+    if (window.parent === window) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing) requestClose(); // 한글 조합 중 Esc는 조합 취소
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.source === window.parent && event.data?.type === 'ragdesk:open') formRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('message', onMessage);
+    };
+  }, []);
 
   if (window.parent === window) {
     return <p className="rw-notice">이 화면은 사이트에 설치된 챗봇 버튼으로만 열 수 있습니다.</p>;
@@ -67,6 +86,9 @@ export function WidgetFrame({ publicId }: { publicId: string }) {
         <h1 className="rw-title">{title}</h1>
         <button type="button" className="rw-new" onClick={startNew} disabled={sending || messages.length === 0}>
           새 대화
+        </button>
+        <button type="button" className="rw-close" onClick={requestClose} aria-label="챗봇 닫기">
+          <span aria-hidden="true">✕</span>
         </button>
       </header>
       <MessageList
