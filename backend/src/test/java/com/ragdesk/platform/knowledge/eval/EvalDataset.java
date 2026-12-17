@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 // #47 검색 품질 평가 자료 읽기 (AI·DB 없이 파일만 읽음)
-// 자료 위치: src/test/resources/eval/ (질문 CSV 1개 + 문서 md 3개)
+// 자료 위치: src/test/resources/eval/ (질문 CSV 2개 + 문서 md 3개)
 final class EvalDataset {
 
     // 위젯 연속 질문(A-C02 등)은 앞 질문 문맥이 있어야 풀리므로 평가에서 뺌
@@ -38,7 +38,16 @@ final class EvalDataset {
 
     // eval-questions.csv를 읽어 평가에 쓸 질문만 돌려줌 (연속 질문 2/2는 제외)
     static List<EvalQuestion> questions() {
-        List<String> lines = read("eval-questions.csv").lines().toList();
+        return questions("eval-questions.csv");
+    }
+
+    // #230 어려운 질문 30개. 기준선 60문항과 점수가 섞이지 않게 파일을 따로 둠
+    static List<EvalQuestion> hardQuestions() {
+        return questions("eval-questions-hard.csv");
+    }
+
+    private static List<EvalQuestion> questions(String fileName) {
+        List<String> lines = read(fileName).lines().toList();
         List<EvalQuestion> result = new ArrayList<>();
         for (String line : lines.subList(1, lines.size())) { // 첫 줄은 열 이름
             if (line.isBlank()) {

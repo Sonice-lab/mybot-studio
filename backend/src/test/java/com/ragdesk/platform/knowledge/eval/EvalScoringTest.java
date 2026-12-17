@@ -37,6 +37,24 @@ class EvalScoringTest {
         assertThat(EvalScoring.pass(List.of(new Pages(5, 5)), List.of(3, 4))).isFalse();
     }
 
+    @Test
+    void 두_군데_질문은_정답_쪽이_모두_나와야_PASS() {
+        var both = EvalDataset.parseLine("X-H01,A,CUSTOMER,질문,3;6,[두군데]");
+        var single = EvalDataset.parseLine("X-H02,A,CUSTOMER,질문,3,[오타]");
+
+        assertThat(EvalScoring.passHard(List.of(new Pages(3, 3), new Pages(9, 9)), both)).isFalse();
+        assertThat(EvalScoring.passHard(List.of(new Pages(6, 6), new Pages(3, 3)), both)).isTrue();
+        assertThat(EvalScoring.passHard(List.of(new Pages(3, 3)), single)).isTrue();
+    }
+
+    @Test
+    void 백분위는_작은_순서로_세워_고른다() {
+        List<Long> values = List.of(50L, 10L, 40L, 20L, 30L);
+
+        assertThat(EvalScoring.percentile(values, 50)).isEqualTo(30);
+        assertThat(EvalScoring.percentile(values, 95)).isEqualTo(50);
+    }
+
     // 여러 쪽에 걸친 청크(6~7쪽)는 그 사이 모든 쪽을 가진 것으로 봄
     @Test
     void 여러_쪽에_걸친_청크는_범위_안의_쪽이면_PASS() {

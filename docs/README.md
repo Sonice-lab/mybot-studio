@@ -21,7 +21,7 @@
 | [conventions.md](conventions.md) | 코드·Git·리뷰·테스트 규칙 | — |
 | [tech-stack.md](tech-stack.md) | 기술 선택과 이유, 실제 버전 | — |
 | [deploy.md](deploy.md) | 배포·롤백·운영 `.env`·체크리스트 (운영 문서) | — |
-| [search-eval-results.md](search-eval-results.md) | 검색 품질 평가 결과·근거 임계값 0.35 (운영 문서, #47·#193) | — |
+| [search-eval-results.md](search-eval-results.md) | 검색 품질 평가 결과·근거 임계값 0.25 (운영 문서, #47·#193·#230) | — |
 
 ## 2. ID를 보면 어디로 가나
 
