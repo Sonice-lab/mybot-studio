@@ -28,6 +28,7 @@ import { C09TokenPage } from '../../pages/client/C09TokenPage';
 import { C10TokenPurchasePage } from '../../pages/client/C10TokenPurchasePage';
 import { C11PaymentHistoryPage } from '../../pages/client/C11PaymentHistoryPage';
 import { C12RefundPage } from '../../pages/client/C12RefundPage';
+import { C16MyPage } from '../../pages/client/C16MyPage';
 
 import { O01DashboardPage } from '../../pages/admin/O01DashboardPage';
 import { O02JobListPage } from '../../pages/admin/O02JobListPage';
@@ -80,6 +81,7 @@ const router = createBrowserRouter([
           { path: paths.C10, element: <C10TokenPurchasePage /> },
           { path: paths.C11, element: <C11PaymentHistoryPage /> },
           { path: paths.C12, element: <C12RefundPage /> },
+          { path: paths.C16, element: <C16MyPage /> },
         ],
       },
     ],

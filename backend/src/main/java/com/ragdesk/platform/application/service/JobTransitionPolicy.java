@@ -14,12 +14,47 @@ final class JobTransitionPolicy {
     static void requireGenerationTransition(
         ProductionJobStatus current, ProductionJobStatus target) {
         boolean allowed = switch (target) {
-            case GENERATING -> current == PAID || current == GENERATION_FAILED;
+            case GENERATING ->
+                current == PAID || current == GENERATION_FAILED || current == TEST_FAILED;
             case TESTING, GENERATION_FAILED -> current == GENERATING;
+            case INSPECTION, TEST_FAILED -> current == TESTING;
+            // #46 최초 승인은 검수 중인 작업만 완료할 수 있다.
+            case COMPLETED -> current == INSPECTION;
             default -> false;
         };
 
         if (!allowed) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    static void requireRetestTransition(ProductionJobStatus current) {
+        if (current != TEST_FAILED && current != INSPECTION) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    /**
+     * #31에서 환불 대상으로 선정한 결제 완료·미완료 제작 작업의 시작 상태를 검증한다.
+     * 결제 연결과 환불 대상 선정 여부는 호출 서비스에서 별도로 검증한다.
+     */
+    static void requireRefundStart(ProductionJobStatus current) {
+        boolean allowed = switch (current) {
+            case PAID, GENERATING, TESTING, GENERATION_FAILED, TEST_FAILED,
+                 INSPECTION, PAID_REVISION_REVIEW, IMPOSSIBLE -> true;
+            default -> false;
+        };
+
+        if (!allowed) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    /**
+     * #31 환불 성공 반영은 실행 시작이 기록된 제작 작업에만 적용한다.
+     */
+    static void requireRefundCompletion(ProductionJobStatus current) {
+        if (current != REFUNDING) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
     }

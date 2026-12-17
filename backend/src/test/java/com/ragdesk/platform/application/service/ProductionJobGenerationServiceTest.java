@@ -116,9 +116,10 @@ class ProductionJobGenerationServiceTest {
     @ParameterizedTest
     @EnumSource(
         value = ProductionJobStatus.class,
-        names = {"PAID", "GENERATION_FAILED"})
+        names = {"PAID", "GENERATION_FAILED", "TEST_FAILED"})
     void 생성_시작과_재시도는_GENERATING으로_저장되고_커밋_후_신호를_보낸다(
         ProductionJobStatus initialStatus) {
+
         updateJobStatus(initialStatus);
 
         assertCommittedTransition(
@@ -145,6 +146,52 @@ class ProductionJobGenerationServiceTest {
     }
 
     @Test
+    void 자동_테스트_통과는_INSPECTION으로_저장되고_커밋_후_신호를_보낸다() {
+        updateJobStatus(ProductionJobStatus.TESTING);
+
+        assertCommittedTransition(
+            () -> generationService.markInspection(jobId),
+            ProductionJobStatus.INSPECTION);
+    }
+
+    @Test
+    void 자동_테스트_실패는_TEST_FAILED로_저장되고_커밋_후_신호를_보낸다() {
+        updateJobStatus(ProductionJobStatus.TESTING);
+
+        assertCommittedTransition(
+            () -> generationService.markTestFailed(jobId),
+            ProductionJobStatus.TEST_FAILED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = ProductionJobStatus.class,
+        names = {"TEST_FAILED", "INSPECTION"})
+    void 명시적_재테스트는_TESTING으로_저장되고_커밋_후_신호를_보낸다(
+        ProductionJobStatus initialStatus) {
+
+        updateJobStatus(initialStatus);
+
+        assertCommittedTransition(
+            () -> generationService.markRetesting(jobId),
+            ProductionJobStatus.TESTING);
+    }
+
+    @Test
+    void 생성_완료용_markTesting으로는_테스트_실패_작업을_재테스트할_수_없다() {
+        updateJobStatus(ProductionJobStatus.TEST_FAILED);
+
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
+            generationService.markTesting(jobId)))
+            .isInstanceOfSatisfying(BusinessException.class, exception ->
+                assertThat(exception.errorCode())
+                    .isEqualTo(CommonErrorCode.INVALID_STATE));
+
+        assertThat(readJobStatus()).isEqualTo("TEST_FAILED");
+        verify(workEventSignalPublisher, never()).publishWorkChanged(any());
+    }
+
+    @Test
     void 작업이_없으면_RESOURCE_NOT_FOUND가_발생한다() {
         assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
             generationService.markGenerating(-1L)))
@@ -156,6 +203,7 @@ class ProductionJobGenerationServiceTest {
     @Test
     void 환불_중인_작업은_INVALID_STATE가_발생하고_상태가_유지된다() {
         updateJobStatus(ProductionJobStatus.REFUNDING);
+
         assertThatThrownBy(() -> transaction.executeWithoutResult(status ->
             generationService.markGenerating(jobId)))
             .isInstanceOfSatisfying(BusinessException.class, exception ->
@@ -199,6 +247,7 @@ class ProductionJobGenerationServiceTest {
 
     private void assertCommittedTransition(
         Runnable transition, ProductionJobStatus expectedStatus) {
+
         transaction.executeWithoutResult(status -> {
             transition.run();
             verify(workEventSignalPublisher, never()).publishWorkChanged(any());

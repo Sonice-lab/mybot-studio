@@ -1,5 +1,6 @@
 package com.ragdesk.platform.chatbot.service;
 
+import com.ragdesk.platform.chatbot.dto.QuestionSnapshot;
 import com.ragdesk.platform.chatbot.dto.WidgetBotView;
 
 public interface ChatbotService {
@@ -29,10 +30,19 @@ public interface ChatbotService {
     // - 챗봇 없음 → RESOURCE_NOT_FOUND (404)
     void lockBot(Long botId);
 
+    // 방문자 질문 (#49). lockBot 뒤 같은 트랜잭션에서 호출: 운영 가능한지 다시 보고 활성 지식·설정·문의처를 고정
+    // - 호출자 트랜잭션 안에서만 호출 (없으면 IllegalTransactionStateException)
+    // - 챗봇 없음                                         → RESOURCE_NOT_FOUND (404)
+    // - 승인 전·꺼짐·환불 제한·종료, 활성 지식·설정 없음  → BOT_UNAVAILABLE (409)
+    QuestionSnapshot snapshotForQuestion(Long botId);
+
     // 챗봇 소유권 확인 (#29 지갑·원장 조회, #28 충전 주문). 상태는 보지 않음
     // - 챗봇이 없거나 다른 워크스페이스 것 → RESOURCE_NOT_FOUND (404)
     // - 맞으면 아무것도 안 함
     void requireOwnedBot(Long botId, Long workspaceId);
+
+    // 호출자 트랜잭션에서 봇을 잠그고 충전 가능 상태를 확인한다.
+    void lockChargeableBot(Long botId, Long workspaceId);
 
     // 위젯 조회 (#30). 공개 ID 하나로 위젯에 필요한 정보를 한 번에 조회
     // - 공개 ID 없음 → RESOURCE_NOT_FOUND (404)

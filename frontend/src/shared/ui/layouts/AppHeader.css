@@ -1,0 +1,44 @@
+/* 공통 헤더 추가 스타일 (#25) — 서비스 한 줄 소개와 가운데 메뉴
+   기본 헤더 스타일(.app-header, .app-header__brand 등)은 app/layouts/layout.css 에 있음 */
+.app-header__brand-text {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.app-header__tagline {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 가운데 메뉴: 남는 폭의 가운데에 둠 */
+.app-header__nav {
+  display: flex;
+  gap: 28px;
+  margin: 0 auto;
+}
+
+.app-header__nav-link {
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.app-header__nav-link:hover {
+  color: var(--color-accent);
+}
+
+/* 좁은 화면에서는 메뉴를 숨김 (로고·시작 버튼만 남김) */
+@media (max-width: 860px) {
+  .app-header__nav {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-header__tagline {
+    display: none;
+  }
+}
