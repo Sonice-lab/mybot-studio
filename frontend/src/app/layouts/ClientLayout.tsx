@@ -8,6 +8,7 @@ import { NotificationBell } from '../../features/notification/NotificationBell';
 import { AppHeader } from '../../shared/ui/layouts/AppHeader';
 import { SideMenu, type MenuItem } from '../../shared/ui/layouts/SideMenu';
 import './layout.css';
+import { AppFooter } from '../../shared/ui/layouts/AppFooter';
 
 const CLIENT_MENU: MenuItem[] = [
   { label: '내 챗봇', to: paths.C01 },
@@ -35,6 +36,7 @@ export function ClientLayout() {
           <Outlet />
         </main>
       </div>
+      <AppFooter />
     </div>
   );
 }
