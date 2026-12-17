@@ -27,6 +27,13 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
     // 같은 챗봇에 아직 차단이 필요한 다른 요청이 있는지 (반려·취소 후 차단 해제 여부 판단)
     boolean existsByBotIdAndIdNotAndStatusNotIn(Long botId, Long id, Collection<RefundStatus> statuses);
 
+    // 신청 중복 확인 (#31 07-01): 같은 챗봇에 진행 중인 요청
+    // 잠금 읽기라 스냅샷이 아니라 최신 커밋을 봄 → 동시에 두 번 신청해도 뒤의 요청이 앞의 요청을 봄
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from RefundRequest r where r.botId = :botId and r.status not in :closed")
+    List<RefundRequest> findOpenForUpdate(@Param("botId") Long botId,
+                                          @Param("closed") Collection<RefundStatus> closed);
+
     // 운영자 목록 (API-07-02). 조건이 null이면 그 조건은 안 씀. 최신순, cursorId보다 작은 id만
     @Query("""
         select r from RefundRequest r
