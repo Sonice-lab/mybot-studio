@@ -84,6 +84,18 @@ public class TokenWallet {
         updatedAt = now;
     }
 
+    // #67 회수: 묶음에서 거둬들인 만큼 가용 감소 (묶음 합계와 맞추기)
+    public void recover(int quantity, Instant now) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("회수 수량은 1 이상이어야 합니다: " + quantity);
+        }
+        if (available < quantity) {
+            throw new IllegalStateException("지갑 가용보다 많이 회수할 수 없습니다: wallet " + id);
+        }
+        available -= quantity;
+        updatedAt = now;
+    }
+
     private void requireReserved() {
         if (reserved < 1) {
             throw new IllegalStateException("예약 중인 토큰이 없습니다: wallet " + id);
