@@ -8,17 +8,27 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 
-// #13 포트원 V2 테스트 결제 조회·승인. 환불과 웹훅 검증을 추가한 뒤 prod 게이트웨이로 등록한다.
-public class PortOnePaymentGateway {
+// #13 포트원 V2 테스트 결제 조회·승인·환불 및 웹훅 검증
+public class PortOnePaymentGateway implements PaymentGateway {
 
     private static final String CURRENCY = "KRW";
 
     private final RestClient restClient;
     private final String storeId;
+    private final PortOneWebhookVerifier webhookVerifier;
 
-    public PortOnePaymentGateway(RestClient restClient, String storeId) {
+    PortOnePaymentGateway(RestClient restClient, String storeId) {
+        this(restClient, storeId, null);
+    }
+
+    PortOnePaymentGateway(
+        RestClient restClient,
+        String storeId,
+        PortOneWebhookVerifier webhookVerifier
+    ) {
         this.restClient = restClient;
         this.storeId = storeId;
+        this.webhookVerifier = webhookVerifier;
     }
 
     public PgPayment getPayment(String paymentId) {
@@ -109,6 +119,11 @@ public class PortOnePaymentGateway {
             // #13 HTTP 오류나 응답 유실만으로 취소 결과를 확정할 수 없다.
             return new PgRefund(paymentId, PgStatus.PENDING, 0);
         }
+    }
+
+    @Override
+    public boolean verifyWebhook(String rawBody, Map<String, String> headers) {
+        return webhookVerifier != null && webhookVerifier.verify(rawBody, headers);
     }
 
     private JsonNode lookupPayment(String paymentId) {
