@@ -1,0 +1,10 @@
+/* 시안 글꼴 적용 범위 (#25) — 공통 헤더·푸터와 서비스 소개(P01)
+   다른 화면의 글꼴은 그대로 둠 (전체 적용은 후속 작업에서 index.css의 --sans 를 바꾸면 됨)
+   글꼴 파일은 main.tsx 에서 불러옴: 'Plus Jakarta Sans Variable'(영문·숫자), 'Pretendard Variable'(한글) */
+.app-header,
+.app-footer,
+.intro {
+  font-family:
+    'Plus Jakarta Sans Variable', 'Pretendard Variable', 'Pretendard',
+    system-ui, 'Segoe UI', sans-serif;
+}
