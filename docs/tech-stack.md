@@ -100,7 +100,7 @@
 | 조항 파싱·청크 나누기 | 직접 구현 | 정규식("제N장/제N조", 번호 제목, Q./A.), 제목 경로, 원본 페이지 | AC-6 |
 | dense 검색 | 직접 구현 | 챗봇 버전 하나의 임베딩을 메모리에 올려 Java로 코사인 유사도 계산. 캐시 키는 `knowledgeVersionId` → 활성 버전이 바뀌면 자동으로 새 캐시를 씀 | AC-13, 15, 26 |
 | sparse 검색 | MySQL FULLTEXT (ngram) | `MATCH ... AGAINST` 네이티브 쿼리. 구현: `SparseRetriever` 클래스(인터페이스 없음) | AC-15 |
-| 하이브리드 검색 | 직접 구현 | RRF(k=60, 1:1), 근거 임계값 dense 최고 코사인 0.35(C-10, #193), 인용 ID 검증. 구현: `HybridRetriever`·`CitationValidator`·`RagAnswerService` | AC-14, 17 |
+| 하이브리드 검색 | 직접 구현 | RRF(k=60, 1:1), 근거 임계값 dense 최고 코사인 0.25(C-10, #193·#230), 인용 ID 검증. 구현: `HybridRetriever`·`CitationValidator`·`RagAnswerService` | AC-14, 17 |
 | AI 모델 호출 | 직접 구현 | `LlmClient`·`EmbeddingClient` 인터페이스 + Real(`ClaudeLlmClient`·`VoyageEmbeddingClient`, `prod`)/Fake(`local`·`test`). 임베딩은 문서용 `embedDocuments`·질문용 `embedQuery`로 나눔 (Voyage `input_type`, 1024차원, 요청당 128개·10만 자로 나눠 호출) | AC-8, 16 |
 | 생성 작업 | 전용 `ThreadPoolTaskExecutor` (`@Async` 아님) | 커밋 후 이벤트(`@TransactionalEventListener` AFTER_COMMIT)로 실행기에 맡김, 1분마다 QUEUED 재확인(`@Scheduled`), 서버 재시작 시 멈춘 실행을 "생성 실패"로 변경(`GenerationRecovery`). 생성 2스레드·대기 100, 재테스트 1스레드·대기 20 | AC-11 |
 | 토큰 예약·차감·환불 | JPA 비관적 락 | 지갑 → 충전 건 순서로 락, 외부 호출은 트랜잭션 밖 | AC-21, 23 |
@@ -397,3 +397,4 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 | 10 | #23 배포 설계 (12/7 회의 제안) | **채택 (2026-12-08).** EC2 t4g.small(측정 후 4GiB 상향), DuckDNS 도메인, arm64·amd64 이미지, `-rc` 태그 시험 배포, 헬스체크 실패 시 자동 복귀 | §7, §9. 상세 절차는 배포 가이드(`docs/deploy.md`) |
 | 11 | 구현 중 확정된 세팅 (2026-12-14 dev 대조) | **반영.** Spring Boot 4.1.3·Gradle 9.9.3·Node 26 등 버전 고정, JWT 보관·CSRF(#10), 공통 패키지 `global`, Lombok 사용·springdoc 미도입, TanStack Query·axios 미도입, Spotless·pre-commit 미도입(`.editorconfig`+ESLint/Prettier), 리전 시드니, 근거 임계값 0.35(#193) | §1, §3, §6, §9. 바뀐 결정이 생기면 이 표에 행을 추가 |
 | 12 | 검색 인덱스 개선 (2026-12-15, P2 설계) | **설계.** 새 기술을 들이지 않고 지금 구성(MySQL FULLTEXT ngram + 직접 구현 하이브리드)에서 개선한다. 개선 전후는 `SearchEvalTest`로 비교한다. Elasticsearch 등은 도입하지 않는다 | §4 검색, [F-OPS-008](./functional-spec.md#f-ops-008-검색-인덱스-개선-p2) |
+| 13 | 근거 임계값 조정 (2026-12-17, #230) | **변경.** dense 최고 코사인 0.35 → 0.25. 오타·일상어 질문이 정답 근거를 찾고도 막혔다 | §3, [검색 평가 결과](./search-eval-results.md) 6장 |

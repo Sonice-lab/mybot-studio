@@ -31,7 +31,9 @@ import com.ragdesk.platform.knowledge.service.RagAnswerService.RagAnswer;
 import com.ragdesk.platform.knowledge.service.SearchHit;
 import com.ragdesk.platform.knowledge.service.SparseRetriever;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
@@ -40,6 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -189,6 +192,7 @@ class SearchEvalTest {
     private final List<Long> versionIds = new ArrayList<>();
 
     @Test
+    @DisabledIfEnvironmentVariable(named = "RUN_SEARCH_EVAL_HARD", matches = "true")
     void 고객_질문_Recall과_범위_밖_거절률을_채점해_결과표를_만든다() {
         insertCustomer();
 
@@ -268,6 +272,91 @@ class SearchEvalTest {
                 }
             }
         }
+    }
+
+    // #230 어려운 질문 30개를 운영 그대로(Chunker + HybridRetriever) 채점하고 검색 시간을 잼
+    // 위 실행 방법에 $env:RUN_SEARCH_EVAL_HARD='true'를 더하면 60문항 대신 이것만 돎
+    @Test
+    @EnabledIfEnvironmentVariable(named = "RUN_SEARCH_EVAL_HARD", matches = "true")
+    void 어려운_질문을_채점하고_검색_시간을_잰다() {
+        insertCustomer();
+        Map<String, Long> versionOf = new HashMap<>();
+        for (String shop : EvalScoring.SHOPS) {
+            Long versionId = insertVersion();
+            chunkEmbeddingService.embedAndSave(versionId, chunker.split(EvalDataset.pages(shop), chunkProperties));
+            versionOf.put(shop, versionId);
+        }
+        // 첫 검색에만 붙는 준비 시간(벡터 읽기, 연결)이 1번 질문의 기록에 섞이지 않게
+        versionOf.values().forEach(id -> hybridRetriever.search(id, null, "워밍업"));
+
+        List<EvalQuestion> questions = EvalDataset.hardQuestions();
+        Map<String, int[]> byTag = new LinkedHashMap<>(); // 종류 → {정답 수, 1등 정답 수, 질문 수}
+        Map<EvalScoring.OutsideResult, Integer> outside = new EnumMap<>(EvalScoring.OutsideResult.class);
+        List<Long> embedMs = new ArrayList<>();
+        List<Long> searchMs = new ArrayList<>();
+        List<Long> totalMs = new ArrayList<>();
+        int answerable = 0; // 정답 쪽을 찾았고 근거 임계값도 넘은 수
+        for (EvalQuestion q : questions) {
+            Long versionId = versionOf.get(q.shop());
+            long t0 = System.nanoTime();
+            embeddingClient.embedQuery(q.question().strip()); // 처음 보는 질문 → 실제 호출, 결과는 캐시에 남음
+            long t1 = System.nanoTime();
+            SearchResult result = hybridRetriever.search(versionId, null, q.question()); // 위 캐시를 씀 → 임베딩 뺀 시간
+            long t2 = System.nanoTime();
+            embedMs.add((t1 - t0) / 1_000_000);
+            searchMs.add((t2 - t1) / 1_000_000);
+            totalMs.add((t2 - t0) / 1_000_000);
+
+            List<Pages> top = result.chunks().stream().map(c -> new Pages(c.pageStart(), c.pageEnd())).toList();
+            String tag = q.note().substring(0, q.note().indexOf(']') + 1);
+            String verdict;
+            if (q.kind() == Kind.OUTSIDE) {
+                RagAnswer answer = ragAnswerService.answer(versionId, null, q.question());
+                EvalScoring.OutsideResult r = EvalScoring.classify(answer.outcome(), answer.reason());
+                outside.merge(r, 1, Integer::sum);
+                verdict = r + (answer.reason() == null ? "" : " (" + answer.reason() + ")");
+            } else {
+                boolean pass = EvalScoring.passHard(top, q);
+                int[] count = byTag.computeIfAbsent(tag, t -> new int[3]);
+                count[0] += pass ? 1 : 0;
+                count[1] += EvalScoring.passHard(top.subList(0, Math.min(1, top.size())), q) ? 1 : 0;
+                count[2]++;
+                answerable += pass && result.evidenceSufficient() ? 1 : 0;
+                verdict = (pass ? "PASS" : "FAIL") + (result.evidenceSufficient() ? "" : " (임계값 미만)");
+                // 임계값을 0.35 → 0.25로 내려 살아나는 두 질문만 답변까지 받아 봄 (전체를 물으면 LLM 호출만 늘어남)
+                if (List.of("D-H02", "D-H03").contains(q.id())) {
+                    RagAnswer answer = ragAnswerService.answer(versionId, null, q.question());
+                    System.out.println("[eval-hard-answer] " + q.id() + " " + q.question() + " → " + answer.outcome() + " | "
+                        + (answer.answer() == null ? answer.reason() : answer.answer().replaceAll("\\s+", " ")));
+                }
+            }
+            System.out.println("[eval-hard] " + q.id() + " " + tag + " " + verdict + " | 정답 " + q.expectedPages()
+                + " | 상위3 " + top.stream().map(p -> p.start() + "~" + p.end()).toList()
+                + " | " + totalMs.getLast() + "ms | " + q.question());
+        }
+
+        StringBuilder sb = new StringBuilder("[eval-hard] 호출 수 (임베딩 " + embeddingClient.modelId() + ", LLM " + countingLlmClient.name()
+            + "): 청크 임베딩 " + countingEmbeddingClient.documentCalls.get()
+            + "번, 질의 임베딩 " + countingEmbeddingClient.queryCalls.get()
+            + "번, LLM " + countingLlmClient.calls.get() + "번\n");
+        sb.append("| 종류 | 상위 3개 안에 정답 | 1등이 정답 |\n|---|---|---|\n");
+        byTag.forEach((tag, c) -> sb.append("| %s | %d/%d | %s |%n".formatted(tag, c[0], c[2],
+            tag.equals("[두군데]") ? "-" : c[1] + "/" + c[2])));
+        sb.append("| [없음] | 거절 %d, 답함 %d, 형식 오류 %d, 호출 오류 %d | - |%n".formatted(
+            outside.getOrDefault(EvalScoring.OutsideResult.REFUSED, 0), outside.getOrDefault(EvalScoring.OutsideResult.ANSWERED, 0),
+            outside.getOrDefault(EvalScoring.OutsideResult.MALFORMED, 0), outside.getOrDefault(EvalScoring.OutsideResult.ERROR, 0)));
+        sb.append("| 검색 + 임계값 통과 | %d/24 | - |%n".formatted(answerable));
+        sb.append("\n| 구간 | P50 (ms) | P95 (ms) |\n|---|---|---|\n");
+        sb.append(timeRow("질문 임베딩 (Voyage)", embedMs)).append(timeRow("검색 (DB + 순위 섞기)", searchMs)).append(timeRow("합계", totalMs));
+        System.out.println(sb);
+
+        // 점수는 확인하지 않음(재는 게 목적) → 30문항이 빠짐없이 채점됐는지만
+        assertThat(byTag.values().stream().mapToInt(c -> c[2]).sum()).isEqualTo(24);
+        assertThat(outside.values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(6);
+    }
+
+    private static String timeRow(String name, List<Long> ms) {
+        return "| %s | %d | %d |%n".formatted(name, EvalScoring.percentile(ms, 50), EvalScoring.percentile(ms, 95));
     }
 
     // 검색 1번 → 상위 3개 청크의 쪽 범위 (hybrid는 이미 한 검색 결과를 그대로 씀)
