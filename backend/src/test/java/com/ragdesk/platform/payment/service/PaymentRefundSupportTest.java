@@ -73,4 +73,52 @@ class PaymentRefundSupportTest {
         assertThatThrownBy(() -> support.findRefundablePayment(1L))
             .isInstanceOf(IllegalTransactionStateException.class);
     }
+
+    @Test
+    void 전액_환불은_REFUNDED로_바꾸고_환불액을_더한다() {
+        TokenTestFixture bot = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, bot.botId, 15000);
+
+        support.applyRefund(paymentId, 15000);
+
+        assertThat(paymentRow(paymentId)).isEqualTo("REFUNDED:15000");
+    }
+
+    @Test
+    void 일부_환불은_PARTIALLY_REFUNDED이고_나머지까지_환불하면_REFUNDED다() {
+        TokenTestFixture bot = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, bot.botId, 15000);
+
+        support.applyRefund(paymentId, 5000);
+        assertThat(paymentRow(paymentId)).isEqualTo("PARTIALLY_REFUNDED:5000");
+
+        support.applyRefund(paymentId, 10000);
+        assertThat(paymentRow(paymentId)).isEqualTo("REFUNDED:15000");
+    }
+
+    @Test
+    void 결제_금액을_넘는_환불은_거절하고_아무것도_바꾸지_않는다() {
+        TokenTestFixture bot = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, bot.botId, 15000);
+        support.applyRefund(paymentId, 10000);
+
+        assertThatThrownBy(() -> support.applyRefund(paymentId, 6000))
+            .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> support.applyRefund(paymentId, 0))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(paymentRow(paymentId)).isEqualTo("PARTIALLY_REFUNDED:10000");
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void 트랜잭션_밖에서_환불_반영을_부르면_거절한다() {
+        assertThatThrownBy(() -> support.applyRefund(1L, 1000))
+            .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    private String paymentRow(long paymentId) {
+        return jdbc.queryForObject("SELECT CONCAT(status, ':', refunded_amount) FROM payments WHERE id = ?",
+            String.class, paymentId);
+    }
 }
