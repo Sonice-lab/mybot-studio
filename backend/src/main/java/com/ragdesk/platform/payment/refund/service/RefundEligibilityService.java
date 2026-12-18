@@ -154,5 +154,14 @@ public class RefundEligibilityService {
             .toList();
     }
 
+    // #70 탈퇴 조건 확인: 최초 환불이 완료되어 종료된 챗봇. 남은 충전 토큰은 최초 환불 정산 대상 (BR-REF-02)
+    @Transactional(readOnly = true)
+    public Set<Long> findInitialRefundedBotIds(Collection<Long> botIds) {
+        if (botIds.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(requestRepository.findBotIdsWithCompleted(botIds, RefundKind.INITIAL, RefundStatus.COMPLETED));
+    }
+
     public record OpenRefund(long refundId, long botId) {}
 }

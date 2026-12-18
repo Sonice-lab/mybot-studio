@@ -47,6 +47,14 @@ function BlockerItem({ blocker }: { blocker: WithdrawalBlocker }) {
           <Link to={paths.C03}>상담 내역 보기</Link>
         </li>
       );
+    case 'SETTLEMENT_PENDING':
+      // C11 결제 내역 화면이 준비되면 결제 내역 링크 추가 (#39)
+      return (
+        <li>
+          환불이 끝난 챗봇에 정산되지 않은 충전 토큰이 남아 있습니다. 운영자가
+          남은 금액을 정산한 뒤 탈퇴할 수 있습니다.
+        </li>
+      );
   }
 }
 

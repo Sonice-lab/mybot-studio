@@ -117,6 +117,15 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
             RefundKind.GENERAL_TOKEN, RefundStatus.FAILED);
     }
 
+    // #70 탈퇴 조건 확인: 최초 환불이 완료된 챗봇 (= 챗봇 종료). 잠그지 않음
+    @Query("""
+        select distinct r.botId from RefundRequest r
+        where r.botId in :botIds and r.kind = :initial and r.status = :completed
+        """)
+    List<Long> findBotIdsWithCompleted(@Param("botIds") Collection<Long> botIds,
+                                       @Param("initial") RefundKind initial,
+                                       @Param("completed") RefundStatus completed);
+
     @Query("""
         select r from RefundRequest r
         where r.botId in :botIds and r.status not in :finished
