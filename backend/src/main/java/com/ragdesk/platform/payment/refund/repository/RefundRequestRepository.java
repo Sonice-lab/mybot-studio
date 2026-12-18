@@ -20,6 +20,11 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
     // 같은 신청이 두 번 들어왔는지 확인 (UK request_key)
     Optional<RefundRequest> findByRequestKey(String requestKey);
 
+    // 자동 등록 중복 확인·철회 (#69): 잠금 읽기라 호출자 트랜잭션의 스냅샷이 아니라 최신 커밋을 봄
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from RefundRequest r where r.requestKey = :requestKey")
+    Optional<RefundRequest> findByRequestKeyForUpdate(@Param("requestKey") String requestKey);
+
     // 승인·반려·취소 경합: 행을 잠근 뒤 상태를 다시 확인
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from RefundRequest r where r.id = :id")
@@ -56,14 +61,14 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
                                           @Param("generalDone") Collection<RefundStatus> generalDone);
 
     // 실행 대기 (#31 4차): 승인됐고 아직 시작하지 않은 요청, 오래된 순 (스케줄러가 한 번에 정해진 수만큼)
-    // 일반 토큰 환불(#69)은 실행 연결(다음 PR) 전까지 제외: 1차 실행 조건과 달라 매번 오류가 남
+    // 실행 연결 전까지 제외 (1차 실행 조건과 달라 매번 오류가 남): 자동 등록 건, 일반 토큰 환불 (#69)
     default List<Long> findExecutableIds(RefundStatus status, Limit limit) {
         return findExecutableIds(status, RefundKind.GENERAL_TOKEN, limit);
     }
 
     @Query("""
         select r.id from RefundRequest r
-        where r.status = :status and r.pgStartedAt is null and r.kind <> :excluded
+        where r.status = :status and r.pgStartedAt is null and r.autoCreated = false and r.kind <> :excluded
         order by r.id
         """)
     List<Long> findExecutableIds(@Param("status") RefundStatus status, @Param("excluded") RefundKind excluded,
