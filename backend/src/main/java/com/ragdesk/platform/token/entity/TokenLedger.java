@@ -93,13 +93,23 @@ public class TokenLedger {
 
     // #67 회수 기록: 가용 -quantity, 예약 변화 없음
     public static TokenLedger recover(long walletId, long lotId, int quantity, String eventKey, Instant now) {
+        return deduct(walletId, lotId, TokenLedgerKind.RECOVER, quantity, eventKey, now);
+    }
+
+    // #70 탈퇴 포기 기록: 가용 -quantity, 예약 변화 없음
+    public static TokenLedger forfeit(long walletId, long lotId, int quantity, String eventKey, Instant now) {
+        return deduct(walletId, lotId, TokenLedgerKind.FORFEIT, quantity, eventKey, now);
+    }
+
+    private static TokenLedger deduct(long walletId, long lotId, TokenLedgerKind kind, int quantity,
+                                      String eventKey, Instant now) {
         if (quantity < 1) {
-            throw new IllegalArgumentException("회수 수량은 1 이상이어야 합니다: " + quantity);
+            throw new IllegalArgumentException("차감 수량은 1 이상이어야 합니다: " + quantity);
         }
         TokenLedger ledger = new TokenLedger();
         ledger.walletId = walletId;
         ledger.lotId = lotId;
-        ledger.kind = TokenLedgerKind.RECOVER;
+        ledger.kind = kind;
         ledger.deltaAvailable = -quantity;
         ledger.deltaReserved = 0;
         ledger.eventKey = eventKey;
