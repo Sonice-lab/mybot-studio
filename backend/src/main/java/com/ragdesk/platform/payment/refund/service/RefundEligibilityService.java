@@ -142,4 +142,17 @@ public class RefundEligibilityService {
         TOKENS_USED // #69 일반 토큰: 일부 사용 또는 예약 중
 
     }
+
+    // #70 탈퇴 조건 확인: 챗봇들의 끝나지 않은 환불 (요청 ID, 챗봇 ID). 잠그지 않음
+    @Transactional(readOnly = true)
+    public List<OpenRefund> findUnfinishedRefunds(Collection<Long> botIds) {
+        if (botIds.isEmpty()) {
+            return List.of();
+        }
+        return requestRepository.findUnfinishedByBotIds(botIds).stream()
+            .map(request -> new OpenRefund(request.getId(), request.getBotId()))
+            .toList();
+    }
+
+    public record OpenRefund(long refundId, long botId) {}
 }

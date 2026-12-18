@@ -112,4 +112,13 @@ public class TokenWalletQueryService {
         return lotRepository.findByPaymentIdIn(paymentIds).stream()
             .collect(Collectors.toMap(TokenLot::getPaymentId, PaidLot::from));
     }
+
+    // #70 탈퇴 조건 확인용: 챗봇들의 묶음 요약. 잠그지 않음, 지갑이 없는 챗봇은 결과에 없음
+    @Transactional(readOnly = true)
+    public List<LotSummary> findLotSummaries(Collection<Long> botIds) {
+        if (botIds.isEmpty()) {
+            return List.of();
+        }
+        return lotRepository.findSummariesByBotIds(botIds);
+    }
 }

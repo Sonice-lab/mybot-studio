@@ -153,7 +153,9 @@ class AccountServiceImpl implements AccountService {
 
         Map<Long, MemberProfile> profiles = new HashMap<>();
         for (Member member : memberRepository.findAllById(memberIds)) {
-            profiles.put(member.getId(), new MemberProfile(member.getName(), member.getRole()));
+            // #70: 탈퇴 완료 회원은 이름을 내보내지 않음 (게시판 작성자 등 표시는 호출자가 대체 문구 사용)
+            String name = member.getStatus() == MemberStatus.WITHDRAWN ? null : member.getName();
+            profiles.put(member.getId(), new MemberProfile(name, member.getRole()));
         }
         return profiles;
     }
