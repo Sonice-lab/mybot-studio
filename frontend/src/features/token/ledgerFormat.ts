@@ -7,6 +7,7 @@ const LABELS: Record<string, string> = {
   RESERVE: '답변 준비 (예약)',
   CONFIRM: '사용',
   RETURN: '반환',
+  RECOVER: '회수',
 };
 
 // "사용 가능" 기준 변화: 지급·충전·반환은 늘고, 예약은 줄고, 사용(확정)은 이미 예약 때 빠짐
@@ -16,6 +17,7 @@ const SIGNS: Record<string, string> = {
   RESERVE: '−',
   CONFIRM: '',
   RETURN: '+',
+  RECOVER: '−',
 };
 
 export function ledgerLabel(type: string): string {

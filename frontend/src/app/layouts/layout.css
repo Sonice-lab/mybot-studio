@@ -120,12 +120,13 @@
   border-color: var(--color-accent-strong);
 }
 
-/* 푸터: 진한 바탕. OS 라이트·다크 모드와 상관없이 같게 보임
-   배치: 왼쪽 서비스 이름·대표자·사업자 정보 / 오른쪽 링크 버튼 → 주소·문의처 → 저작권
-   높이를 줄이려고 여백·글자·버튼·줄 간격을 작게 잡음 */
+/* 푸터: 흰색 바탕(라이트 기준). 본문과 구분되도록 위쪽에 옅은 선
+   배치: 왼쪽 서비스 이름·대표자·사업자 정보 / 오른쪽 링크 → 주소·문의처 → 저작권
+   높이를 줄이려고 여백·글자·줄 간격을 작게 잡음 */
 .app-footer {
-  background: var(--color-text);
-  color: var(--color-surface);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-top: 1px solid var(--color-border);
   padding: 14px 24px; /* 위아래 여백 */
   font-size: 13px;
   line-height: 1.4; /* 줄 높이 */
@@ -153,7 +154,7 @@
   font-weight: 600;
 }
 
-/* 링크 5개: 테두리 있는 작은 버튼, 눌러도 이동하지 않음 */
+/* 링크 5개: 일반 링크. 평소엔 밑줄 없이 보조 글자색, 마우스를 올리거나 키보드로 선택하면 밑줄 */
 .app-footer__links {
   list-style: none;
   margin: 0 0 8px;
@@ -161,27 +162,25 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 4px 16px;
 }
 
 .app-footer__link {
-  display: inline-block;
-  padding: 4px 10px;
-  border: 1px solid var(--color-text-muted);
-  border-radius: var(--radius-sm);
-  color: var(--color-surface);
-  cursor: pointer;
+  color: var(--color-text-muted);
+  text-decoration: none;
 }
 
-.app-footer__link:hover {
-  border-color: var(--color-border);
+.app-footer__link:hover,
+.app-footer__link:focus-visible {
+  color: var(--color-text);
+  text-decoration: underline;
 }
 
 .app-footer__info,
 .app-footer__note,
 .app-footer__copy {
   margin: 0 0 2px;
-  color: var(--color-border);
+  color: var(--color-text-muted);
 }
 
 .app-footer__copy {

@@ -1,38 +1,81 @@
 <!doctype html>
 <html lang="ko">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <title>핸야 유니버스 — 고객사 사이트 예시 (정부 지원사업 운영기관)</title>
-    <style>
-      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 48px auto; padding: 0 16px; line-height: 1.6; color: #222; }
-      .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; background: #eef; font-size: 14px; }
-      table { border-collapse: collapse; width: 100%; margin: 12px 0; }
-      th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; font-size: 15px; }
-      th { background: #f6f6f6; width: 30%; }
-      footer { margin-top: 48px; font-size: 13px; color: #777; }
-    </style>
-  </head>
-  <body>
-    <span class="badge">위젯 허용 도메인 (정부 지원사업 안내)</span>
-    <h1>핸야 유니버스</h1>
-    <p>MyBot Studio 위젯 시연용으로 만든 <strong>가상의 운영기관</strong>입니다. 실제 기관·사업과 관계가 없으며, 아래 내용은 실제 지침과 다를 수 있습니다.</p>
-
-    <h2>청년일자리도약장려금 안내 (수도권 유형)</h2>
-    <p>취업에 어려움을 겪는 청년을 정규직으로 채용해 6개월 이상 고용한 기업에 지원금을 주는 사업입니다.</p>
-    <table>
-      <tr><th>참여 기업</th><td>수도권 사업장, 기준 피보험자 수 5명 이상 우선지원 대상기업</td></tr>
-      <tr><th>지원 청년</th><td>채용일 현재 만 15~34세 취업애로청년, 정규직 채용</td></tr>
-      <tr><th>지원 금액</th><td>청년 1명당 월 60만원, 1년차 연 최대 720만원</td></tr>
-      <tr><th>신청 방법</th><td>고용24 누리집에서 참여 신청 후 지원금 신청</td></tr>
-    </table>
-    <p>자세한 내용은 챗봇에게 물어보세요. 자격, 신청 기한, 지원 금액 등을 안내해 드립니다.</p>
-
-    <h2>상담 안내</h2>
-    <p>평일 오전 10시부터 오후 5시까지 (점심 12~13시), 전화 02-000-0004, 이메일 help-d@example.com</p>
-
-    <footer>테스트용 페이지 · 개인정보를 입력하지 마세요</footer>
-    <!-- 위젯 설치 코드는 위젯 담당 이슈에서 이 위치(</body> 바로 앞)에 추가 -->
-  </body>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>핸야 유니버스 — 고객사 사이트 예시 (정부 지원사업 운영기관)</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#1f2937;line-height:1.6;background:#fff;word-break:keep-all}
+    a{color:inherit;text-decoration:none}
+    .wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+    .top{padding:12px 16px;text-align:center;font-size:14px}
+    .hd{background:#fff;border-bottom:1px solid #e5e7eb}
+    .hd__in{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:80px}
+    .hd__nav{display:flex;gap:32px;font-size:16px}
+    .hd__nav a:hover{text-decoration:underline;text-underline-offset:6px}
+    .hd__icons{display:flex;gap:18px;color:#374151}
+    .hero__in{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:32px;padding-top:48px;padding-bottom:48px}
+    .hero h1{margin:0 0 14px;font-size:40px;line-height:1.3;font-weight:800;letter-spacing:-.02em}
+    .hero p{margin:0 0 28px;color:#4b5563;font-size:17px}
+    .btn{display:inline-block;padding:14px 26px;border-radius:8px;font-weight:700;font-size:16px;color:#fff}
+    .hero__vis svg{width:100%;height:auto;display:block}
+    .hero__vis--panel{padding:18px;border-radius:20px;background:var(--panel,#fff);box-shadow:0 12px 32px rgba(31,41,55,.12)}
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(31,41,55,.05)}
+    .pimg{aspect-ratio:4/3}
+    .pimg svg{width:100%;height:100%;display:block}
+    .card__body{padding:14px 16px 16px}
+    .card__name{font-weight:600;font-size:16px;margin:0 0 4px}
+    .card__price{font-weight:700;margin:0}
+    .card__cat{font-size:13px;color:#6b7280;margin:0 0 2px}
+    .tag{position:absolute;top:10px;left:10px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}
+    .card{position:relative}
+    .notice{margin:36px 0 0;padding:14px 20px;border-radius:8px;font-size:15px}
+    .ft{margin-top:48px;padding:22px 16px;text-align:center;font-size:13px;color:#6b7280;border-top:1px solid #e5e7eb}
+    main{padding-bottom:8px}
+    .sec{padding:56px 0 0}
+    @media(max-width:960px){.hero__in{grid-template-columns:1fr}.hero__vis{max-width:480px;margin:0 auto}.grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:720px){.hd__nav{display:none}.hero h1{font-size:30px}.hero__in{padding-top:32px;padding-bottom:32px}}
+    @media(max-width:480px){.grid{grid-template-columns:1fr}.wrap{padding-left:16px;padding-right:16px}}
+    body{padding-bottom:96px}
+    .top--ag{background:#eef1f5;color:#374151}
+    .logo{display:inline-flex;align-items:center;gap:12px;color:#111827}.logo span{display:flex;flex-direction:column;line-height:1.25}.logo b{font-size:22px}.logo small{font-size:13px;color:#4b5563}
+    .hero{background:linear-gradient(110deg,#0f2a5e 0%,#1b3f86 100%);color:#fff}
+    .hero p{color:#e6edfb}.hero p.small{font-size:14px;color:#c3d1ee;margin-top:-12px}
+    .hero h1{font-size:38px}
+    .eyebrow{display:inline-block;margin-bottom:16px;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);font-size:14px}
+    .btn{background:#fff;color:#1e3a8a}.btn:hover{background:#e6edfb}
+    .icard{padding:24px 24px 26px;background:#fff;border:1px solid #e5e7eb;border-top:6px solid #2b4fb0;border-radius:10px;box-shadow:0 2px 8px rgba(31,41,55,.05)}
+    .icard h3{margin:14px 0 6px;font-size:20px}.icard p{margin:0;color:#4b5563;font-size:15px}
+    .bar{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#eef2fb;border:1px solid #d3dcf2}
+    .bar span+span{padding-left:16px;border-left:1px solid #c3cde6}
+    @media(max-width:960px){.bar span+span{border-left:0;padding-left:0}}
+  </style>
+</head>
+<body>
+<div class="top top--ag">MyBot Studio 위젯 시연용 가상 운영기관 · 실제 기관·사업과 무관 · 위젯 허용 도메인 (정부 지원사업 안내)</div>
+<header class="hd"><div class="wrap hd__in">
+  <a class="logo" href="#top"><svg viewBox="0 0 40 40" width="44" height="44" aria-hidden="true"><path d="M20 3l14 8v18l-14 8-14-8V11z" fill="none" stroke="#1e3a8a" stroke-width="3"/><path d="M20 11l7 4v10l-7 4-7-4V15z" fill="#3f63b5"/></svg><span><b>핸야 유니버스</b><small>기업·청년 지원사업 안내포털</small></span></a>
+  <nav class="hd__nav" aria-label="주요 메뉴"><a href="#top">사업소개</a><a href="#info">지원대상·조건</a><a href="#info">신청절차</a><a href="#counsel">상담안내</a></nav>
+  <div class="hd__icons" aria-hidden="true"><span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M8 4v2M6 6c.5 3 2.5 5.5 5 7M11 6c-.5 3-2.5 5.5-6 7.5M13 20l3.5-9 3.5 9M14.2 17h4.6"/></svg></span><span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l4 4-4 4M14 12H4"/></svg></span></div>
+</div></header>
+<main>
+  <section class="hero" id="top"><div class="wrap hero__in">
+    <div><span class="eyebrow">위젯 허용 도메인 (정부 지원사업 안내)</span><h1>청년일자리도약장려금 안내 (수도권 유형)</h1>
+      <p>취업에 어려움을 겪는 청년을 정규직으로 채용해 6개월 이상 고용한 기업에 지원금을 주는 사업입니다.</p>
+      <p class="small">실제 기관·사업과 관계가 없으며, 실제 지침과 다를 수 있습니다.</p>
+      <a class="btn" href="#info">자격·지원금액 확인하기 →</a></div>
+    <div class="hero__vis"><svg viewBox="0 0 520 340" role="img" aria-label="" aria-hidden="true"><path d="M60 300h420" stroke="#7f9bd6" stroke-width="3"/><path d="M90 310h60M180 310h40" stroke="#7f9bd6" stroke-width="3" stroke-linecap="round"/><ellipse cx="270" cy="170" rx="190" ry="140" fill="#5a79c2" opacity=".35"/><g><rect x="130" y="90" width="120" height="210" fill="#8fb1e6"/><path d="M130 90l50-30 70 20v10z" fill="#bcd4f6"/><g fill="#dcebff" opacity=".9"><rect x="142" y="112" width="20" height="20"/><rect x="170" y="112" width="20" height="20"/><rect x="198" y="112" width="20" height="20"/><rect x="142" y="144" width="20" height="20"/><rect x="170" y="144" width="20" height="20"/><rect x="198" y="144" width="20" height="20"/><rect x="142" y="176" width="20" height="20"/><rect x="170" y="176" width="20" height="20"/><rect x="198" y="176" width="20" height="20"/><rect x="142" y="208" width="20" height="20"/><rect x="170" y="208" width="20" height="20"/><rect x="198" y="208" width="20" height="20"/></g><rect x="70" y="190" width="70" height="110" fill="#a9c4ee"/><g fill="#dcebff"><rect x="80" y="204" width="16" height="18"/><rect x="104" y="204" width="16" height="18"/><rect x="80" y="236" width="16" height="18"/><rect x="104" y="236" width="16" height="18"/></g></g><g><rect x="250" y="130" width="130" height="170" rx="10" fill="#fff"/><rect x="278" y="146" width="60" height="8" rx="4" fill="#9fb4de"/><g fill="none" stroke="#3f63b5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="274" y="176" width="16" height="16" rx="2"/><path d="M277 184l4 4 7-8"/><rect x="274" y="206" width="16" height="16" rx="2"/><path d="M277 214l4 4 7-8"/><rect x="274" y="236" width="16" height="16" rx="2"/></g><g stroke="#c4d0ea" stroke-width="5" stroke-linecap="round"><path d="M300 184h60M300 214h60M300 244h40"/></g></g><circle cx="368" cy="264" r="34" fill="#fff" stroke="#3f63b5" stroke-width="5"/><path d="M352 264l12 12 22-24" fill="none" stroke="#f08a24" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><g><rect x="404" y="110" width="22" height="70" fill="#f08a24"/><rect x="434" y="86" width="22" height="94" fill="#8fb1e6"/><rect x="464" y="62" width="22" height="118" fill="#5a79c2"/><path d="M396 100l40-40 20 14 36-44" fill="none" stroke="#dcebff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g><g><circle cx="418" cy="244" r="12" fill="#f3cfa8"/><rect x="404" y="258" width="28" height="42" rx="8" fill="#3c5aa8"/><rect x="408" y="298" width="8" height="14" fill="#2b3f78"/><rect x="420" y="298" width="8" height="14" fill="#2b3f78"/><circle cx="462" cy="226" r="12" fill="#f3cfa8"/><rect x="448" y="240" width="28" height="48" rx="8" fill="#f4f6fb"/><rect x="452" y="288" width="8" height="24" fill="#2b3f78"/><rect x="464" y="288" width="8" height="24" fill="#2b3f78"/></g></svg></div>
+  </div></section>
+  <section class="sec wrap" id="info" aria-label="지원 안내">
+    <ul class="grid" style="list-style:none;margin:0;padding:0"><li class="icard"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#1e40af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="11" height="18" rx="1"/><path d="M17 9h3v12h-3M9 7h5M9 11h5M9 15h5"/></svg><h3>참여 기업</h3><p>수도권 사업장, 기준 피보험자 수 5명 이상 우선지원 대상기업</p></li><li class="icard"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#1e40af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><circle cx="12" cy="11" r="2.6"/><path d="M8 18c.6-2 2.2-3 4-3s3.4 1 4 3M9 4V3h6v1"/></svg><h3>지원 청년</h3><p>채용일 현재 만 15~34세 취업애로청년, 정규직 채용</p></li><li class="icard"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#1e40af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M7 9l2 6 3-6 3 6 2-6M6.5 11.5h11M6.5 13.5h11"/></svg><h3>지원 금액</h3><p>청년 1명당 월 60만원, 1년차 연 최대 720만원</p></li><li class="icard"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#1e40af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11l1.4 1.4L13 10M9 16l1.4 1.4L13 15M15 11.5h2M15 16.5h2"/></svg><h3>신청 방법</h3><p>고용24 누리집에서 참여 신청 후 지원금 신청</p></li></ul>
+    <div class="notice bar" id="counsel"><span>💬 자세한 내용은 챗봇에게 물어보세요 (자격, 신청 기한, 지원 금액 안내)</span><span>상담 안내: 평일 10:00~17:00 (점심 12~13시) · 02-000-0004 · help-d@example.com</span></div>
+  </section>
+</main>
+<footer class="ft">테스트용 페이지 · 개인정보를 입력하지 마세요</footer>
+<!-- 챗봇 위젯 설치 코드 (#222) -->
+<script src="https://mybot-studio.duckdns.org/widget/loader.js" data-public-id="de300000-0000-4000-8000-000000000222" async></script>
+</body>
 </html>

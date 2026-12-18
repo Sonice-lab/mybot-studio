@@ -51,4 +51,10 @@ public interface AccountService {
     // 권한 확인을 마친 작업의 워크스페이스 ID로 소유 고객의 이름을 조회한다.
     // 이름이 없는 고객과 조회되지 않은 워크스페이스는 결과에서 생략한다.
     Map<Long, String> findWorkspaceOwnerNames(Collection<Long> workspaceIds);
+
+    // 회원 ID로 표시용 정보(이름·역할)를 한 번에 조회한다. 고객·운영자 모두 포함하며 비활성 회원도 포함한다.
+    // 존재하지 않는 회원은 결과에서 생략하고, 이름이 없으면 MemberProfile.name은 null이다. 읽기만 하며 잠그지 않는다.
+    // 권한 확인은 하지 않으므로 호출자가 권한 확인을 마친 업무에서만 쓴다. (예: 게시판 댓글 작성자 표시, #226)
+    // 탈퇴 완료(WITHDRAWN) 회원은 name이 null이다 (#70).
+    Map<Long, MemberProfile> findMemberProfiles(Collection<Long> memberIds);
 }

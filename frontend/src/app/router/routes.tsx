@@ -29,6 +29,8 @@ import { C10TokenPurchasePage } from '../../pages/client/C10TokenPurchasePage';
 import { C11PaymentHistoryPage } from '../../pages/client/C11PaymentHistoryPage';
 import { C12RefundPage } from '../../pages/client/C12RefundPage';
 import { C16MyPage } from '../../pages/client/C16MyPage';
+import { C18NoticeListPage } from '../../pages/client/C18NoticeListPage';
+import { C18NoticeDetailPage } from '../../pages/client/C18NoticeDetailPage';
 
 import { O01DashboardPage } from '../../pages/admin/O01DashboardPage';
 import { O02JobListPage } from '../../pages/admin/O02JobListPage';
@@ -41,6 +43,9 @@ import { O08RefundListPage } from '../../pages/admin/O08RefundListPage';
 import { O09RefundDetailPage } from '../../pages/admin/O09RefundDetailPage';
 import { O10PaymentManagePage } from '../../pages/admin/O10PaymentManagePage';
 import { O13InquiryListPage } from '../../pages/admin/O13InquiryListPage';
+import { O16NoticeListPage } from '../../pages/admin/O16NoticeListPage';
+import { O16NoticeDetailPage } from '../../pages/admin/O16NoticeDetailPage';
+import { O17NoticeFormPage } from '../../pages/admin/O17NoticeFormPage';
 
 const router = createBrowserRouter([
   // ---- 공개 (사이드 메뉴 없음) ----
@@ -82,6 +87,8 @@ const router = createBrowserRouter([
           { path: paths.C11, element: <C11PaymentHistoryPage /> },
           { path: paths.C12, element: <C12RefundPage /> },
           { path: paths.C16, element: <C16MyPage /> },
+          { path: paths.C18, element: <C18NoticeListPage /> }, // #227
+          { path: paths.C18_DETAIL, element: <C18NoticeDetailPage /> }, // #227
         ],
       },
     ],
@@ -105,6 +112,10 @@ const router = createBrowserRouter([
           { path: paths.O08, element: <O08RefundListPage /> },
           { path: paths.O09, element: <O09RefundDetailPage /> },
           { path: paths.O10, element: <O10PaymentManagePage /> },
+          { path: paths.O16, element: <O16NoticeListPage /> }, // #227
+          { path: paths.O17_NEW, element: <O17NoticeFormPage /> }, // #227
+          { path: paths.O17_EDIT, element: <O17NoticeFormPage /> }, // #227
+          { path: paths.O16_DETAIL, element: <O16NoticeDetailPage /> }, // #227
         ],
       },
     ],

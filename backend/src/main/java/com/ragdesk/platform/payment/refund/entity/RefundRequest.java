@@ -87,6 +87,24 @@ public class RefundRequest {
         return request;
     }
 
+    // 시스템 자동 등록 (#69: 제작 불가 #80, 지연 결제 #75). 신청자 없음, 처음 상태는 REQUESTED
+    // 고객 취소·운영자 반려는 isRejectable()이 autoCreated로 막음
+    public static RefundRequest requestBySystem(long botId, Long jobId, RefundKind kind,
+                                                String reason, String requestKey, Instant now) {
+        RefundRequest request = new RefundRequest();
+        request.botId = botId;
+        request.jobId = jobId;
+        request.requesterId = null;
+        request.kind = kind;
+        request.status = RefundStatus.REQUESTED;
+        request.reason = reason;
+        request.autoCreated = true;
+        request.requestKey = requestKey;
+        request.createdAt = now;
+        request.updatedAt = now;
+        return request;
+    }
+
     public boolean isRequested() {
         return status == RefundStatus.REQUESTED;
     }
@@ -131,6 +149,46 @@ public class RefundRequest {
             throw new IllegalStateException("취소할 수 없는 환불 요청: " + id + " " + status);
         }
         this.status = RefundStatus.CANCELED;
+        this.updatedAt = now;
+    }
+
+    // 제작 불가 판정 철회 가능: 자동 등록·지연 결제 아님·승인 전후 상관없이 PG 시작 전 (BR-REF-06)
+    public boolean isWithdrawable() {
+        return autoCreated
+            && kind != RefundKind.LATE_PAYMENT
+            && (status == RefundStatus.REQUESTED || status == RefundStatus.APPROVED)
+            && pgStartedAt == null;
+    }
+
+    public void withdraw(Instant now) {
+        if (!isWithdrawable()) {
+            throw new IllegalStateException("철회할 수 없는 환불 요청: " + id + " " + status);
+        }
+        this.status = RefundStatus.WITHDRAWN;
+        this.updatedAt = now;
+    }
+
+    // PG 실행을 시작할 수 있는지 (#31 4차): 승인됐고 아직 시작하지 않은 건만. pg_started_at은 처음 한 번만 기록
+    public boolean isExecutable() {
+        return status == RefundStatus.APPROVED && pgStartedAt == null;
+    }
+
+    public void startExecution(Instant now) {
+        if (!isExecutable()) {
+            throw new IllegalStateException("실행을 시작할 수 없는 환불 요청: " + id + " " + status);
+        }
+        this.status = RefundStatus.PROCESSING;
+        this.pgStartedAt = now;
+        this.updatedAt = now;
+    }
+
+    // PG 결과 반영: 진행 중인 건만 완료·실패·불명으로
+    public void finishExecution(RefundStatus result, Instant now) {
+        if (result != RefundStatus.COMPLETED && result != RefundStatus.FAILED && result != RefundStatus.UNKNOWN) {
+            throw new IllegalArgumentException("실행 결과가 아닌 상태: " + result);
+        }
+        requireStatus(RefundStatus.PROCESSING);
+        this.status = result;
         this.updatedAt = now;
     }
 }

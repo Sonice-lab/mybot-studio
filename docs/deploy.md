@@ -1,6 +1,7 @@
 # 배포·운영 가이드
 
 > 대상: 배포 담당(팀장). 팀원은 [5. 배포 흐름](#5-배포-흐름-태그)과 [9. 운영 규칙](#9-운영-규칙-팀원-포함)만 읽으면 됩니다.
+> 버전: V1 (2026-12-14, dev 코드·`infra/.env.example` 대조 — 운영 `.env` 키, AI 키, 체크리스트 갱신)
 > 관련: [tech-stack 9장](./tech-stack.md#9-배포운영) · [architecture 10장](./architecture.md#10-개발-및-배포-환경) · [security-policy 11장](./security-policy.md#11-인프라비밀값감사) · 이슈 #23
 
 ## 1. 한눈에 보기
@@ -148,14 +149,19 @@ chmod 600 ~/mybot-studio/infra/.env
 
 | 키 | 값 |
 |---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` — **반드시**. 비우면 기본 프로파일 `local`로 떠서 개발용 로그인 헤더(`X-Dev-User-Id`)가 켜지고 로컬 DB 주소를 찾음 |
 | `APP_DOMAIN` | `mybot-studio.duckdns.org` |
+| `WIDGET_BASE_URL` | `https://mybot-studio.duckdns.org` (끝에 `/` 없이). 위젯 설치 코드의 `loader.js` 주소. 비우면 `application-prod.yml` 기본값(같은 주소) |
 | `APP_TAG` | 비워 둠 (deploy.sh가 채움) |
 | `JAVA_OPTS` | `-Xmx1g -XX:+ExitOnOutOfMemoryError` |
 | `DB_URL` | `jdbc:mysql://<RDS 엔드포인트>:3306/mybot?sslMode=REQUIRED` |
 | `DB_USERNAME` / `DB_PASSWORD` | RDS 마스터 사용자·비밀번호 |
 | `AWS_REGION` | `ap-southeast-2` (시드니) |
 | `S3_BUCKET` | 1번 버킷 이름 |
-| 그 밖의 키 | 담당자에게 1:1로 받아 입력 (OAuth·JWT). AI·결제 키는 실제 연동이 구현되기 전까지 비워 둠 |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 운영용 OAuth 클라이언트 값 |
+| `JWT_SECRET` | 로컬과 다른 값, **32바이트 이상**(짧으면 앱이 기동하지 않음). 위젯 토큰·서명 쿠키 키도 여기서 파생되므로 바꾸면 로그인·위젯 세션이 모두 끊김 |
+| `ANTHROPIC_API_KEY` / `VOYAGE_API_KEY` | 답변(Claude)·임베딩(Voyage). `prod`에서는 실제 클라이언트가 쓰이므로 **입력 필요** — 비우면 앱은 뜨지만 지식 생성(임베딩)·답변 호출이 실패해 생성이 `EMBEDDING_FAILED`로 끝남 |
+| 결제 키 (`PORTONE_*`) | `.env.example` [운영] 구역에 아직 없음. 포트원 실제 연동(#13·#38) PR에서 키 이름이 추가되면 입력 |
 
 > **비밀 값 입력 규칙**: 서버 `.env`에는 [운영] 구역만 옮겨 적습니다. 비밀 값은 터미널에 바로 붙여넣지 말고 `read -s`로 받은 뒤 길이를 확인합니다. 붙여넣기 오류와 쉘 기록 노출을 막고, 잘못 섞인 문자를 걸러내기 위해서입니다.
 >
@@ -168,7 +174,7 @@ chmod 600 ~/mybot-studio/infra/.env
 >
 > 값을 바꾼 뒤에는 `docker compose -f docker-compose.prod.yml up -d app`으로 앱을 다시 띄웁니다.
 
-> 임베딩(Voyage) 키는 #12 구현 PR에서 `.env.example`에 키 이름이 추가되면 그 이름으로 넣습니다.
+> 임베딩 키 이름은 `VOYAGE_API_KEY`로 확정돼 `.env.example`에 들어 있습니다(#12·#44). 위 표대로 넣습니다.
 
 **⑤ 인증서 첫 발급** (Nginx가 아직 없을 때 — certbot이 80번 포트를 직접 씀)
 
@@ -275,6 +281,9 @@ git push origin v0.0.1-rc1
 - [ ] `https://mybot-studio.duckdns.org/api/health` → 200
 - [ ] `https://shop-a/b/c.mybot-studio.duckdns.org`, `https://agency.mybot-studio.duckdns.org` → 예시 페이지, 자물쇠 표시(인증서 정상)
 - [ ] 서버 `.env`에 `AWS_REGION`·`S3_BUCKET`이 있음 (`grep -c -E '^(AWS_REGION|S3_BUCKET)=' ~/mybot-studio/infra/.env` → 2). 없으면 prod 서버가 기동하지 않음
+- [ ] 서버 `.env`가 `SPRING_PROFILES_ACTIVE=prod` (`grep '^SPRING_PROFILES_ACTIVE=' ~/mybot-studio/infra/.env`). 운영에서 `X-Dev-User-Id: 1` 헤더만으로 `GET /api/v1/me`를 불렀을 때 401이어야 함
+- [ ] AI 키 2개가 비어 있지 않음 (`grep -c -E '^(ANTHROPIC_API_KEY|VOYAGE_API_KEY)=.+' ~/mybot-studio/infra/.env` → 2). 값을 출력하지 않도록 `-c`로만 확인
+- [ ] 위젯 설치 코드 주소가 운영 도메인 (`WIDGET_BASE_URL` 또는 기본값) — 고객 C08 화면·`GET /api/v1/bots/{id}/installation`의 `scriptCode`에서 확인
 - [ ] `http://` 주소 → `https://`로 이동
 - [ ] `https://mybot-studio.duckdns.org/login` → React 로그인 화면, 새로고침해도 화면 유지
 - [ ] `/actuator/health`만 응답하고 `/actuator/env` 등은 404
@@ -297,7 +306,7 @@ git push origin v0.0.1-rc1
    SELECT id, name, role, status FROM members;
    UPDATE members SET role='ADMIN' WHERE id=<번호>;
    ```
-4. 로그아웃 후 다시 로그인하면 `/admin` 화면이 열립니다
+4. 로그아웃 후 다시 로그인하면 `/admin` 화면이 열립니다 (역할은 요청마다 DB 값을 읽으므로 서버 쪽 권한은 바로 바뀌지만, 화면 라우팅은 `/me`를 다시 받아야 바뀜)
 
 ---
 

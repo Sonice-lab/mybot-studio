@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import com.ragdesk.platform.application.entity.ProductionJobStatus;
+import java.util.Collection;
+import java.util.List;
 
 public interface ProductionJobRepository extends JpaRepository<ProductionJob, Long> {
 
@@ -25,6 +28,32 @@ public interface ProductionJobRepository extends JpaRepository<ProductionJob, Lo
 
     @Query("select job.roomId from ProductionJob job where job.id = :jobId")
     Optional<Long> findRoomIdByJobId(@Param("jobId") Long jobId);
+
+    @Query("select job.botId from ProductionJob job where job.id = :jobId")
+    Optional<Long> findBotIdByJobId(@Param("jobId") Long jobId);
+
+    // #39 결제 조회용. 페이지에 포함된 결제의 제작 유형과 상태만 잠금 없이 읽는다.
+    // 같은 결제에 제작 작업이 여러 건 연결된 경우에는 환불 자격을 부여할 수 없도록 제외한다.
+    @Query("""
+        select job.paidPaymentId as paymentId, job.kind as kind, job.status as status
+        from ProductionJob job
+        where job.paidPaymentId in :paymentIds
+          and not exists (
+              select other.id from ProductionJob other
+              where other.paidPaymentId = job.paidPaymentId and other.id <> job.id
+          )
+        """)
+    List<PaidJobRefundFacts> findPaidJobRefundFacts(
+        @Param("paymentIds") Collection<Long> paymentIds
+    );
+
+    interface PaidJobRefundFacts {
+        Long getPaymentId();
+
+        String getKind();
+
+        ProductionJobStatus getStatus();
+    }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select job from ProductionJob job where job.id = :jobId")

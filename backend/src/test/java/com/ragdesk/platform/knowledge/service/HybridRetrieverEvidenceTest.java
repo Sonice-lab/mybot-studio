@@ -18,7 +18,7 @@ class HybridRetrieverEvidenceTest {
 
     @Test
     void 기준보다_낮으면_근거_부족() {
-        double max = HybridRetriever.maxDenseScore(List.of(chunk(1)), List.of(dense(1, 0.34)));
+        double max = HybridRetriever.maxDenseScore(List.of(chunk(1)), List.of(dense(1, 0.24)));
 
         assertThat(max).isLessThan(HybridRetriever.MIN_DENSE_SCORE);
     }
@@ -26,14 +26,14 @@ class HybridRetrieverEvidenceTest {
     // 판단이 >= 이므로 기준값 자체는 통과
     @Test
     void 기준과_같으면_근거_충분() {
-        double max = HybridRetriever.maxDenseScore(List.of(chunk(1)), List.of(dense(1, 0.35)));
+        double max = HybridRetriever.maxDenseScore(List.of(chunk(1)), List.of(dense(1, 0.25)));
 
         assertThat(max).isGreaterThanOrEqualTo(HybridRetriever.MIN_DENSE_SCORE);
     }
 
     @Test
     void 기준보다_높으면_근거_충분() {
-        double max = HybridRetriever.maxDenseScore(List.of(chunk(1)), List.of(dense(1, 0.36)));
+        double max = HybridRetriever.maxDenseScore(List.of(chunk(1)), List.of(dense(1, 0.26)));
 
         assertThat(max).isGreaterThanOrEqualTo(HybridRetriever.MIN_DENSE_SCORE);
     }

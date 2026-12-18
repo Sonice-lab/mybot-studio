@@ -1,0 +1,205 @@
+package com.ragdesk.platform.payment.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.ragdesk.platform.TestcontainersConfiguration;
+import com.ragdesk.platform.global.auth.LoginUser;
+import com.ragdesk.platform.global.auth.Role;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.payment.ProductionPaymentFixture;
+import com.ragdesk.platform.payment.dto.PaymentView;
+import com.ragdesk.platform.payment.refund.RefundErrorCode;
+import com.ragdesk.platform.payment.refund.entity.RefundKind;
+import com.ragdesk.platform.payment.refund.entity.RefundRequest;
+import com.ragdesk.platform.payment.refund.entity.RefundStatus;
+import com.ragdesk.platform.payment.refund.repository.RefundRequestRepository;
+import com.ragdesk.platform.payment.refund.service.RefundApplyService;
+import com.ragdesk.platform.token.TokenTestFixture;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+@ActiveProfiles("test")
+@Transactional
+class PaymentViewServiceIntegrationTest {
+
+    @Autowired
+    private PaymentViewService service;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private RefundRequestRepository refundRequests;
+
+    @Autowired
+    private RefundApplyService refundApplyService;
+
+    @Autowired
+    private com.ragdesk.platform.chatbot.service.ChatbotService chatbotService;
+
+    @Autowired
+    private com.ragdesk.platform.token.service.TokenGrantService grantService;
+
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    void allowsUnusedGrantedTokenPayment() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = owner.createPayment("query-token-lot-" + UUID.randomUUID());
+        chatbotService.lockBot(owner.botId);
+        grantService.grantPurchased(owner.botId, paymentId, 50);
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.refundEligible()).isTrue();
+        assertThat(view.refundIneligibleReason()).isNull();
+    }
+
+    @Test
+    void rejectsPartlyUsedTokenPayment() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = owner.createPayment("query-token-used-" + UUID.randomUUID());
+        chatbotService.lockBot(owner.botId);
+        grantService.grantPurchased(owner.botId, paymentId, 50);
+        jdbc.update("UPDATE token_lots SET available = 49, used = 1 WHERE payment_id = ?", paymentId);
+        entityManager.clear(); // 지급 때 캐시에 올라간 묶음 대신 DB 값을 읽게 함
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.refundEligible()).isFalse();
+        assertThat(view.refundIneligibleReason()).isEqualTo("TOKENS_USED");
+    }
+
+    @Test
+    void allowsCompletedInitialProductionAndReturnsStoredPaymentFields() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        jdbc.update("""
+            update payment_orders
+            set product_name = ?
+            where id = (select order_id from payments where id = ?)
+            """, "주문 당시 제작 상품명", paymentId);
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.id()).isEqualTo(Long.toString(paymentId));
+        assertThat(view.botId()).isEqualTo(Long.toString(owner.botId));
+        assertThat(view.kind()).isEqualTo("PRODUCTION");
+        assertThat(view.productName()).isEqualTo("주문 당시 제작 상품명");
+        assertThat(view.amount()).isEqualTo(15000L);
+        assertThat(view.refundedAmount()).isZero();
+        assertThat(view.refundEligible()).isTrue();
+        assertThat(view.refundIneligibleReason()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RefundStatus.class, names = {"REQUESTED", "FAILED", "UNKNOWN"})
+    void blocksRefundInListDetailAndApplication(RefundStatus existingStatus) {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        saveExistingRefund(owner, paymentId, existingStatus);
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.refundEligible()).isFalse();
+        assertThat(view.refundIneligibleReason())
+            .isEqualTo("REFUND_REQUEST_BLOCKS_APPLICATION");
+
+        var customer = new LoginUser(owner.memberId, Role.CLIENT);
+        assertThatThrownBy(() -> refundApplyService.apply(customer, paymentId, "환불 재신청"))
+            .isInstanceOfSatisfying(BusinessException.class,
+                error -> assertThat(error.errorCode())
+                    .isEqualTo(RefundErrorCode.REFUND_NOT_ELIGIBLE));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RefundStatus.class, names = {"REJECTED", "CANCELED"})
+    void allowsRefundReapplicationAfterTheExistingRequestReleasesTheBlock(
+        RefundStatus existingStatus
+    ) {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        long existingRefundId = saveExistingRefund(owner, paymentId, existingStatus);
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.refundEligible()).isTrue();
+        assertThat(view.refundIneligibleReason()).isNull();
+
+        var customer = new LoginUser(owner.memberId, Role.CLIENT);
+        var reapplied = refundApplyService.apply(customer, paymentId, "환불 재신청");
+
+        assertThat(reapplied.status()).isEqualTo(RefundStatus.REQUESTED);
+        assertThat(reapplied.id()).isNotEqualTo(Long.toString(existingRefundId));
+    }
+
+    @Test
+    void rejectsTokenPaymentEvenWhenItHasARefundableBalance() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = owner.createPayment("query-token-" + UUID.randomUUID());
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.amount()).isGreaterThan(view.refundedAmount());
+        assertThat(view.refundEligible()).isFalse();
+        assertThat(view.refundIneligibleReason()).isEqualTo("UNSUPPORTED_PAYMENT_KIND");
+    }
+
+    @Test
+    void returnsTheStoredRefundAmountAndNoBalanceReasonForAFullRefund() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        jdbc.update("""
+            update payments
+            set refunded_amount = amount, status = 'REFUNDED'
+            where id = ?
+            """, paymentId);
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.status()).isEqualTo("REFUNDED");
+        assertThat(view.refundedAmount()).isEqualTo(15000L);
+        assertThat(view.refundEligible()).isFalse();
+        assertThat(view.refundIneligibleReason()).isEqualTo("NO_REFUNDABLE_BALANCE");
+    }
+
+    private long saveExistingRefund(
+        TokenTestFixture owner, long paymentId, RefundStatus status
+    ) {
+        Long jobId = jdbc.queryForObject(
+            "select id from production_jobs where paid_payment_id = ?", Long.class, paymentId);
+
+        var request = refundRequests.saveAndFlush(RefundRequest.requestByCustomer(
+            owner.botId, jobId, owner.memberId, RefundKind.INITIAL,
+            "기존 환불 신청", "query-test:" + UUID.randomUUID(), Instant.now()
+        ));
+
+        // 기존 요청 상태만 바꿔 조회와 신청의 차단 기준을 같은 조건에서 검증한다.
+        jdbc.update("update refund_requests set status = ? where id = ?",
+            status.name(), request.getId());
+
+        return request.getId();
+    }
+
+    private PaymentView assertListAndDetailMatch(TokenTestFixture owner, long paymentId) {
+        var customer = new LoginUser(owner.memberId, Role.CLIENT);
+        var detail = service.getPayment(customer, paymentId);
+        var list = service.listPayments(customer, null, 30);
+
+        assertThat(list.items()).containsExactly(detail);
+        return detail;
+    }
+}

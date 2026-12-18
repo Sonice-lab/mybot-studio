@@ -143,4 +143,20 @@ class AccountServiceImpl implements AccountService {
 
         return namesByWorkspaceId;
     }
+
+    // 회원 ID별 이름·역할을 한 번의 조회로 돌려준다. 상태는 따지지 않는다(탈퇴·비활성 회원의 글도 표시해야 하므로)
+    @Override
+    public Map<Long, MemberProfile> findMemberProfiles(Collection<Long> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Long, MemberProfile> profiles = new HashMap<>();
+        for (Member member : memberRepository.findAllById(memberIds)) {
+            // #70: 탈퇴 완료 회원은 이름을 내보내지 않음 (게시판 작성자 등 표시는 호출자가 대체 문구 사용)
+            String name = member.getStatus() == MemberStatus.WITHDRAWN ? null : member.getName();
+            profiles.put(member.getId(), new MemberProfile(name, member.getRole()));
+        }
+        return profiles;
+    }
 }

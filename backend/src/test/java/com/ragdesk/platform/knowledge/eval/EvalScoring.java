@@ -43,6 +43,20 @@ final class EvalScoring {
         return top.stream().anyMatch(p -> expectedPages.stream().anyMatch(p::contains));
     }
 
+    // #230 어려운 질문: [두군데]는 정답 쪽이 모두 나와야 PASS, 나머지는 위 pass와 같음
+    static boolean passHard(List<Pages> top, EvalDataset.EvalQuestion q) {
+        if (q.note().startsWith("[두군데]")) {
+            return q.expectedPages().stream().allMatch(page -> top.stream().anyMatch(p -> p.contains(page)));
+        }
+        return pass(top, q.expectedPages());
+    }
+
+    // 작은 순서로 세웠을 때 앞에서 percent%째 값 (nearest-rank). 50 = 가운데, 95 = 느린 쪽 5% 경계
+    static long percentile(List<Long> values, int percent) {
+        List<Long> sorted = values.stream().sorted().toList();
+        return sorted.get((int) Math.ceil(percent / 100.0 * sorted.size()) - 1);
+    }
+
     // 맞힌 수 / 질문 수. Recall@3 = passed / total
     record Score(int passed, int total) {
         Score add(boolean pass) {

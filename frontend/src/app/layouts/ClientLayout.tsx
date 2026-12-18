@@ -1,5 +1,5 @@
 // 레이아웃은 로그인 정보(useAuth)·주소(paths)를 써서 app에 둠 (shared는 app·pages를 가져다 쓰지 않음)
-// 고객 화면 (C01~C12) — 사이드 메뉴 6개 (화면 설계 2장)
+// 고객 화면 (C01~C12) — 사이드 메뉴 7개 (화면 설계 2장, 공지 C18 추가 #227)
 import { Outlet } from 'react-router';
 import { paths } from '../router/paths';
 import { useAuth } from '../providers/useAuth';
@@ -17,6 +17,7 @@ const CLIENT_MENU: MenuItem[] = [
   { label: '토큰 결제', to: paths.C10 },
   { label: '결제 및 환불', to: paths.C11 },
   { label: '회원정보', to: paths.C16 }, // C16 (1차는 수정만)
+  { label: '공지', to: paths.C18 }, // C18 (#227)
 ];
 
 export function ClientLayout() {

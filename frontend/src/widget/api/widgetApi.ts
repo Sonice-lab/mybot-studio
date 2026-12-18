@@ -16,6 +16,12 @@ export interface WidgetSession {
   publicSettings: PublicSettings;
 }
 
+// 이전 문답 한 쌍 (#81)
+export interface Turn {
+  question: string;
+  answer: string;
+}
+
 export type QuestionOutcome = 'ANSWERED' | 'FALLBACK' | 'INSUFFICIENT_TOKEN' | 'ERROR';
 
 export interface QuestionResponse {
@@ -60,6 +66,10 @@ export const widgetApi = {
   createSession: (publicId: string, parentOrigin: string) =>
     post<WidgetSession>(`${encodeURIComponent(publicId)}/sessions`, { parentOrigin }),
 
-  ask: (publicId: string, token: string, requestKey: string, question: string) =>
-    post<QuestionResponse>(`${encodeURIComponent(publicId)}/questions`, { requestKey, question }, token),
+  ask: (publicId: string, token: string, requestKey: string, question: string, context: Turn[]) =>
+    post<QuestionResponse>(
+      `${encodeURIComponent(publicId)}/questions`,
+      { requestKey, question, context: context.length > 0 ? context : undefined },
+      token,
+    ),
 };
