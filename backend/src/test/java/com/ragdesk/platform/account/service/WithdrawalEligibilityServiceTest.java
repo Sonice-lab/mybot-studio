@@ -101,6 +101,23 @@ class WithdrawalEligibilityServiceTest {
             .extracting("errorCode").isEqualTo(CommonErrorCode.FORBIDDEN);
     }
 
+    @Test
+    void 최초_환불로_종료된_챗봇의_남은_충전_토큰은_정산_대기로_막는다() {
+        long paymentId = charge();
+        // 최초 환불 완료 상태를 SQL로 맞춤 (실행 흐름은 RefundExecutionFacadeTest가 확인)
+        jdbc.update("""
+            INSERT INTO refund_requests (bot_id, kind, status, reason, auto_created, request_key)
+            VALUES (?, 'INITIAL', 'COMPLETED', '테스트', FALSE, ?)
+            """, customer.botId, "TEST:" + UUID.randomUUID());
+        jdbc.update("UPDATE bots SET lifecycle = 'REVOKED' WHERE id = ?", customer.botId);
+
+        WithdrawalEligibilityView view = service.check(client);
+
+        assertThat(view.blockers()).containsExactly(
+            new Blocker("SETTLEMENT_PENDING", Long.toString(customer.botId), Long.toString(paymentId)));
+        assertThat(view.forfeitSummary().paidTokens()).isZero();
+    }
+
     // 충전 결제 5,000원·50개 지급 (setUp에서 챗봇을 이미 잠금)
     private long charge() {
         long paymentId = customer.createPayment("pay-withdrawal-" + UUID.randomUUID());
