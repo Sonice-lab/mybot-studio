@@ -1,4 +1,4 @@
-// C16 회원정보 수정 (#70 일부, F-ACC-005, API-02-07). 시연 B 범위: 수정만, 탈퇴는 P1
+// C16 회원정보 및 탈퇴 (#70, F-ACC-005·006, API-02-07·08). 탈퇴 신청(API-02-09)은 준비 중
 // 바뀐 칸만 보냄 → 저장 후 /me 다시 조회 (헤더의 이름도 바로 바뀜)
 // 스타일: 화면 전용 CSS 없이 공통(index.css)만 사용
 import { useState, type FormEvent } from 'react';
@@ -7,6 +7,7 @@ import { apiClient } from '../../shared/api/apiClient';
 import { ApiError } from '../../shared/api/ApiError';
 import type { MemberView } from '../../shared/types/member';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
+import { WithdrawalSection } from '../../features/account/WithdrawalSection';
 
 type FieldName = 'email' | 'name' | 'phone';
 type Values = Record<FieldName, string>;
@@ -185,6 +186,9 @@ export function C16MyPage() {
           저장
         </SubmitButton>
       </form>
+      <WithdrawalSection
+        withdrawalRequested={me?.status === 'WITHDRAWAL_REQUESTED'}
+      />
     </section>
   );
 }
