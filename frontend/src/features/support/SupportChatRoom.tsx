@@ -4,7 +4,7 @@ import type { To } from 'react-router';
 import { useAuth } from '../../app/providers/useAuth';
 import { paths } from '../../app/router/paths';
 import { ErrorView } from '../../shared/ui/ErrorView';
-import { formatActivity } from './supportApi';
+import { formatActivity, getProductionCustomerName } from './supportApi';
 import { useChatRoom } from './useChatRoom';
 import './support.css';
 
@@ -41,12 +41,12 @@ export function SupportChatRoom({ operator = false }: { operator?: boolean }) {
       ) : (
         <>
           <div className="support-chat-header">
-            <h1>{operator ? '제작 문의 채팅방' : '제작 상담방'}</h1>
+            <h1>제작 문의 채팅방</h1>
             <Link className="button support-back" to={listLink}>
               목록으로
             </Link>
           </div>
-          <ErrorView message="상담방을 찾을 수 없습니다." />
+          <ErrorView message="문의 채팅방을 찾을 수 없습니다." />
         </>
       )}
     </section>
@@ -66,17 +66,50 @@ function ChatContent({
 }) {
   const chat = useChatRoom(roomId, memberId);
   const [text, setText] = useState('');
+  const [customerName, setCustomerName] = useState<string | null>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
-  const canSend =
-    chat.connection === 'connected' && chat.room?.canSend === true;
-  const messageCount = chat.messages.length;
+  const messageCount = chat.messages.length + chat.deliveries.length;
   const hasRoom = Boolean(chat.room);
+  const assignedAdmin = chat.room?.assignedAdmin;
+  const assignedToOther = Boolean(
+    operator && assignedAdmin && assignedAdmin.id !== memberId,
+  );
+  const readOnly = Boolean(
+    operator && chat.room && (assignedToOther || !chat.room.canSend),
+  );
+  const canSend =
+    !readOnly && chat.connection === 'connected' && chat.room?.canSend === true;
+  const customerId = operator
+    ? chat.messages.find(
+        (message) =>
+          message.senderId !== memberId &&
+          (message.senderRole === 'CLIENT' ||
+            (!message.senderRole && message.senderId !== assignedAdmin?.id)),
+      )?.senderId
+    : undefined;
+  const participantName = operator ? customerName : null;
+  const participantId = customerId;
+
+  useEffect(() => {
+    if (!operator || !hasRoom) return;
+    let disposed = false;
+    void getProductionCustomerName(roomId)
+      .then((name) => {
+        if (!disposed) setCustomerName(name);
+      })
+      .catch(() => {
+        /* The message ID remains available if name lookup fails. */
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [operator, hasRoom, roomId]);
 
   useEffect(() => {
     const view = transcript.current;
     if (view && followLatest.current) view.scrollTop = view.scrollHeight;
-  }, [messageCount]);
+  }, [chat.messages, chat.deliveries]);
 
   useEffect(() => {
     const view = transcript.current;
@@ -91,10 +124,20 @@ function ChatContent({
   return (
     <>
       <div className="support-chat-topbar">
-        {chat.error && (
-          <p role="alert" className="support-error">
-            {chat.error}
-          </p>
+        {(chat.error || participantName || participantId) && (
+          <div className="support-chat-context">
+            {chat.error && (
+              <p role="alert" className="support-error">
+                {chat.error}
+              </p>
+            )}
+            {(participantName || participantId) && (
+              <span className="support-chat-participant">
+                <strong>{participantName ?? '회원'}</strong>
+                {participantId && ` #${participantId}`}
+              </span>
+            )}
+          </div>
         )}
         <Link className="button support-back" to={listLink}>
           목록으로
@@ -102,9 +145,7 @@ function ChatContent({
       </div>
       <div className="support-chat-heading">
         <div className="support-chat-header">
-          <h1>
-            {operator ? '제작 문의 채팅방' : '제작 상담방'} #{roomId}
-          </h1>
+          <h1>제작 문의 채팅방 #{roomId}</h1>
           <div className="support-connection">
             <span
               className={`support-connection-status support-connection-status--${chat.connection}`}
@@ -124,18 +165,38 @@ function ChatContent({
           </div>
           {operator && chat.room && (
             <p className="support-chat-assignee">
-              담당자 {chat.room.assignedAdmin?.name ?? '미배정'} ·{' '}
-              {chat.room.canSend ? '전송 가능' : '전송 권한 없음'}
+              담당자{' '}
+              {chat.room.assignedAdmin ? (
+                <strong>{chat.room.assignedAdmin.name}</strong>
+              ) : (
+                '미배정'
+              )}{' '}
+              · {readOnly ? '전송 권한 없음' : '전송 가능'}
             </p>
           )}
         </div>
+        {readOnly && (
+          <div className="support-read-only-notice" role="status">
+            <p>
+              <strong>읽기 전용</strong>
+              {' · '}
+              {assignedToOther
+                ? '다른 운영자가 담당 중인 문의입니다. 메시지 조회만 가능합니다.'
+                : '현재 메시지 전송 권한을 확인하는 중입니다.'}
+            </p>
+          </div>
+        )}
       </div>
       {chat.room && (
         <>
           {!operator && !chat.room.canSend && (
-            <p>현재 이 상담방에서 메시지를 전송할 수 없습니다.</p>
+            <p>현재 이 문의 채팅방에서 메시지를 전송할 수 없습니다.</p>
           )}
-          <div className="support-chat">
+          <div
+            className={
+              readOnly ? 'support-chat support-chat--read-only' : 'support-chat'
+            }
+          >
             {messageCount === 0 && (
               <p
                 id="support-empty-message"
@@ -150,7 +211,7 @@ function ChatContent({
                 className="support-transcript"
                 tabIndex={0}
                 role="log"
-                aria-label="상담 메시지"
+                aria-label="문의 메시지"
                 aria-describedby={
                   messageCount === 0 ? 'support-empty-message' : undefined
                 }
@@ -161,58 +222,78 @@ function ChatContent({
                 }}
               >
                 <ol className="support-messages">
-                  {chat.messages.map((message) => (
-                    <li
-                      key={message.seq}
-                      className={
-                        message.senderId === memberId
-                          ? 'support-own-message'
-                          : undefined
-                      }
-                    >
-                      <div className="support-message">
-                        <span>
-                          {message.senderId === memberId
-                            ? '나'
-                            : `회원 #${message.senderId}`}
-                        </span>
-                        <time dateTime={message.createdAt}>
-                          {formatActivity(message.createdAt)}
-                        </time>
-                        <p>{message.text}</p>
+                  {chat.messages.map((message, index) => {
+                    const own = message.senderId === memberId;
+                    // REST history has only senderId. In a P0 production room,
+                    // messages from the assigned admin are the operator side.
+                    const fromOperator = message.senderRole
+                      ? message.senderRole === 'ADMIN'
+                      : own || message.senderId === assignedAdmin?.id;
+                    const rightAligned = operator ? fromOperator : own;
+                    const next = chat.messages[index + 1];
+                    const showTime =
+                      !next ||
+                      Math.floor(Date.parse(message.createdAt) / 60_000) !==
+                        Math.floor(Date.parse(next.createdAt) / 60_000);
+
+                    return (
+                      <li
+                        key={message.seq}
+                        className={
+                          rightAligned ? 'support-right-message' : undefined
+                        }
+                      >
+                        <div className="support-message-line">
+                          {own && (
+                            <small className="support-message-status">
+                              전송 완료
+                            </small>
+                          )}
+                          <div className="support-message">
+                            <p>{message.text}</p>
+                          </div>
+                        </div>
+                        {showTime && (
+                          <time
+                            className="support-message-time"
+                            dateTime={message.createdAt}
+                          >
+                            {formatActivity(message.createdAt)}
+                          </time>
+                        )}
+                      </li>
+                    );
+                  })}
+                  {chat.deliveries.map((item) => (
+                    <li key={item.id} className="support-right-message">
+                      <div className="support-message-line">
+                        <div className="support-message-status" role="status">
+                          <small>
+                            {item.state === 'pending'
+                              ? '전송 확인 중'
+                              : item.state === 'sent'
+                                ? '전송 완료'
+                                : item.error}
+                          </small>
+                          {item.state === 'failed' && !readOnly && (
+                            <button
+                              type="button"
+                              className="button"
+                              disabled={!canSend}
+                              onClick={() => chat.send(item.text, item.id)}
+                            >
+                              재전송
+                            </button>
+                          )}
+                        </div>
+                        <div className="support-message">
+                          <p>{item.text}</p>
+                        </div>
                       </div>
                     </li>
                   ))}
                 </ol>
               </div>
-              <ul
-                className="support-deliveries"
-                aria-label="전송 결과"
-                aria-live="polite"
-              >
-                {chat.deliveries.map((item) => (
-                  <li key={item.id}>
-                    <span>{item.text}</span>
-                    <small>
-                      {item.state === 'pending'
-                        ? '전송 확인 중'
-                        : item.state === 'sent'
-                          ? '전송 완료'
-                          : item.error}
-                    </small>
-                    {item.state === 'failed' && (
-                      <button
-                        type="button"
-                        className="button"
-                        disabled={!canSend}
-                        onClick={() => chat.send(item.text, item.id)}
-                      >
-                        재전송
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
             </div>
             <aside className="support-work-card">
               <h2>업무 카드</h2>
@@ -220,39 +301,55 @@ function ChatContent({
                 <p>표시할 업무 카드가 없습니다.</p>
               </div>
             </aside>
-            <form
-              className="support-compose"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (chat.send(text)) {
-                  followLatest.current = true;
-                  setText('');
-                }
-              }}
-            >
-              <span className="support-character-count">
-                {text.length} / 2,000자
-              </span>
-              <div className="support-compose-input">
-                <textarea
-                  id="support-message-input"
-                  aria-label="메시지"
-                  placeholder="메시지를 입력해 주세요"
-                  rows={1}
-                  maxLength={2000}
-                  value={text}
-                  disabled={!chat.room.canSend}
-                  onChange={(event) => setText(event.target.value)}
-                />
-                <button
-                  type="submit"
-                  className="button button--primary"
-                  disabled={!canSend || !text.trim()}
-                >
-                  전송
-                </button>
-              </div>
-            </form>
+            {!readOnly && (
+              <form
+                className="support-compose"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (canSend && chat.send(text)) {
+                    followLatest.current = true;
+                    setText('');
+                  }
+                }}
+              >
+                <span className="support-character-count">
+                  {text.length} / 2,000자
+                </span>
+                <div className="support-compose-input">
+                  <textarea
+                    id="support-message-input"
+                    aria-label="메시지"
+                    placeholder="메시지를 입력해 주세요"
+                    rows={1}
+                    maxLength={2000}
+                    value={text}
+                    disabled={!chat.room.canSend}
+                    onChange={(event) => setText(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key !== 'Enter' ||
+                        event.shiftKey ||
+                        event.nativeEvent.isComposing ||
+                        event.nativeEvent.keyCode === 229
+                      )
+                        return;
+
+                      event.preventDefault();
+                      if (!event.repeat && canSend && text.trim()) {
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="button button--primary"
+                    disabled={!canSend || !text.trim()}
+                  >
+                    전송
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </>
       )}

@@ -7,6 +7,7 @@ export interface ChatMessage {
   id: string;
   seq: string;
   senderId: string;
+  senderRole?: 'CLIENT' | 'ADMIN';
   text: string;
   createdAt: string;
   clientMessageId?: string;
@@ -25,6 +26,70 @@ export interface RoomPage {
   items: SupportRoom[];
   nextCursor: string | null;
   hasMore: boolean;
+}
+
+interface ProductionJob {
+  roomId: string;
+  status: string;
+}
+
+interface ProductionJobPage {
+  items: ProductionJob[];
+  nextCursor: string | null;
+}
+
+interface AdminProductionJobPage {
+  items: (ProductionJob & { customerName: string | null })[];
+  nextCursor: string | null;
+}
+
+export async function getProductionCustomerName(
+  roomId: string,
+): Promise<string | null> {
+  const query = new URLSearchParams({ kind: 'INITIAL', limit: '100' });
+  for (;;) {
+    const page = await apiClient.get<AdminProductionJobPage>(
+      `/production-jobs?${query}`,
+    );
+    const job = page.items.find((item) => item.roomId === roomId);
+    if (job) return job.customerName;
+    if (!page.nextCursor || page.nextCursor === query.get('cursor'))
+      return null;
+    query.set('cursor', page.nextCursor);
+  }
+}
+
+const finishedProductionStatuses = new Set([
+  'COMPLETED',
+  'CANCELED',
+  'REFUNDED',
+]);
+
+export async function startProductionConsultation(): Promise<string> {
+  try {
+    const job = await apiClient.post<ProductionJob>('/production-jobs', {});
+    return job.roomId;
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'INITIAL_JOB_EXISTS') {
+      throw error;
+    }
+
+    // The common ApiError has no conflict detail. Find the current initial
+    // job through the authenticated customer's existing job list.
+    const query = new URLSearchParams({ kind: 'INITIAL', limit: '100' });
+    for (;;) {
+      const page = await apiClient.get<ProductionJobPage>(
+        `/production-jobs?${query}`,
+      );
+      const active = page.items.find(
+        (job) => !finishedProductionStatuses.has(job.status),
+      );
+      if (active) return active.roomId;
+      if (!page.nextCursor || page.nextCursor === query.get('cursor'))
+        throw error;
+      query.set('cursor', page.nextCursor);
+    }
+  }
 }
 
 export async function listRooms(options: {
@@ -73,11 +138,11 @@ export function getMessages(roomId: string, afterSeq: bigint) {
 }
 
 const errorMessages: Record<string, string> = {
-  ROOM_ASSIGNED_TO_OTHER: '다른 운영자가 담당 중인 상담방입니다.',
-  RESOURCE_NOT_FOUND: '상담방을 찾을 수 없습니다.',
-  FORBIDDEN: '이 상담방에 접근하거나 메시지를 전송할 권한이 없습니다.',
+  ROOM_ASSIGNED_TO_OTHER: '다른 운영자가 담당 중인 문의 채팅방입니다.',
+  RESOURCE_NOT_FOUND: '문의 채팅방을 찾을 수 없습니다.',
+  FORBIDDEN: '이 문의 채팅방에 접근하거나 메시지를 전송할 권한이 없습니다.',
   RATE_LIMITED: '메시지 전송이 너무 잦습니다. 잠시 후 다시 시도해 주세요.',
-  ROOM_CLOSED: '종료된 상담방입니다.',
+  ROOM_CLOSED: '종료된 문의 채팅방입니다.',
 };
 
 export function chatError(code: string, message: string) {
@@ -87,7 +152,7 @@ export function chatError(code: string, message: string) {
 export function roomError(error: unknown) {
   return error instanceof ApiError
     ? chatError(error.code, error.message)
-    : '상담 정보를 불러오지 못했습니다. 다시 시도해 주세요.';
+    : '문의 정보를 불러오지 못했습니다. 다시 시도해 주세요.';
 }
 
 const dateFormat = new Intl.DateTimeFormat('sv-SE', {

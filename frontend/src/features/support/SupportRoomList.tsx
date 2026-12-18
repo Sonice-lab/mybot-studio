@@ -4,6 +4,7 @@ import { useAuth } from '../../app/providers/useAuth';
 import { paths } from '../../app/router/paths';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
+import { ConsultationStartButton } from './ConsultationStartButton';
 import { formatActivity, listRooms, roomError } from './supportApi';
 import type { RoomPage } from './supportApi';
 import './support.css';
@@ -53,9 +54,9 @@ function RoomList({
   const [preservePage] = useState(() =>
     Boolean(cursor && operator && savedInquiryPages.has(cacheKey)),
   );
-  const [showRefresh, setShowRefresh] = useState(preservePage);
   const [error, setError] = useState<string>();
-  const title = operator ? '문의' : '상담 내역';
+  const showRefreshAction = Boolean(operator && cursor);
+  const title = operator ? '문의' : '문의 내역';
   const listPath = operator ? paths.O13 : paths.C03;
   const detailPath = operator ? paths.O04 : paths.C04;
 
@@ -96,9 +97,12 @@ function RoomList({
       return () => {
         disposed = true;
       };
+    if (cursor)
+      return () => {
+        disposed = true;
+      };
     const poll = window.setInterval(() => {
-      if (cursor) setShowRefresh(true);
-      else void load();
+      void load();
     }, 30_000);
     return () => {
       disposed = true;
@@ -124,12 +128,33 @@ function RoomList({
 
   return (
     <section className="support-page support-viewport support-list-page">
-      <h1>{title}</h1>
+      <div className="support-list-heading">
+        <h1>{title}</h1>
+        {operator && (
+          <div
+            className="support-toolbar support-list-refresh"
+            data-visible={showRefreshAction}
+            aria-hidden={!showRefreshAction}
+          >
+            <span role="status">
+              최신 문의는 첫 페이지에서 확인할 수 있습니다.
+            </span>
+            <button
+              type="button"
+              className="button"
+              disabled={!showRefreshAction}
+              onClick={() => firstPage()}
+            >
+              첫 페이지로 이동
+            </button>
+          </div>
+        )}
+      </div>
       <div className="support-list-controls">
         <div
           className="support-inquiry-tabs"
           role="tablist"
-          aria-label={operator ? '문의 유형' : '상담 유형'}
+          aria-label="문의 유형"
         >
           {!operator && (
             <button
@@ -156,12 +181,13 @@ function RoomList({
                 firstPage({ name: 'type', value: 'PRODUCTION' });
             }}
           >
-            {operator ? '제작 문의' : '제작 상담'}
+            제작 문의
           </button>
           <button type="button" role="tab" aria-selected="false" disabled>
             일반 문의 <small>(예정)</small>
           </button>
         </div>
+        {!operator && <ConsultationStartButton search={params.toString()} />}
         {operator && (
           <div className="support-toolbar support-filters">
             <label>
@@ -179,7 +205,7 @@ function RoomList({
             </label>
             <label>
               <select
-                aria-label="상담 상태"
+                aria-label="문의 상태"
                 value={status ?? ''}
                 onChange={(event) =>
                   firstPage({ name: 'status', value: event.target.value })
@@ -193,14 +219,6 @@ function RoomList({
           </div>
         )}
       </div>
-      {(showRefresh || (cursor && error)) && (
-        <div className="support-toolbar" role="status">
-          <span>최신 문의는 첫 페이지에서 확인할 수 있습니다.</span>
-          <button type="button" className="button" onClick={() => firstPage()}>
-            첫 페이지 새로고침
-          </button>
-        </div>
-      )}
       <div
         className="support-room-results"
         id="production-inquiry-panel"
@@ -212,10 +230,10 @@ function RoomList({
         {page && (
           <>
             {page.items.length === 0 ? (
-              <p>
-                {productionTab
-                  ? '표시할 제작 상담방이 없습니다.'
-                  : '표시할 상담방이 없습니다.'}
+              <p className="support-room-empty">
+                {operator
+                  ? '표시할 제작 문의가 없습니다.'
+                  : '진행 중인 문의가 없습니다.'}
               </p>
             ) : (
               <ul
@@ -237,7 +255,7 @@ function RoomList({
                       }}
                     >
                       <div className="support-room-heading">
-                        <strong>제작 상담 #{room.id}</strong>
+                        <strong>제작 문의 #{room.id}</strong>
                         <span
                           className={`support-room-badge support-room-badge--${room.status.toLowerCase()}`}
                         >
@@ -245,7 +263,12 @@ function RoomList({
                         </span>
                         {operator && (
                           <span className="support-room-assignee">
-                            담당자 {room.assignedAdmin?.name ?? '미배정'}
+                            담당자{' '}
+                            {room.assignedAdmin ? (
+                              <strong>{room.assignedAdmin.name}</strong>
+                            ) : (
+                              '미배정'
+                            )}
                           </span>
                         )}
                       </div>
@@ -265,10 +288,10 @@ function RoomList({
           </>
         )}
       </div>
-      {page && (
+      {page && (cursors.length > 0 || (page.hasMore && page.nextCursor)) && (
         <nav
           className="support-toolbar support-pagination"
-          aria-label="상담 목록 페이지"
+          aria-label="문의 목록 페이지"
         >
           <button
             type="button"

@@ -1,6 +1,6 @@
 import { Client, ReconnectionTimeMode } from '@stomp/stompjs';
 import type { StompSubscription } from '@stomp/stompjs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAccessToken } from '../../shared/api/tokenStore';
 import { chatError, getMessages, getRoom, roomError } from './supportApi';
 import type { ChatMessage, SupportRoom } from './supportApi';
@@ -12,15 +12,28 @@ type Delivery = {
   text: string;
   state: 'pending' | 'sent' | 'failed';
   error?: string;
+  messageId?: string;
 };
 type RoomEvent =
   | { type: 'MESSAGE_CREATED'; roomId: string; payload: ChatMessage }
-  | { type: 'ASSIGNMENT_CHANGED' | 'ROOM_CLOSED'; roomId: string };
+  | {
+      type: 'ASSIGNMENT_CHANGED';
+      roomId: string;
+      payload: { assignedAdmin: SupportRoom['assignedAdmin'] };
+    }
+  | { type: 'ROOM_CLOSED'; roomId: string };
 
 function mergeMessages(messages: ChatMessage[]) {
-  const bySeq = new Map(
-    messages.map((message) => [BigInt(message.seq), message]),
-  );
+  const bySeq = new Map<bigint, ChatMessage>();
+  for (const message of messages) {
+    const seq = BigInt(message.seq);
+    const previous = bySeq.get(seq);
+    bySeq.set(seq, {
+      ...message,
+      senderRole: message.senderRole ?? previous?.senderRole,
+      clientMessageId: message.clientMessageId ?? previous?.clientMessageId,
+    });
+  }
   return [...bySeq.keys()]
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((seq) => bySeq.get(seq)!);
@@ -44,6 +57,20 @@ export function useChatRoom(roomId: string, memberId: string) {
   const [error, setError] = useState<string>();
   const publish = useRef<(text: string, id?: string) => boolean>(() => false);
   const retry = useRef<() => void>(() => {});
+  const visibleDeliveries = useMemo(() => {
+    const ownMessages = messages.filter(
+      (message) => message.senderId === memberId,
+    );
+    return deliveries.filter(
+      (item) =>
+        (item.state !== 'sent' || Boolean(item.messageId)) &&
+        !ownMessages.some(
+          (message) =>
+            message.clientMessageId === item.id ||
+            message.id === item.messageId,
+        ),
+    );
+  }, [deliveries, messages, memberId]);
 
   useEffect(() => {
     let disposed = false;
@@ -59,23 +86,37 @@ export function useChatRoom(roomId: string, memberId: string) {
     let subscriptions: StompSubscription[] = [];
     const pending = new Map<string, ReturnType<typeof setTimeout>>();
 
-    function updateDelivery(
-      id: string,
-      state: Delivery['state'],
-      message?: string,
-    ) {
+    function clearPending(id: string) {
       const timer = pending.get(id);
       if (timer !== undefined) clearTimeout(timer);
       pending.delete(id);
-      setDeliveries((items) => {
-        if (!items.some((item) => item.id === id && item.state !== 'sent'))
-          return items;
-        return items
-          .filter((item) => state !== 'sent' || item.state !== 'sent')
-          .map((item) =>
-            item.id === id ? { ...item, state, error: message } : item,
-          );
-      });
+    }
+
+    function failDelivery(id: string, message: string) {
+      clearPending(id);
+      setDeliveries((items) =>
+        items.map((item) =>
+          item.id === id && item.state !== 'sent'
+            ? { ...item, state: 'failed', error: message }
+            : item,
+        ),
+      );
+    }
+
+    function confirmDelivery(id: string, messageId: string) {
+      clearPending(id);
+      const alreadyDisplayed = history.some(
+        (message) => message.id === messageId && message.senderId === memberId,
+      );
+      setDeliveries((items) =>
+        alreadyDisplayed
+          ? items.filter((item) => item.id !== id)
+          : items.map((item) =>
+              item.id === id
+                ? { ...item, state: 'sent', messageId, error: undefined }
+                : item,
+            ),
+      );
     }
 
     function apply(incoming: ChatMessage[]) {
@@ -86,10 +127,23 @@ export function useChatRoom(roomId: string, memberId: string) {
         if (seq === lastSeq + 1n) lastSeq = seq;
       }
       setMessages(history);
+      const confirmedClientIds = new Set<string>();
+      const confirmedMessageIds = new Set<string>();
       for (const message of incoming) {
+        if (message.senderId === memberId) confirmedMessageIds.add(message.id);
         if (message.senderId === memberId && message.clientMessageId) {
-          updateDelivery(message.clientMessageId, 'sent');
+          clearPending(message.clientMessageId);
+          confirmedClientIds.add(message.clientMessageId);
         }
+      }
+      if (confirmedClientIds.size || confirmedMessageIds.size) {
+        setDeliveries((items) =>
+          items.filter(
+            (item) =>
+              !confirmedClientIds.has(item.id) &&
+              !(item.messageId && confirmedMessageIds.has(item.messageId)),
+          ),
+        );
       }
     }
 
@@ -109,9 +163,16 @@ export function useChatRoom(roomId: string, memberId: string) {
       }
     }
 
-    function refreshPermissions() {
+    function refreshPermissions(assignedAdmin?: SupportRoom['assignedAdmin']) {
       if (currentRoom) {
-        currentRoom = { ...currentRoom, canSend: false };
+        currentRoom = {
+          ...currentRoom,
+          assignedAdmin:
+            assignedAdmin === undefined
+              ? currentRoom.assignedAdmin
+              : assignedAdmin,
+          canSend: false,
+        };
         setRoom(currentRoom);
       }
       void refreshRoom().catch(() => {});
@@ -191,19 +252,19 @@ export function useChatRoom(roomId: string, memberId: string) {
                 if (BigInt(event.payload.seq) > lastSeq)
                   client.forceDisconnect();
               }
-            } else if (
-              event.type === 'ASSIGNMENT_CHANGED' ||
-              event.type === 'ROOM_CLOSED'
-            ) {
+            } else if (event.type === 'ASSIGNMENT_CHANGED') {
+              refreshPermissions(event.payload.assignedAdmin);
+            } else if (event.type === 'ROOM_CLOSED') {
               refreshPermissions();
             }
           }),
           client.subscribe('/user/queue/chat-acks', ({ body }) => {
             if (disposed || run !== generation) return;
-            const { clientMessageId } = JSON.parse(body) as {
+            const { clientMessageId, messageId } = JSON.parse(body) as {
               clientMessageId: string;
+              messageId: string;
             };
-            updateDelivery(clientMessageId, 'sent');
+            confirmDelivery(clientMessageId, messageId);
           }),
           client.subscribe('/user/queue/chat-errors', ({ body }) => {
             if (disposed || run !== generation) return;
@@ -217,7 +278,7 @@ export function useChatRoom(roomId: string, memberId: string) {
               return;
             }
             if (!pending.has(clientMessageId)) return;
-            updateDelivery(clientMessageId, 'failed', chatError(code, message));
+            failDelivery(clientMessageId, chatError(code, message));
             if (
               [
                 'ROOM_ASSIGNED_TO_OTHER',
@@ -264,11 +325,7 @@ export function useChatRoom(roomId: string, memberId: string) {
         ready = false;
         setConnection(client.active ? 'reconnecting' : 'offline');
         for (const id of pending.keys()) {
-          updateDelivery(
-            id,
-            'failed',
-            '연결이 끊겨 전송 결과를 확인하지 못했습니다.',
-          );
+          failDelivery(id, '연결이 끊겨 전송 결과를 확인하지 못했습니다.');
         }
       },
     });
@@ -316,7 +373,7 @@ export function useChatRoom(roomId: string, memberId: string) {
       pending.set(
         id,
         setTimeout(() => {
-          updateDelivery(id, 'failed', '전송 확인 응답을 받지 못했습니다.');
+          failDelivery(id, '전송 확인 응답을 받지 못했습니다.');
         }, 10_000),
       );
       try {
@@ -325,7 +382,7 @@ export function useChatRoom(roomId: string, memberId: string) {
           body: JSON.stringify({ clientMessageId: id, text }),
         });
       } catch {
-        updateDelivery(id, 'failed', '메시지를 전송하지 못했습니다.');
+        failDelivery(id, '메시지를 전송하지 못했습니다.');
       }
       return true;
     };
@@ -346,7 +403,7 @@ export function useChatRoom(roomId: string, memberId: string) {
   return {
     room,
     messages,
-    deliveries,
+    deliveries: visibleDeliveries,
     connection,
     error,
     send: (text: string, id?: string) => publish.current(text, id),
