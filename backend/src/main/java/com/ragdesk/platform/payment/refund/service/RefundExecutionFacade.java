@@ -3,6 +3,7 @@ package com.ragdesk.platform.payment.refund.service;
 import com.ragdesk.platform.global.external.payment.PaymentGateway;
 import com.ragdesk.platform.global.external.payment.PgRefund;
 import com.ragdesk.platform.payment.refund.entity.RefundExecutionStatus;
+import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.service.RefundExecutionTx.ExecutionPlan;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -46,7 +47,8 @@ public class RefundExecutionFacade {
         String errorCode = null;
         try {
             // 고객이 쓴 사유는 PG로 보내지 않음 (개인정보 최소화)
-            PgRefund refund = gateway.refund(plan.pgPaymentId(), plan.amount(), "최초 제작비 환불 #" + refundId);
+            String pgReason = plan.kind() == RefundKind.GENERAL_TOKEN ? "토큰 환불 #" : "최초 제작비 환불 #";
+            PgRefund refund = gateway.refund(plan.pgPaymentId(), plan.amount(), pgReason + refundId);
             result = switch (refund.status()) {
                 case SUCCEEDED -> refund.amount() == plan.amount()
                     ? RefundExecutionStatus.SUCCEEDED

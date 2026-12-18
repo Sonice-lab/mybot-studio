@@ -46,6 +46,43 @@ class PaymentViewServiceIntegrationTest {
     @Autowired
     private RefundApplyService refundApplyService;
 
+    @Autowired
+    private com.ragdesk.platform.chatbot.service.ChatbotService chatbotService;
+
+    @Autowired
+    private com.ragdesk.platform.token.service.TokenGrantService grantService;
+
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    void allowsUnusedGrantedTokenPayment() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = owner.createPayment("query-token-lot-" + UUID.randomUUID());
+        chatbotService.lockBot(owner.botId);
+        grantService.grantPurchased(owner.botId, paymentId, 50);
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.refundEligible()).isTrue();
+        assertThat(view.refundIneligibleReason()).isNull();
+    }
+
+    @Test
+    void rejectsPartlyUsedTokenPayment() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = owner.createPayment("query-token-used-" + UUID.randomUUID());
+        chatbotService.lockBot(owner.botId);
+        grantService.grantPurchased(owner.botId, paymentId, 50);
+        jdbc.update("UPDATE token_lots SET available = 49, used = 1 WHERE payment_id = ?", paymentId);
+        entityManager.clear(); // 지급 때 캐시에 올라간 묶음 대신 DB 값을 읽게 함
+
+        var view = assertListAndDetailMatch(owner, paymentId);
+
+        assertThat(view.refundEligible()).isFalse();
+        assertThat(view.refundIneligibleReason()).isEqualTo("TOKENS_USED");
+    }
+
     @Test
     void allowsCompletedInitialProductionAndReturnsStoredPaymentFields() {
         var owner = TokenTestFixture.create(jdbc);
