@@ -26,6 +26,8 @@ export const paths = {
   C11: '/app/payments', // 결제 및 환불 내역
   C12: '/app/refunds/:refundId', // 환불 신청·상세
   C16: '/app/me', // 회원정보 (1차는 수정만, 탈퇴는 P1)
+  C18: '/app/notices', // 공지 목록 (#227)
+  C18_DETAIL: '/app/notices/:postId', // 공지 상세·댓글
 
   // 운영자
   O01: '/admin', // 대시보드
@@ -39,6 +41,10 @@ export const paths = {
   O08: '/admin/refunds', // 환불
   O09: '/admin/refunds/:refundId', // 환불 상세
   O10: '/admin/payments', // 결제 관리
+  O16: '/admin/notices', // 공지 목록 (#227)
+  O16_DETAIL: '/admin/notices/:postId', // 공지 상세·댓글 관리
+  O17_NEW: '/admin/notices/new', // 공지 작성 (O17)
+  O17_EDIT: '/admin/notices/:postId/edit', // 공지 수정 (O17)
 } as const;
 
 // 역할별 첫 화면: 고객 C01 내 챗봇, 운영자 O01 대시보드 (화면 설계 9장)
