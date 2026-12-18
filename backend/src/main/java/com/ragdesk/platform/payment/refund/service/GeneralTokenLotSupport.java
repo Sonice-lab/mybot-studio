@@ -54,15 +54,6 @@ class GeneralTokenLotSupport {
         }
     }
 
-    // PG 성공: 묶음 토큰 회수 (원장 RECOVER). 돈은 이미 나갔으므로 수량이 달라도 예외를 던지지 않음
-    // (던지면 결과 기록이 롤백되어 PROCESSING에 머묾 → 대조 대상만 늘어남)
-    void recover(RefundRequest request) {
-        RefundItem item = onlyItem(request);
-        if (item.getLotId() != null) {
-            tokenLotRefundService.recoverLot(request.getBotId(), item.getLotId());
-        }
-    }
-
     private RefundItem onlyItem(RefundRequest request) {
         List<RefundItem> items = itemRepository.findByRefundIdOrderByIdAsc(request.getId());
         if (items.size() != 1) {
