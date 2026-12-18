@@ -71,11 +71,22 @@ function ChatContent({
   const canSend =
     chat.connection === 'connected' && chat.room?.canSend === true;
   const messageCount = chat.messages.length;
+  const hasRoom = Boolean(chat.room);
 
   useEffect(() => {
     const view = transcript.current;
     if (view && followLatest.current) view.scrollTop = view.scrollHeight;
   }, [messageCount]);
+
+  useEffect(() => {
+    const view = transcript.current;
+    if (!hasRoom || !view) return;
+    const observer = new ResizeObserver(() => {
+      if (followLatest.current) view.scrollTop = view.scrollHeight;
+    });
+    observer.observe(view);
+    return () => observer.disconnect();
+  }, [hasRoom]);
 
   return (
     <>
@@ -125,6 +136,14 @@ function ChatContent({
             <p>현재 이 상담방에서 메시지를 전송할 수 없습니다.</p>
           )}
           <div className="support-chat">
+            {messageCount === 0 && (
+              <p
+                id="support-empty-message"
+                className="support-transcript-empty"
+              >
+                표시할 메시지가 없습니다.
+              </p>
+            )}
             <div className="support-conversation">
               <div
                 ref={transcript}
@@ -132,17 +151,15 @@ function ChatContent({
                 tabIndex={0}
                 role="log"
                 aria-label="상담 메시지"
+                aria-describedby={
+                  messageCount === 0 ? 'support-empty-message' : undefined
+                }
                 onScroll={(event) => {
                   const view = event.currentTarget;
                   followLatest.current =
                     view.scrollHeight - view.scrollTop - view.clientHeight < 48;
                 }}
               >
-                {messageCount === 0 && (
-                  <p className="support-transcript-empty">
-                    표시할 메시지가 없습니다.
-                  </p>
-                )}
                 <ol className="support-messages">
                   {chat.messages.map((message) => (
                     <li

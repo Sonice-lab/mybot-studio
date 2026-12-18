@@ -218,7 +218,13 @@ function RoomList({
                   : '표시할 상담방이 없습니다.'}
               </p>
             ) : (
-              <ul className="support-rooms">
+              <ul
+                className={
+                  operator
+                    ? 'support-rooms support-rooms--paged'
+                    : 'support-rooms'
+                }
+              >
                 {page.items.map((room) => (
                   <li key={room.id}>
                     <Link
