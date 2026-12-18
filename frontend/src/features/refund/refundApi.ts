@@ -1,6 +1,6 @@
 // 환불 API 호출 모음 (#31, API-07-01·02·03·04·05·06)
 import { apiClient } from '../../shared/api/apiClient';
-import type { RefundPage, RefundView } from './types';
+import type { RefundPage, RefundTargetPayment, RefundView } from './types';
 
 export interface RefundListQuery {
   status?: string | null;
@@ -18,6 +18,11 @@ export const refundApi = {
     apiClient.post<RefundView>(
       `/payments/${encodeURIComponent(paymentId)}/refund-requests`,
       { reason },
+    ),
+  // #39 결제 상세: 신청 폼이 환불 유형·신청 가능 여부를 먼저 보여 주기 위해
+  getPayment: (paymentId: string) =>
+    apiClient.get<RefundTargetPayment>(
+      `/payments/${encodeURIComponent(paymentId)}`,
     ),
   // API-07-02. 운영자 목록, 최신순 30건 (조건이 바뀌면 cursor 없이 첫 페이지부터)
   list: ({ status, kind, cursor }: RefundListQuery = {}) => {
