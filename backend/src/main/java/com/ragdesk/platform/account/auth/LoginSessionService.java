@@ -10,6 +10,7 @@ import com.ragdesk.platform.account.repository.MemberRepository;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 // 로그인 성공 → 회원당 세션 1개를 새로 시작하거나 교체 (다른 기기의 이전 세션은 즉시 무효)
@@ -87,4 +88,17 @@ public class LoginSessionService {
             });
     }
 
+    // #70 탈퇴 완료: 회원의 현재 세션 폐기 → 같은 sid의 Access Token·Refresh Token 모두 다음 요청부터 401
+    // 호출자 트랜잭션 안에서만, 호출자가 회원 행을 먼저 잠근 뒤 (ERD 부록: 회원 → 세션)
+    // 이미 폐기됐거나 세션이 없으면 아무것도 안 함
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void revokeCurrent(long memberId) {
+        Instant now = clock.instant();
+        sessionRepository.findByMemberIdForUpdate(memberId)
+            .filter(session -> session.getRevokedAt() == null)
+            .ifPresent(session -> {
+                session.revoke(now);
+                eventPublisher.publishEvent(LoginSessionInvalidatedEvent.of(memberId, session.getSessionId()));
+            });
+    }
 }
