@@ -61,25 +61,22 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
                                           @Param("generalDone") Collection<RefundStatus> generalDone);
 
     // 실행 대기 (#31 4차): 승인됐고 아직 시작하지 않은 요청, 오래된 순 (스케줄러가 한 번에 정해진 수만큼)
-    // 실행 연결 전까지 제외 (1차 실행 조건과 달라 매번 오류가 남): 자동 등록 건, 일반 토큰 환불 (#69)
-    default List<Long> findExecutableIds(RefundStatus status, Limit limit) {
-        return findExecutableIds(status, RefundKind.GENERAL_TOKEN, limit);
-    }
-
+    // 자동 등록 건(#69)은 실행 연결 전까지 제외: 1차 실행 조건(제작 완료·고객 신청)과 달라 매번 오류가 남
     @Query("""
         select r.id from RefundRequest r
-        where r.status = :status and r.pgStartedAt is null and r.autoCreated = false and r.kind <> :excluded
+        where r.status = :status and r.pgStartedAt is null and r.autoCreated = false
         order by r.id
         """)
-    List<Long> findExecutableIds(@Param("status") RefundStatus status, @Param("excluded") RefundKind excluded,
-                                 Limit limit);
+    List<Long> findExecutableIds(@Param("status") RefundStatus status, Limit limit);
 
     // #39 결제 목록·상세용 읽기 전용 조회. 페이지 내 챗봇의 최초 환불 신청 차단 여부를 한 번에 확인한다.
     // 실제 신청 시에는 챗봇과 결제 행을 잠근 뒤 findOpenForUpdate()로 다시 확인한다. (일반 토큰 기준은 같음)
+    // ① 인자 2개 — 기존 호출부가 그대로 부르는 "입구"
     default List<Long> findBlockingBotIds(Collection<Long> botIds, Collection<RefundStatus> closed) {
         return findBlockingBotIds(botIds, closed, RefundKind.GENERAL_TOKEN, GENERAL_TOKEN_DONE);
     }
 
+    // ② 인자 4개 — 실제 SQL을 실행하는 쿼리
     @Query("""
         select distinct r.botId from RefundRequest r
         where r.botId in :botIds and r.status not in :closed

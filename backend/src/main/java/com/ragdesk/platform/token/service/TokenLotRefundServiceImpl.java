@@ -63,27 +63,44 @@ class TokenLotRefundServiceImpl implements TokenLotRefundService {
         Instant now = Instant.now(clock);
         int total = 0;
         for (TokenLot lot : lotRepository.findByKindForUpdate(wallet.get().getId(), TokenLotKind.BASIC)) {
-            int quantity = lot.recoverAvailable(now);
-            if (quantity == 0) {
-                continue;
-            }
-            wallet.get().recover(quantity, now);
-            // 회수 누적값을 키에 넣음: 같은 회수의 이중 기록은 막고, 나중에 반환분을 또 회수하는 경우는 다른 키
-            String eventKey = "RECOVER:lot:" + lot.getId() + ":" + lot.getRecovered();
-            ledgerRepository.save(TokenLedger.recover(wallet.get().getId(), lot.getId(), quantity, eventKey, now));
-            total += quantity;
+            total += recover(wallet.get(), lot, now);
         }
         return total;
+    }
+
+    @Override
+    public int recoverLot(long botId, long lotId) {
+        TokenWallet wallet = walletRepository.findByBotIdForUpdate(botId)
+            .orElseThrow(() -> new IllegalArgumentException("지갑이 없습니다: bot " + botId));
+        TokenLot lot = requireLotOfWallet(wallet, lotId);
+        return recover(wallet, lot, Instant.now(clock));
+    }
+
+    // 묶음의 남은 가용을 회수하고 지갑·원장에 반영
+    private int recover(TokenWallet wallet, TokenLot lot, Instant now) {
+        int quantity = lot.recoverAvailable(now);
+        if (quantity == 0) {
+            return 0;
+        }
+        wallet.recover(quantity, now);
+        // 회수 누적값을 키에 넣음: 같은 회수의 이중 기록은 막고, 나중에 반환분을 또 회수하는 경우는 다른 키
+        String eventKey = "RECOVER:lot:" + lot.getId() + ":" + lot.getRecovered();
+        ledgerRepository.save(TokenLedger.recover(wallet.getId(), lot.getId(), quantity, eventKey, now));
+        return quantity;
     }
 
     // 잠금 순서: 지갑 → 묶음. 다른 챗봇의 묶음을 잘못 잠그지 않도록 지갑이 같은지 확인
     private TokenLot requireLotOfBot(long botId, long lotId) {
         TokenWallet wallet = walletRepository.findByBotIdForUpdate(botId)
             .orElseThrow(() -> new IllegalArgumentException("지갑이 없습니다: bot " + botId));
+        return requireLotOfWallet(wallet, lotId);
+    }
+
+    private TokenLot requireLotOfWallet(TokenWallet wallet, long lotId) {
         TokenLot lot = lotRepository.findByIdForUpdate(lotId)
             .orElseThrow(() -> new IllegalArgumentException("묶음이 없습니다: lot " + lotId));
         if (!lot.getWalletId().equals(wallet.getId())) {
-            throw new IllegalArgumentException("이 챗봇의 묶음이 아닙니다: bot " + botId + ", lot " + lotId);
+            throw new IllegalArgumentException("이 지갑의 묶음이 아닙니다: wallet " + wallet.getId() + ", lot " + lotId);
         }
         return lot;
     }

@@ -46,11 +46,20 @@ class GeneralTokenLotSupport {
         }
     }
 
-    // 취소·반려 (다음 PR: 확정 실패): 묶음 잠금 해제. 챗봇 차단과는 무관
+    // 취소·반려·확정 실패: 묶음 잠금 해제. 챗봇 차단과는 무관
     void unlock(RefundRequest request) {
         RefundItem item = onlyItem(request);
         if (item.getLotId() != null) {
             tokenLotRefundService.unlockLot(request.getBotId(), item.getLotId());
+        }
+    }
+
+    // PG 성공: 묶음 토큰 회수 (원장 RECOVER). 돈은 이미 나갔으므로 수량이 달라도 예외를 던지지 않음
+    // (던지면 결과 기록이 롤백되어 PROCESSING에 머묾 → 대조 대상만 늘어남)
+    void recover(RefundRequest request) {
+        RefundItem item = onlyItem(request);
+        if (item.getLotId() != null) {
+            tokenLotRefundService.recoverLot(request.getBotId(), item.getLotId());
         }
     }
 

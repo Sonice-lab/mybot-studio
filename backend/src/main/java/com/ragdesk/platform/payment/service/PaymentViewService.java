@@ -6,14 +6,20 @@ import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.response.CursorPage;
 import com.ragdesk.platform.payment.dto.PaymentView;
 import com.ragdesk.platform.payment.refund.service.RefundEligibilityService;
+import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.Eligibility;
+import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.IneligibleReason;
 import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.PaymentFacts;
+import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.TokenFacts;
 import com.ragdesk.platform.payment.repository.PaymentQueryRow;
+import com.ragdesk.platform.token.service.TokenLotRefundService.PaidLot;
+import com.ragdesk.platform.token.service.TokenWalletQueryService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
@@ -22,15 +28,18 @@ public class PaymentViewService {
     private final PaymentQueryService paymentQueryService;
     private final ProductionJobRefundQueryService jobQueryService;
     private final RefundEligibilityService refundEligibilityService;
+    private final TokenWalletQueryService tokenWalletQueryService;
 
     public PaymentViewService(
         PaymentQueryService paymentQueryService,
         ProductionJobRefundQueryService jobQueryService,
-        RefundEligibilityService refundEligibilityService
+        RefundEligibilityService refundEligibilityService,
+        TokenWalletQueryService tokenWalletQueryService
     ) {
         this.paymentQueryService = paymentQueryService;
         this.jobQueryService = jobQueryService;
         this.refundEligibilityService = refundEligibilityService;
+        this.tokenWalletQueryService = tokenWalletQueryService;
     }
 
     public CursorPage<PaymentView> listPayments(
@@ -49,6 +58,9 @@ public class PaymentViewService {
         var productionPayments = payments.stream()
             .filter(payment -> "PRODUCTION".equals(payment.kind()))
             .toList();
+        var tokenPayments = payments.stream()
+            .filter(payment -> "TOKEN".equals(payment.kind()))
+            .toList();
 
         var paymentIds = productionPayments.stream()
             .map(PaymentQueryRow::id)
@@ -61,16 +73,20 @@ public class PaymentViewService {
         Map<Long, JobFacts> jobs = jobQueryService.findByPaymentIds(paymentIds);
         Set<Long> blockingBotIds = refundEligibilityService.findBlockingBotIds(botIds);
 
+        // #69 일반 토큰 환불: 충전 결제의 유료 묶음(잠그지 않음)과 최초 환불로 막힌 챗봇
+        Map<Long, PaidLot> lots = tokenWalletQueryService.findPaidLotsByPaymentIds(
+            tokenPayments.stream().map(PaymentQueryRow::id).toList());
+        Set<Long> refundBlockedBotIds = refundEligibilityService.findRefundBlockedBotIds(
+            tokenPayments.stream().map(PaymentQueryRow::botId).collect(Collectors.toSet()));
+
         return payments.stream()
-            .map(payment -> toView(
-                payment, jobs.get(payment.id()), blockingBotIds.contains(payment.botId())
-            ))
+            .map(payment -> toView(payment, "TOKEN".equals(payment.kind())
+                ? tokenEligibility(payment, lots.get(payment.id()), refundBlockedBotIds.contains(payment.botId()))
+                : productionEligibility(payment, jobs.get(payment.id()), blockingBotIds.contains(payment.botId()))))
             .toList();
     }
 
-    private PaymentView toView(
-        PaymentQueryRow payment, JobFacts job, boolean hasBlockingRequest
-    ) {
+    private Eligibility productionEligibility(PaymentQueryRow payment, JobFacts job, boolean hasBlockingRequest) {
         var facts = new PaymentFacts(
             payment.kind(),
             payment.status(),
@@ -79,8 +95,20 @@ public class PaymentViewService {
             job == null ? null : job.kind(),
             job == null ? null : job.status()
         );
-        var eligibility = refundEligibilityService.evaluate(facts, hasBlockingRequest);
+        return refundEligibilityService.evaluate(facts, hasBlockingRequest);
+    }
 
+    // 묶음이 없으면(지급 전·지연 결제) 일반 토큰 환불 대상 아님
+    private Eligibility tokenEligibility(PaymentQueryRow payment, PaidLot lot, boolean botRefundBlocked) {
+        if (lot == null) {
+            return new Eligibility(IneligibleReason.UNSUPPORTED_PAYMENT_KIND);
+        }
+        return refundEligibilityService.evaluateToken(new TokenFacts(
+            payment.status(), payment.amount(), payment.refundedAmount(), botRefundBlocked,
+            lot.initialQty(), lot.available(), lot.reserved(), lot.used(), lot.refundLocked()));
+    }
+
+    private PaymentView toView(PaymentQueryRow payment, Eligibility eligibility) {
         return new PaymentView(
             payment.id().toString(),
             payment.orderId().toString(),

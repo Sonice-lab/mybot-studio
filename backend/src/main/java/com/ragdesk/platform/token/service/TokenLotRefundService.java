@@ -27,6 +27,11 @@ public interface TokenLotRefundService {
     // 지갑이 없거나 남은 게 없으면 0 → 두 번 불러도 안전
     int recoverBasic(long botId);
 
+    // 일반 토큰 환불 성공 (#69): 그 유료 묶음의 남은 가용 수량을 회수. 회수한 수량을 돌려줌
+    // 지갑 가용도 같이 줄이고 원장에 RECOVER 기록. 남은 게 없으면 0 → 두 번 불러도 안전
+    // 그 챗봇 지갑의 묶음이 아니면 IllegalArgumentException
+    int recoverLot(long botId, long lotId);
+
     // 환불 금액 계산에 필요한 묶음 정보 (결제 ID로 PG 환불 대상 결제를 찾음)
     record PaidLot(long lotId, long paymentId, int initialQty, int available, int reserved, int used,
                    boolean refundLocked, Instant createdAt) {
