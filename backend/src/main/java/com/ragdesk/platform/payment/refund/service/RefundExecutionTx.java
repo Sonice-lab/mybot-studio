@@ -7,28 +7,39 @@ import com.ragdesk.platform.notification.service.NotificationService;
 import com.ragdesk.platform.notification.service.NotificationTarget;
 import com.ragdesk.platform.notification.service.NotificationTargetType;
 import com.ragdesk.platform.notification.service.NotificationType;
-import com.ragdesk.platform.payment.refund.entity.*;
+import com.ragdesk.platform.payment.refund.entity.RefundAttempt;
+import com.ragdesk.platform.payment.refund.entity.RefundExecutionStatus;
+import com.ragdesk.platform.payment.refund.entity.RefundItem;
+import com.ragdesk.platform.payment.refund.entity.RefundKind;
+import com.ragdesk.platform.payment.refund.entity.RefundRequest;
+import com.ragdesk.platform.payment.refund.entity.RefundStatus;
 import com.ragdesk.platform.payment.refund.repository.RefundAttemptRepository;
 import com.ragdesk.platform.payment.refund.repository.RefundItemRepository;
 import com.ragdesk.platform.payment.refund.repository.RefundRequestRepository;
 import com.ragdesk.platform.payment.service.PaymentRefundSupport;
 import com.ragdesk.platform.payment.service.PaymentRefundSupport.RefundablePayment;
+import com.ragdesk.platform.token.entity.TokenLotKind;
+import com.ragdesk.platform.token.service.LotSummary;
+import com.ragdesk.platform.token.service.TokenLotRefundService;
+import com.ragdesk.platform.token.service.TokenLotRefundService.PaidLot;
+import com.ragdesk.platform.token.service.TokenWalletQueryService;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-
-import com.ragdesk.platform.token.service.TokenLotRefundService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-
-
-// 환불 PG 실행의 두 트랜잭션 (#31 4차). PG 호출은 이 둘 사이, 트랜잭션 밖에서 (RefundExecutionFacade)
-// 잠금 순서(두 트랜잭션 같음): bot → refund_request → payment(계약 A·C)
-// 범위: 고객 신청 최초 제작비(제작 완료 후) + 기본 토큰 회수, 일반 토큰 환불(#69, 묶음 회수). 비례 환불·재시도·대조는 #69 이후
+// 환불 PG 실행의 트랜잭션들 (#31 4차, #69 최초 환불 정산). PG 호출은 이 사이, 트랜잭션 밖에서 (RefundExecutionFacade)
+// TX A start(시작 + 최초 환불 정산 항목 확정) → 항목마다 PG → TX B finishItem(항목 결과) → TX C complete(요청 결과)
+// 잠금 순서: bot → refund_request → payment(결제 ID 순) → wallet → lot
+// 범위: 최초 제작비 + 남은 유료 토큰 비례액(BR-REF-02) + 기본 토큰 회수, 일반 토큰 환불.
+//   진행 중 교체 비용·미확정 충전 주문 정리·실패 항목 재시도·불명 대조는 이후 (#69 다음 단계, #75)
 // 제작 작업은 바꾸지 않음: 완료(COMPLETED)된 작업은 제작 이력으로 유지하고 챗봇만 종료(REVOKED)
-//   계약 B(startRefund·completeRefund)는 결제 후 미완료 작업용(COMPLETED 불가) → 완료 전 제작 불가 환불(P1 #80)에서 사용
+//   계약 B(startRefund·completeRefund)는 결제 후 미완료 작업용 → 완료 전 제작 불가 환불(#80) 실행에서 사용
 @Component
 public class RefundExecutionTx {
 
@@ -41,13 +52,14 @@ public class RefundExecutionTx {
     private final RefundLockSupport lockSupport;
     private final Clock clock;
     private final TokenLotRefundService tokenLotRefundService;
+    private final TokenWalletQueryService tokenWalletQueryService;
     private final GeneralTokenLotSupport generalTokenLots;
 
-
     RefundExecutionTx(ChatbotService chatbotService, PaymentRefundSupport paymentRefundSupport,
-                             NotificationService notificationService, RefundRequestRepository requestRepository,
-                             RefundItemRepository itemRepository, RefundAttemptRepository attemptRepository,
-                             RefundLockSupport lockSupport, Clock clock, TokenLotRefundService tokenLotRefundService, GeneralTokenLotSupport generalTokenLots) {
+                      NotificationService notificationService, RefundRequestRepository requestRepository,
+                      RefundItemRepository itemRepository, RefundAttemptRepository attemptRepository,
+                      RefundLockSupport lockSupport, Clock clock, TokenLotRefundService tokenLotRefundService,
+                      TokenWalletQueryService tokenWalletQueryService, GeneralTokenLotSupport generalTokenLots) {
         this.chatbotService = chatbotService;
         this.paymentRefundSupport = paymentRefundSupport;
         this.notificationService = notificationService;
@@ -57,73 +69,149 @@ public class RefundExecutionTx {
         this.lockSupport = lockSupport;
         this.clock = clock;
         this.tokenLotRefundService = tokenLotRefundService;
+        this.tokenWalletQueryService = tokenWalletQueryService;
         this.generalTokenLots = generalTokenLots;
     }
 
-    // TX A: 실행 시작. 다른 실행이 먼저 시작했거나 실행할 상태가 아니면 비어 있음 (아무것도 바꾸지 않음)
+    // TX A: 실행 시작. 다른 실행이 먼저 시작했거나, 실행할 상태가 아니거나, 정리되지 않은 예약이 있으면 비어 있음
+    // 비어 있을 때는 아무것도 바꾸지 않음 → 다음 실행 주기에 다시 시도
     @Transactional
     public Optional<ExecutionPlan> start(long refundId) {
-        // ① 바뀌지 않는 값(bot·결제 ID)만 잠금 없이 읽음 — 잠금 순서를 지키려고
+        // ① 바뀌지 않는 값(bot ID)만 잠금 없이 읽음 — 잠금 순서를 지키려고
         RefundRequest snapshot = requestRepository.findById(refundId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
         if (!snapshot.isExecutable()) {
             return Optional.empty();
         }
-        List<RefundItem> items = itemRepository.findByRefundIdOrderByIdAsc(refundId);
-        if (items.size() != 1) {
-            throw new IllegalStateException("1차는 결제 1건 환불만 실행: " + refundId);
-        }
         long botId = snapshot.getBotId();
-        RefundItem item = items.getFirst();
-        long paymentId = item.getPaymentId();
 
-        // ② 챗봇 잠금 (잠금 순서의 첫 단계)
+        // ② 챗봇 → 요청 행 잠금 후 재확인: 동시에 다른 실행이 먼저 시작했으면 빠짐 → PG 두 번 호출 방지
         chatbotService.lockBot(botId);
-
-        // ③ 요청 행 잠금 후 재확인: 동시에 다른 실행이 먼저 시작했으면 여기서 빠짐 → PG 두 번 호출 방지
         RefundRequest request = lockSupport.lock(refundId);
         if (!request.isExecutable()) {
             return Optional.empty();
         }
 
-        // ④ 계약 A: 결제 행 잠금 후 재확인 — 미환불액이 항목 금액과 같은지 + 종류별 조건
-        RefundablePayment payment = paymentRefundSupport.findRefundablePayment(paymentId)
-            .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + paymentId));
-        if (payment.refundableAmount() != item.getAmount()) {
+        // ③ 신청 때 만든 항목(결제 1건) 재확인 — 계약 A로 결제 행 잠금
+        List<RefundItem> applied = itemRepository.findByRefundIdOrderByIdAsc(refundId);
+        if (applied.size() != 1) {
+            throw new IllegalStateException("신청 항목은 결제 1건: refund " + refundId);
+        }
+        RefundItem appliedItem = applied.getFirst();
+        RefundablePayment appliedPayment = paymentRefundSupport.findRefundablePayment(appliedItem.getPaymentId())
+            .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + appliedItem.getPaymentId()));
+        if (appliedPayment.refundableAmount() != appliedItem.getAmount()) {
             throw new IllegalStateException("실행 조건과 다른 결제 금액: refund " + refundId);
         }
+
+        Map<Long, String> pgPaymentIds = new HashMap<>();
+        pgPaymentIds.put(appliedPayment.paymentId(), appliedPayment.pgPaymentId());
+        List<Settlement> settlements = List.of();
         if (request.getKind() == RefundKind.GENERAL_TOKEN) {
-            generalTokenLots.requireStillUnused(request); // 일반 토큰: 묶음이 그대로 잠겨 있고 미사용 (payment 다음 wallet → lot)
-        } else if (!"COMPLETED".equals(payment.jobStatus())) {
-            throw new IllegalStateException("1차 실행 조건과 다른 결제: refund " + refundId);
+            generalTokenLots.requireStillUnused(request); // 일반 토큰: 묶음이 그대로 잠겨 있고 미사용
+        } else {
+            if (!"COMPLETED".equals(appliedPayment.jobStatus())) {
+                throw new IllegalStateException("실행 조건과 다른 제작 결제: refund " + refundId);
+            }
+            // ④ 최초 환불 정산: 남은 유료 토큰을 충전 건마다 비례 환불 (예약이 남아 있으면 다음에 다시)
+            Optional<List<Settlement>> settled = settlePaidTokens(botId);
+            if (settled.isEmpty()) {
+                return Optional.empty();
+            }
+            settlements = settled.get();
         }
 
-        // ⑤ 시작 기록 후 커밋 → 그 뒤에 PG 호출 (pg_started_at = 실행 시작 시점, 상세설계 11장)
+        // ⑤ 여기부터 쓰기: 정산 항목 추가·묶음 잠금 → 모든 항목 시작 기록 후 커밋 → 그 뒤에 PG 호출
         Instant now = clock.instant();
-        request.startExecution(now);
-        item.startProcessing(now);
-        RefundAttempt attempt = attemptRepository.save(RefundAttempt.start(item.getId(), 1, now));
-        return Optional.of(new ExecutionPlan(refundId, botId, paymentId, item.getId(), attempt.getId(),
-            payment.pgPaymentId(), item.getAmount(), request.getRequesterId(), request.getKind()));
+        List<RefundItem> items = new ArrayList<>(applied);
+        for (Settlement settlement : settlements) {
+            long paymentId = settlement.payment().paymentId();
+            items.add(itemRepository.save(RefundItem.createForLot(refundId, paymentId, settlement.lot().lotId(),
+                settlement.amount(), settlement.lot().available(), "refund:" + refundId + ":payment:" + paymentId,
+                now)));
+            tokenLotRefundService.lockLot(botId, settlement.lot().lotId());
+            pgPaymentIds.put(paymentId, settlement.payment().pgPaymentId());
+        }
+
+        request.startExecution(now); // pg_started_at = 정산 확정·실행 시작 시점 (business-rules 3.1)
+        List<ItemPlan> plans = new ArrayList<>();
+        for (RefundItem item : items) {
+            item.startProcessing(now);
+            RefundAttempt attempt = attemptRepository.save(RefundAttempt.start(item.getId(), 1, now));
+            plans.add(new ItemPlan(item.getId(), attempt.getId(), item.getPaymentId(),
+                pgPaymentIds.get(item.getPaymentId()), item.getAmount(), item.getLotId()));
+        }
+        return Optional.of(new ExecutionPlan(refundId, botId, request.getRequesterId(), request.getKind(), plans));
     }
 
-    // TX B: PG 결과 반영
+    // 최초 환불 정산 금액 (BR-REF-02): 충전 건마다 내림(실결제액 × 남은 수량 ÷ 처음 수량), 미환불액이 상한
+    // 비어 있음 = 아직 정산할 수 없음 (예약 중인 토큰, 진행 중인 일반 환불, 방금 생긴 충전)
+    private Optional<List<Settlement>> settlePaidTokens(long botId) {
+        // 묶음의 결제 ID는 바뀌지 않는 값 → 잠금 없이 읽고, 결제 행을 ID 순으로 먼저 잠금 (payment → wallet → lot)
+        List<Long> paymentIds = tokenWalletQueryService.findLotSummaries(List.of(botId)).stream()
+            .filter(lot -> lot.kind() == TokenLotKind.PAID && lot.paymentId() != null)
+            .map(LotSummary::paymentId)
+            .sorted()
+            .toList();
+        Map<Long, RefundablePayment> payments = new HashMap<>();
+        for (long paymentId : paymentIds) {
+            payments.put(paymentId, paymentRefundSupport.findRefundablePayment(paymentId)
+                .orElseThrow(() -> new IllegalStateException("묶음의 결제가 없음: " + paymentId)));
+        }
+
+        List<Settlement> settlements = new ArrayList<>();
+        for (PaidLot lot : tokenLotRefundService.findPaidLots(botId)) { // 지갑 → 묶음 잠금 읽기 (최신 값)
+            if (lot.reserved() > 0) {
+                return Optional.empty(); // 질문 처리 중인 토큰: 확정·반환된 뒤 남은 수량으로 정산
+            }
+            if (lot.available() == 0) {
+                continue;
+            }
+            if (lot.refundLocked() || !payments.containsKey(lot.paymentId())) {
+                return Optional.empty(); // 진행 중인 일반 환불, 잠금 없이 읽은 뒤 생긴 충전 → 정리된 뒤 다시
+            }
+            RefundablePayment payment = payments.get(lot.paymentId());
+            long amount = Math.min(payment.amount() * lot.available() / lot.initialQty(), payment.refundableAmount());
+            if (amount > 0) {
+                settlements.add(new Settlement(lot, payment, amount));
+            }
+        }
+        // TODO(#75): 미확정 충전 주문(결제 대기) 정리 후 정산. 지금은 최초 환불 접수 후 새 주문만 막혀 있음
+        return Optional.of(settlements);
+    }
+
+    // TX B: 항목 하나의 PG 결과 반영. 성공이면 결제 환불액(계약 C)과 묶음 회수까지 같이
     @Transactional
-    public void finish(ExecutionPlan plan, RefundExecutionStatus result, String errorCode) {
+    public void finishItem(ExecutionPlan plan, ItemPlan item, RefundExecutionStatus result, String errorCode) {
         chatbotService.lockBot(plan.botId());
-        RefundRequest request = lockSupport.lock(plan.refundId());
-        RefundItem item = itemRepository.findById(plan.itemId()).orElseThrow();
-        RefundAttempt attempt = attemptRepository.findById(plan.attemptId()).orElseThrow();
+        lockSupport.lock(plan.refundId()); // 같은 요청을 다루는 다른 트랜잭션과 한 줄로
+        RefundItem row = itemRepository.findById(item.itemId()).orElseThrow();
+        RefundAttempt attempt = attemptRepository.findById(item.attemptId()).orElseThrow();
 
         Instant now = clock.instant();
         attempt.finish(result, errorCode, now);
-        item.finish(result, now);
+        row.finish(result, now);
+        if (result == RefundExecutionStatus.SUCCEEDED) {
+            paymentRefundSupport.applyRefund(item.paymentId(), item.amount());
+            if (item.lotId() != null) {
+                // 돈은 이미 나갔으므로 수량이 달라도 예외 없이 남은 만큼 회수 (던지면 결과 기록이 롤백됨)
+                tokenLotRefundService.recoverLot(plan.botId(), item.lotId());
+            }
+        }
+    }
+
+    // TX C: 항목 결과를 모아 요청 결과를 정하고 후속 처리
+    @Transactional
+    public void complete(ExecutionPlan plan) {
+        chatbotService.lockBot(plan.botId());
+        RefundRequest request = lockSupport.lock(plan.refundId());
+        RefundStatus result = resultOf(itemRepository.findByRefundIdOrderByIdAsc(plan.refundId()));
+        request.finishExecution(result, clock.instant());
+
+        boolean generalToken = plan.kind() == RefundKind.GENERAL_TOKEN;
         switch (result) {
-            case SUCCEEDED -> {
-                paymentRefundSupport.applyRefund(plan.paymentId(), plan.amount()); // 계약 C (결제 행)
-                request.finishExecution(RefundStatus.COMPLETED, now);
-                if (plan.kind() == RefundKind.GENERAL_TOKEN) {
-                    generalTokenLots.recover(request); // 그 묶음만 회수, 챗봇은 계속 운영
+            case COMPLETED -> {
+                if (generalToken) {
                     notifyCustomer(plan, "REFUND_COMPLETED", "토큰 환불이 완료되었습니다.");
                 } else {
                     chatbotService.revoke(plan.botId()); // 최초 환불 완료 → 챗봇 종료
@@ -132,32 +220,55 @@ public class RefundExecutionTx {
                 }
             }
             case FAILED -> {
-                request.finishExecution(RefundStatus.FAILED, now);
-                if (plan.kind() == RefundKind.GENERAL_TOKEN) {
+                if (generalToken) {
                     // 확정 실패: 기존 요청은 종료하고 잠금 해제, 재시도 없이 새 신청 (BR-REF-04)
                     generalTokenLots.unlock(request);
                     notifyCustomer(plan, "REFUND_FAILED",
                         "토큰 환불 처리에 실패했습니다. 토큰은 다시 사용할 수 있으며, 필요하면 새로 신청해 주세요.");
                 } else {
-                    // 최초 환불: 차단 유지, 재시도는 P1 #69
                     notifyCustomer(plan, "REFUND_FAILED", "환불 처리에 실패했습니다. 운영자가 확인한 뒤 안내드립니다.");
                 }
             }
-            default -> request.finishExecution(RefundStatus.UNKNOWN, now); // 돈이 나갔는지 모름 → 차단·묶음 잠금 유지, 대조(P1 #69)
+            case PARTIAL -> // 최초 환불에서만 생김 (항목이 여러 개). 차단 유지, 실패 항목 재시도는 #69 다음 단계
+                notifyCustomer(plan, "REFUND_PARTIAL", "환불 일부가 처리되지 않았습니다. 운영자가 확인한 뒤 안내드립니다.");
+            default -> {
+                // UNKNOWN: 돈이 나갔는지 모르는 항목이 있음 → 차단·묶음 잠금 유지, 대조(#69 다음 단계)
+            }
         }
+    }
+
+    // 항목 결과 → 요청 결과: 하나라도 불명(또는 결과 없음)이면 UNKNOWN, 전부 성공 COMPLETED, 섞이면 PARTIAL, 전부 실패 FAILED
+    static RefundStatus resultOf(List<RefundItem> items) {
+        boolean anyUnsettled = items.stream().anyMatch(item ->
+            item.getStatus() != RefundExecutionStatus.SUCCEEDED && item.getStatus() != RefundExecutionStatus.FAILED);
+        if (anyUnsettled) {
+            return RefundStatus.UNKNOWN;
+        }
+        long succeeded = items.stream().filter(item -> item.getStatus() == RefundExecutionStatus.SUCCEEDED).count();
+        if (succeeded == items.size()) {
+            return RefundStatus.COMPLETED;
+        }
+        return succeeded > 0 ? RefundStatus.PARTIAL : RefundStatus.FAILED;
     }
 
     private void notifyCustomer(ExecutionPlan plan, String event, String message) {
         if (plan.requesterId() == null) {
-            return; // 시스템 자동 등록(P1)은 알릴 신청자가 없음
+            return; // 시스템 자동 등록은 알릴 신청자가 없음 (워크스페이스 주인에게 보내는 건 자동 등록 실행 단계에서)
         }
         notificationService.recordOnce(plan.requesterId(), event + ":refund:" + plan.refundId(),
             NotificationType.REFUND_RESULT,
             new NotificationTarget(NotificationTargetType.REFUND_REQUEST, plan.refundId()), message);
     }
 
-    // TX A가 정한 실행 대상. PG 호출과 TX B에 그대로 넘김
-    public record ExecutionPlan(long refundId, long botId, long paymentId, long itemId, long attemptId,
-                                String pgPaymentId, long amount, Long requesterId, RefundKind kind) {
+    private record Settlement(PaidLot lot, RefundablePayment payment, long amount) {
+    }
+
+    // TX A가 정한 실행 대상. PG 호출과 TX B·C에 그대로 넘김. items는 신청 항목이 먼저
+    public record ExecutionPlan(long refundId, long botId, Long requesterId, RefundKind kind, List<ItemPlan> items) {
+    }
+
+    // 항목 하나의 PG 호출 정보. lotId는 토큰 묶음 항목(일반 토큰·정산)일 때만
+    public record ItemPlan(long itemId, long attemptId, long paymentId, String pgPaymentId, long amount,
+                           Long lotId) {
     }
 }
