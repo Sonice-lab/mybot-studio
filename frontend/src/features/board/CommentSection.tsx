@@ -222,7 +222,11 @@ export function CommentSection({
       )}
 
       {canWrite ? (
-        <form onSubmit={(event) => void submit(event)} noValidate>
+        <form
+          className="board-comment-form"
+          onSubmit={(event) => void submit(event)}
+          noValidate
+        >
           <label className="board-form__field">
             <span className="board-form__label">댓글 쓰기</span>
             <textarea

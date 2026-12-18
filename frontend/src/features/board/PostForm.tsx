@@ -162,15 +162,6 @@ function FormBody({ post }: { post?: BoardPostDetail }) {
         )}
       </label>
 
-      <label className="board-form__field board-form__field--end">
-        <input
-          type="checkbox"
-          checked={commentsEnabled}
-          onChange={(event) => setCommentsEnabled(event.target.checked)}
-        />{' '}
-        댓글 허용
-      </label>
-
       {error && (
         <p className="board-error" role="alert">
           {error}
@@ -178,6 +169,14 @@ function FormBody({ post }: { post?: BoardPostDetail }) {
       )}
 
       <div className="board-actions board-actions--end">
+        <label className="board-actions__check">
+          <input
+            type="checkbox"
+            checked={commentsEnabled}
+            onChange={(event) => setCommentsEnabled(event.target.checked)}
+          />
+          댓글 허용
+        </label>
         <SubmitButton pending={pending} pendingText="저장 중…">
           저장
         </SubmitButton>

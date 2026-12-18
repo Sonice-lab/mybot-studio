@@ -23,6 +23,16 @@
   color: var(--color-text-muted);
 }
 
+.board-notice {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
 .board-card {
   padding: 16px 20px;
   margin: 0 0 16px;
@@ -91,31 +101,51 @@
   margin-bottom: 16px;
 }
 
-/* 상세: 버튼은 공지 박스 바깥 오른쪽 위, 제목은 왼쪽 · 정보는 같은 줄 오른쪽 */
+/* 상세: 버튼은 공지 박스 바깥 오른쪽 위, 제목 바로 옆에 작성일·수정 일시·댓글 허용 */
 .board-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin-bottom: 12px;
+  /* 위 간격 = 아래 간격(12px): 본문 영역 위 여백(PC 24px)에서 12px를 덜어 냄 */
+  margin: -12px 0 12px;
+}
+
+@media (max-width: 768px) {
+  .board-toolbar {
+    margin-top: -4px; /* 모바일 본문 영역 위 여백은 16px */
+  }
+}
+
+.board-post {
+  padding: 20px 24px;
 }
 
 .board-post__head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
+  gap: 4px 12px;
+  /* 제목 영역과 본문 사이 구분선 */
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 본문은 제목 구분선 아래에서 넉넉하게 시작 */
+.board-post__head + .board-text {
+  margin-top: 16px;
+  line-height: 1.7;
 }
 
 .board-post__title {
   margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .board-post__meta {
-  margin-left: auto;
   font-size: 0.875rem;
 }
 
@@ -199,8 +229,12 @@
   color: var(--color-text-muted);
 }
 
-.board-form__field--end {
-  text-align: right;
+/* 댓글 허용 체크박스: 저장 버튼 바로 앞(같은 줄) */
+.board-actions__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
 }
 
 .board-form__error {
@@ -219,6 +253,13 @@
   text-align: right;
 }
 
+/* 마지막 댓글과 댓글 쓰기 영역 사이 구분선 */
+.board-comment-form {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
 /* 댓글 비허용 안내: 마지막 댓글과 구분선, 가운데 정렬 */
 .board-comment-closed {
   margin: 12px 0 0;
@@ -227,14 +268,29 @@
   text-align: center;
 }
 
-.board-confirm {
-  display: inline-flex;
-  flex-wrap: wrap;
+/* 삭제 확인 창(모달): 화면 전체를 덮는 반투명 바탕 + 가운데 상자 */
+.board-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--color-text) 50%, transparent);
 }
 
-.board-confirm__text {
-  color: var(--color-error);
-  font-size: 0.875rem;
+.board-modal__box {
+  width: 100%;
+  max-width: 400px;
+  padding: 20px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-sans);
+}
+
+.board-modal__text {
+  margin: 0;
 }
