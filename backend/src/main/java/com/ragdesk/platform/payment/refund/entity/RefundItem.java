@@ -72,6 +72,15 @@ public class RefundItem {
         return item;
     }
 
+    // 일반 토큰 환불 (#69): 충전 결제 1건 전액 + 그 결제의 묶음 전체 수량
+    public static RefundItem createForLot(long refundId, long paymentId, long lotId, long amount, int quantity,
+                                          String executionKey, Instant now) {
+        RefundItem item = create(refundId, paymentId, amount, executionKey, now);
+        item.lotId = lotId;
+        item.quantity = quantity;
+        return item;
+    }
+
     // PG 호출 직전 (실행 시작 트랜잭션)
     public void startProcessing(Instant now) {
         if (status != RefundExecutionStatus.READY) {

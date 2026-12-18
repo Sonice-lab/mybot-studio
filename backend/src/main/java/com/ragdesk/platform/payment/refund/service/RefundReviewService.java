@@ -10,6 +10,7 @@ import com.ragdesk.platform.notification.service.NotificationTarget;
 import com.ragdesk.platform.notification.service.NotificationTargetType;
 import com.ragdesk.platform.notification.service.NotificationType;
 import com.ragdesk.platform.payment.refund.dto.RefundView;
+import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.entity.RefundRequest;
 import com.ragdesk.platform.payment.refund.repository.RefundRequestRepository;
 import com.ragdesk.platform.payment.refund.service.RefundViewAssembler.Viewer;
@@ -34,10 +35,11 @@ public class RefundReviewService {
     private final RefundLockSupport lockSupport;
     private final RefundViewAssembler assembler;
     private final Clock clock;
+    private final GeneralTokenLotSupport generalTokenLots;
 
     public RefundReviewService(AccountService accountService, ChatbotService chatbotService,
                                NotificationService notificationService, RefundRequestRepository requestRepository,
-                               RefundLockSupport lockSupport, RefundViewAssembler assembler, Clock clock) {
+                               RefundLockSupport lockSupport, RefundViewAssembler assembler, Clock clock, GeneralTokenLotSupport generalTokenLots) {
         this.accountService = accountService;
         this.chatbotService = chatbotService;
         this.notificationService = notificationService;
@@ -45,14 +47,26 @@ public class RefundReviewService {
         this.lockSupport = lockSupport;
         this.assembler = assembler;
         this.clock = clock;
+        this.generalTokenLots = generalTokenLots;
     }
 
     @Transactional
     public RefundView approve(LoginUser loginUser, long refundId) {
         accountService.requireActiveAdmin(loginUser);
+        // 일반 토큰(#69)은 묶음을 다시 확인하므로 잠금 순서(bot → refund_request → wallet → lot)를 지킴
+        // 종류·챗봇 ID는 바뀌지 않는 값이라 잠금 없이 먼저 읽음
+        RefundRequest snapshot = requestRepository.findById(refundId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        boolean generalToken = snapshot.getKind() == RefundKind.GENERAL_TOKEN;
+        if (generalToken) {
+            chatbotService.lockBot(snapshot.getBotId());
+        }
         RefundRequest request = lockSupport.lock(refundId);
         if (!request.isRequested()) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        if (generalToken) {
+            generalTokenLots.requireStillUnused(request); // 승인 재검증 (F-REF-004)
         }
         request.approve(loginUser.id(), clock.instant());
         return assembler.toView(request, Viewer.ADMIN);
@@ -72,7 +86,11 @@ public class RefundReviewService {
         }
 
         request.reject(clock.instant());
-        lockSupport.releaseBlockIfIdle(botId, refundId);
+        if (request.getKind() == RefundKind.GENERAL_TOKEN) {
+            generalTokenLots.unlock(request); // 일반 토큰: 묶음 잠금만 풂 (챗봇 차단과 무관)
+        } else {
+            lockSupport.releaseBlockIfIdle(botId, refundId);
+        }
         if (request.getRequesterId() != null) {
             notificationService.recordOnce(request.getRequesterId(), "REFUND_REJECTED:refund:" + refundId,
                 NotificationType.REFUND_RESULT, new NotificationTarget(NotificationTargetType.REFUND_REQUEST, refundId),

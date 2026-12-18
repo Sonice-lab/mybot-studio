@@ -36,16 +36,18 @@ public class RefundRequestService {
     private final RefundLockSupport lockSupport;
     private final RefundViewAssembler assembler;
     private final Clock clock;
+    private final GeneralTokenLotSupport generalTokenLots;
 
     public RefundRequestService(AccountService accountService, ChatbotService chatbotService,
                                 RefundRequestRepository requestRepository, RefundLockSupport lockSupport,
-                                RefundViewAssembler assembler, Clock clock) {
+                                RefundViewAssembler assembler, Clock clock, GeneralTokenLotSupport generalTokenLots) {
         this.accountService = accountService;
         this.chatbotService = chatbotService;
         this.requestRepository = requestRepository;
         this.lockSupport = lockSupport;
         this.assembler = assembler;
         this.clock = clock;
+        this.generalTokenLots = generalTokenLots;
     }
 
     // 최신순 30건. 운영자(O08)만 — P0 고객 화면(C11·C12)은 목록을 쓰지 않음 (전체 내역 F-PAY-004는 P1)
@@ -94,7 +96,11 @@ public class RefundRequestService {
         }
 
         request.cancel(clock.instant());
-        lockSupport.releaseBlockIfIdle(botId, refundId);
+        if (request.getKind() == RefundKind.GENERAL_TOKEN) {
+            generalTokenLots.unlock(request); // 일반 토큰: 묶음 잠금만 풂 (챗봇 차단과 무관)
+        } else {
+            lockSupport.releaseBlockIfIdle(botId, refundId);
+        }
         return assembler.toView(request, Viewer.CUSTOMER);
     }
 

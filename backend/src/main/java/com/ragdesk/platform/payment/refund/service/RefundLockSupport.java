@@ -3,6 +3,7 @@ package com.ragdesk.platform.payment.refund.service;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.entity.RefundRequest;
 import com.ragdesk.platform.payment.refund.entity.RefundStatus;
 import com.ragdesk.platform.payment.refund.repository.RefundRequestRepository;
@@ -43,7 +44,7 @@ class RefundLockSupport {
 
     // 같은 챗봇에 진행 중인 다른 환불이 없을 때만 차단 해제
     void releaseBlockIfIdle(long botId, long refundId) {
-        if (!requestRepository.existsByBotIdAndIdNotAndStatusNotIn(botId, refundId, BLOCK_RELEASED)) {
+        if (!requestRepository.existsOtherBlocking(botId, refundId, BLOCK_RELEASED, RefundKind.GENERAL_TOKEN)) {
             chatbotService.setRefundBlock(botId, false);
         }
     }
