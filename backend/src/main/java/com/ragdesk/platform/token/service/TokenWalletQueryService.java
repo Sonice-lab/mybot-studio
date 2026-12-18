@@ -15,6 +15,11 @@ import com.ragdesk.platform.token.repository.TokenWalletRepository;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.ragdesk.platform.token.service.TokenLotRefundService.PaidLot;
+import com.ragdesk.platform.token.entity.TokenLot;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -96,5 +101,15 @@ public class TokenWalletQueryService {
         } catch (IllegalArgumentException e) { // NumberFormatException도 여기 포함
             throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
         }
+    }
+
+    // #39 결제 목록의 일반 토큰 환불 자격 표시용 (#69). 결제 ID → 유료 묶음, 잠그지 않음. 지급 전 결제는 결과에 없음
+    @Transactional(readOnly = true)
+    public Map<Long, PaidLot> findPaidLotsByPaymentIds(Collection<Long> paymentIds) {
+        if (paymentIds.isEmpty()) {
+            return Map.of();
+        }
+        return lotRepository.findByPaymentIdIn(paymentIds).stream()
+            .collect(Collectors.toMap(TokenLot::getPaymentId, PaidLot::from));
     }
 }
