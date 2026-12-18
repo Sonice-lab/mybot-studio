@@ -1,5 +1,6 @@
 package com.ragdesk.platform.token.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -54,4 +55,7 @@ public interface TokenLotRepository extends JpaRepository<TokenLot, Long> {
             group by l.kind, l.refundLocked
             """)
     List<LotBalance> sumAvailableByKind(@Param("walletId") long walletId);
+
+    // #69 결제 목록 자격 표시용: 결제 ID들의 유료 묶음 (잠그지 않음)
+    List<TokenLot> findByPaymentIdIn(Collection<Long> paymentIds);
 }
