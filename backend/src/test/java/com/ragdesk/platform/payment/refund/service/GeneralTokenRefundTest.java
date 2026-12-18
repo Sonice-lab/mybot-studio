@@ -142,13 +142,13 @@ class GeneralTokenRefundTest {
     }
 
     @Test
-    void 승인된_일반_토큰_환불은_실행_연결_전까지_실행_대상이_아니다() {
+    void 승인된_일반_토큰_환불은_실행_대상이다() {
         long refundId = apply();
         reviewService.approve(admin(), refundId);
         entityManager.flush();
 
         assertThat(requestRepository.findExecutableIds(RefundStatus.APPROVED, Limit.of(100)))
-            .doesNotContain(refundId);
+            .contains(refundId);
     }
 
     private long apply() {
