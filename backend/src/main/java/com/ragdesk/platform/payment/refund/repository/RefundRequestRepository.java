@@ -108,4 +108,23 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
                                  @Param("kind") RefundKind kind,
                                  @Param("cursorId") Long cursorId,
                                  Limit limit);
+
+    // #70 탈퇴 조건 확인: 챗봇들의 끝나지 않은 환불 요청 (잠그지 않음)
+    // 끝난 것: 완료·반려·취소·철회 + 일반 토큰 환불의 확정 실패(새 신청 대상). 최초 환불 확정 실패는 재처리가 남아 진행 중
+    default List<RefundRequest> findUnfinishedByBotIds(Collection<Long> botIds) {
+        return findUnfinishedByBotIds(botIds,
+            Set.of(RefundStatus.COMPLETED, RefundStatus.REJECTED, RefundStatus.CANCELED, RefundStatus.WITHDRAWN),
+            RefundKind.GENERAL_TOKEN, RefundStatus.FAILED);
+    }
+
+    @Query("""
+        select r from RefundRequest r
+        where r.botId in :botIds and r.status not in :finished
+          and not (r.kind = :general and r.status = :generalFailed)
+        order by r.id
+        """)
+    List<RefundRequest> findUnfinishedByBotIds(@Param("botIds") Collection<Long> botIds,
+                                               @Param("finished") Collection<RefundStatus> finished,
+                                               @Param("general") RefundKind general,
+                                               @Param("generalFailed") RefundStatus generalFailed);
 }
