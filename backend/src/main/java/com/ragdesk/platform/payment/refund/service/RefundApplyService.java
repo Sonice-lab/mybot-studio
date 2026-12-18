@@ -11,16 +11,14 @@ import com.ragdesk.platform.payment.refund.dto.RefundView;
 import com.ragdesk.platform.payment.refund.entity.RefundItem;
 import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.entity.RefundRequest;
-import com.ragdesk.platform.payment.refund.entity.RefundStatus;
 import com.ragdesk.platform.payment.refund.repository.RefundItemRepository;
 import com.ragdesk.platform.payment.refund.repository.RefundRequestRepository;
+import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.PaymentFacts;
 import com.ragdesk.platform.payment.refund.service.RefundViewAssembler.Viewer;
 import com.ragdesk.platform.payment.service.PaymentRefundSupport;
 import com.ragdesk.platform.payment.service.PaymentRefundSupport.RefundablePayment;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,24 +30,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RefundApplyService {
 
-    // 진행 중이 아닌 상태 = 차단을 풀어 주는 상태 (반려·취소·철회). 1차는 FAILED도 차단을 유지하므로 진행 중으로 봄
-    private static final List<RefundStatus> CLOSED =
-        Arrays.stream(RefundStatus.values()).filter(RefundStatus::releasesBlock).toList();
-
     private final AccountService accountService;
     private final ChatbotService chatbotService;
     private final PaymentRefundSupport paymentRefundSupport;
+    private final RefundEligibilityService refundEligibilityService;
     private final RefundRequestRepository requestRepository;
     private final RefundItemRepository itemRepository;
     private final RefundViewAssembler assembler;
     private final Clock clock;
 
     public RefundApplyService(AccountService accountService, ChatbotService chatbotService,
-                              PaymentRefundSupport paymentRefundSupport, RefundRequestRepository requestRepository,
+                              PaymentRefundSupport paymentRefundSupport,
+                              RefundEligibilityService refundEligibilityService,
+                              RefundRequestRepository requestRepository,
                               RefundItemRepository itemRepository, RefundViewAssembler assembler, Clock clock) {
         this.accountService = accountService;
         this.chatbotService = chatbotService;
         this.paymentRefundSupport = paymentRefundSupport;
+        this.refundEligibilityService = refundEligibilityService;
         this.requestRepository = requestRepository;
         this.itemRepository = itemRepository;
         this.assembler = assembler;
@@ -69,8 +67,23 @@ public class RefundApplyService {
         chatbotService.lockBot(botId);
         RefundablePayment payment = paymentRefundSupport.findRefundablePayment(paymentId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
-        requireEligible(payment);
-        if (!requestRepository.findOpenForUpdate(botId, CLOSED).isEmpty()) {
+        PaymentFacts facts = new PaymentFacts(
+            payment.orderKind(),
+            payment.status(),
+            payment.amount(),
+            payment.refundedAmount(),
+            payment.jobKind(),
+            payment.jobStatus()
+        );
+
+        // #31 환불 신청과 #39 결제 조회에 같은 자격 기준을 적용하기 위해
+        // 기존 requireEligible()의 검증을 RefundEligibilityService로 옮겼다.
+        // 신청 시에는 잠근 결제의 자격을 다시 판단하고,
+        // 같은 챗봇의 신청 차단 여부는 findOpenForUpdate()로 확인한다.
+        if (!refundEligibilityService.evaluate(facts, false).eligible()) {
+            throw new BusinessException(RefundErrorCode.REFUND_NOT_ELIGIBLE);
+        }
+        if (!requestRepository.findOpenForUpdate(botId, RefundEligibilityService.CLOSED_STATUSES).isEmpty()) {
             throw new BusinessException(RefundErrorCode.REFUND_NOT_ELIGIBLE);
         }
 
@@ -82,18 +95,5 @@ public class RefundApplyService {
             "refund:" + request.getId() + ":payment:" + paymentId, now));
         chatbotService.setRefundBlock(botId, true);
         return assembler.toView(request, Viewer.CUSTOMER);
-    }
-
-    // 1차 자격: 최초 제작 결제이고, 그 제작이 완료됐고, 아직 환불된 금액이 없음
-    // 완료 전 제작 불가 자동 환불은 P1 #80, 충전·교체 환불은 P1 #69
-    private static void requireEligible(RefundablePayment payment) {
-        boolean eligible = "PRODUCTION".equals(payment.orderKind())
-            && "PAID".equals(payment.status())
-            && "INITIAL".equals(payment.jobKind())
-            && "COMPLETED".equals(payment.jobStatus())
-            && payment.refundedAmount() == 0;
-        if (!eligible) {
-            throw new BusinessException(RefundErrorCode.REFUND_NOT_ELIGIBLE);
-        }
     }
 }

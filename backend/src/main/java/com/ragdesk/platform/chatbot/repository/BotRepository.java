@@ -23,6 +23,11 @@ public interface BotRepository extends JpaRepository<Bot, Long> {
 
     Optional<Bot> findByIdAndWorkspaceId(Long id, Long workspaceId);
 
+    // #39 결제 목록의 소유 범위를 제한하기 위한 ID 조회.
+    // 종료된 챗봇의 결제 이력도 조회할 수 있도록 워크스페이스 조건만 적용한다.
+    @Query("select b.id from Bot b where b.workspaceId = :workspaceId")
+    List<Long> findIdsByWorkspaceId(@Param("workspaceId") Long workspaceId);
+
     // SELECT ... FOR UPDATE: 다른 트랜잭션은 이 트랜잭션이 끝날 때까지 대기
     // 반드시 @Transactional 안에서 호출
     @Lock(LockModeType.PESSIMISTIC_WRITE)

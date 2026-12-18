@@ -9,11 +9,13 @@ import com.ragdesk.platform.payment.dto.OrderView;
 import com.ragdesk.platform.payment.error.PaymentErrorCode;
 import com.ragdesk.platform.payment.service.PaymentApprovalStartTx.ApprovalPlan;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentReconcileFacade {
@@ -31,6 +33,17 @@ public class PaymentReconcileFacade {
         }
 
         ApprovalPlan plan = approvalStartTx.prepare(actor, orderId, paymentToken);
+
+        // #13 시험 배포에서 승인 호출 여부와 직후 조회 결과를 주문별로 확인한다.
+        log.info(
+            "Payment confirm plan orderId={} pgPaymentId={} gateway={} startApproval={} alreadyPaid={}",
+            orderId,
+            plan.pgPaymentId(),
+            paymentGateway.getClass().getSimpleName(),
+            plan.startApproval(),
+            plan.alreadyPaid()
+        );
+
         if (plan.alreadyPaid()) {
             return new ConfirmResult(orderViewService.getOrder(actor, orderId), false);
         }
@@ -39,6 +52,14 @@ public class PaymentReconcileFacade {
             ? paymentGateway.confirm(plan.pgPaymentId(), plan.amount(), paymentToken)
             : null;
         PgPayment lookup = paymentGateway.getPayment(plan.pgPaymentId());
+
+        log.info(
+            "Payment confirm lookup orderId={} pgPaymentId={} approvalStatus={} lookupStatus={}",
+            orderId,
+            plan.pgPaymentId(),
+            approval == null ? "SKIPPED" : approval.status(),
+            lookup.status()
+        );
 
         if (lookup.status() == PgStatus.PENDING) {
             OrderView order = orderViewService.getOrder(actor, orderId);
