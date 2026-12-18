@@ -39,32 +39,48 @@
   padding: 0;
 }
 
-.board-list__item {
-  display: block;
-  padding: 14px 20px;
+/* 목록: 행 하나 = 링크(제목 왼쪽, 정보 오른쪽) + (운영자) 삭제 */
+.board-list__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  margin-bottom: 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  color: var(--color-text);
-  text-decoration: none;
   box-shadow: var(--shadow-card);
-  margin-bottom: 8px;
 }
 
-.board-list__item:hover,
-.board-list__item:focus-visible {
+.board-list__row:hover,
+.board-list__row:focus-within {
   border-color: var(--color-primary);
 }
 
+.board-list__item {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-width: 0;
+  padding: 14px 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
 .board-list__title {
+  font-size: 1.125rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .board-list__meta {
-  margin-top: 4px;
+  margin-left: auto;
   font-size: 0.875rem;
   color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .board-pager {
@@ -75,9 +91,32 @@
   margin-bottom: 16px;
 }
 
+/* 상세: 버튼은 공지 박스 바깥 오른쪽 위, 제목은 왼쪽 · 정보는 같은 줄 오른쪽 */
+.board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.board-post__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
 .board-post__title {
-  margin: 0 0 4px;
+  margin: 0;
   overflow-wrap: anywhere;
+}
+
+.board-post__meta {
+  margin-left: auto;
+  font-size: 0.875rem;
 }
 
 /* 본문·댓글은 글자로만 표시 (줄바꿈은 유지, HTML은 해석하지 않음) */
@@ -95,13 +134,13 @@
   margin-top: 12px;
 }
 
-.board-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
-  font-size: 0.8125rem;
+.board-actions--end {
+  justify-content: flex-end;
+}
+
+/* 공지 화면 안의 링크형 버튼은 밑줄 없음 */
+.board-page .button {
+  text-decoration: none;
 }
 
 .board-comment {
@@ -154,8 +193,14 @@
 }
 
 .board-form__count {
+  display: block;
+  text-align: right;
   font-size: 0.8125rem;
   color: var(--color-text-muted);
+}
+
+.board-form__field--end {
+  text-align: right;
 }
 
 .board-form__error {
@@ -169,6 +214,19 @@
   color: var(--color-error);
 }
 
+.board-error--end {
+  margin: 0 0 12px;
+  text-align: right;
+}
+
+/* 댓글 비허용 안내: 마지막 댓글과 구분선, 가운데 정렬 */
+.board-comment-closed {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  text-align: center;
+}
+
 .board-confirm {
   display: inline-flex;
   flex-wrap: wrap;
@@ -179,10 +237,4 @@
 .board-confirm__text {
   color: var(--color-error);
   font-size: 0.875rem;
-}
-
-.board-comment-closed {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
 }

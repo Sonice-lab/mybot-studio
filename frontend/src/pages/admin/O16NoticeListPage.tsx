@@ -21,7 +21,7 @@ export function O16NoticeListPage() {
           {notice}
         </p>
       )}
-      <PostListView detailPath={paths.O16_DETAIL} />
+      <PostListView detailPath={paths.O16_DETAIL} isAdmin />
     </section>
   );
 }

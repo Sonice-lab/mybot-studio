@@ -60,50 +60,47 @@ export function PostDetailView({
 
   return (
     <>
-      <article className="board-card">
-        <h1 className="board-post__title">{post.title}</h1>
-        <div className="board-muted">
-          {formatDateTime(post.createdAt)}
-          {post.updatedAt !== post.createdAt &&
-            ` (수정 ${formatDateTime(post.updatedAt)})`}
-        </div>
+      <div className="board-toolbar">
+        <Link className="button" to={listPath}>
+          목록으로
+        </Link>
         {isAdmin && (
-          <p>
-            <span className="board-badge">
-              {post.commentsEnabled ? '댓글 허용' : '댓글 막음'}
-            </span>
-          </p>
+          <>
+            <Link
+              className="button"
+              to={generatePath(paths.O17_EDIT, { postId: post.id })}
+            >
+              수정
+            </Link>
+            <ConfirmButton
+              label="삭제"
+              ariaLabel="공지 삭제"
+              warning="이 공지를 삭제할까요? 되돌릴 수 없습니다."
+              confirmLabel="삭제"
+              pending={deleting}
+              onConfirm={() => void remove()}
+            />
+          </>
         )}
-        <p className="board-text">{post.content}</p>
+      </div>
+      {deleteError && (
+        <p className="board-error board-error--end" role="alert">
+          {deleteError}
+        </p>
+      )}
 
-        <div className="board-actions">
-          <Link className="button" to={listPath}>
-            목록으로
-          </Link>
-          {isAdmin && (
-            <>
-              <Link
-                className="button"
-                to={generatePath(paths.O17_EDIT, { postId: post.id })}
-              >
-                수정
-              </Link>
-              <ConfirmButton
-                label="삭제"
-                ariaLabel="공지 삭제"
-                warning="이 공지를 삭제할까요? 되돌릴 수 없습니다."
-                confirmLabel="삭제"
-                pending={deleting}
-                onConfirm={() => void remove()}
-              />
-            </>
-          )}
-        </div>
-        {deleteError && (
-          <p className="board-error" role="alert">
-            {deleteError}
-          </p>
-        )}
+      <article className="board-card">
+        <header className="board-post__head">
+          <h1 className="board-post__title">{post.title}</h1>
+          <div className="board-muted board-post__meta">
+            {formatDateTime(post.createdAt)}
+            {post.updatedAt !== post.createdAt &&
+              ` (수정 일시 ${formatDateTime(post.updatedAt)})`}
+            {isAdmin &&
+              ` · ${post.commentsEnabled ? '댓글 허용' : '댓글 비허용'}`}
+          </div>
+        </header>
+        <p className="board-text">{post.content}</p>
       </article>
 
       <CommentSection

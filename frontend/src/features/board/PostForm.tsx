@@ -162,7 +162,7 @@ function FormBody({ post }: { post?: BoardPostDetail }) {
         )}
       </label>
 
-      <label className="board-form__field">
+      <label className="board-form__field board-form__field--end">
         <input
           type="checkbox"
           checked={commentsEnabled}
@@ -177,7 +177,7 @@ function FormBody({ post }: { post?: BoardPostDetail }) {
         </p>
       )}
 
-      <div className="board-actions">
+      <div className="board-actions board-actions--end">
         <SubmitButton pending={pending} pendingText="저장 중…">
           저장
         </SubmitButton>

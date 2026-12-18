@@ -242,9 +242,11 @@ export function CommentSection({
               {postError}
             </p>
           )}
-          <SubmitButton pending={posting} pendingText="등록 중…">
-            댓글 등록
-          </SubmitButton>
+          <div className="board-actions board-actions--end">
+            <SubmitButton pending={posting} pendingText="등록 중…">
+              댓글 등록
+            </SubmitButton>
+          </div>
         </form>
       ) : (
         <p className="board-muted board-comment-closed" role="status">

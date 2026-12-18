@@ -1,30 +1,36 @@
 // 공지 화면에서 쓰는 표시용 함수 모음
 import { ApiError } from '../../shared/api/ApiError';
 
-// 시각은 UTC로 받아 한국 시간으로 표시 (예: 2026. 12. 17. 15:30)
-export function formatDateTime(iso: string): string {
+// 시각은 UTC로 받아 한국 시간으로 표시 (예: 2026-12-17 15:30)
+function seoulParts(iso: string): Record<string, string> | null {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString('ko-KR', {
+  if (Number.isNaN(date.getTime())) return null;
+  const parts: Record<string, string> = {};
+  for (const part of new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Seoul',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
-  });
+    hourCycle: 'h23',
+  }).formatToParts(date)) {
+    parts[part.type] = part.value;
+  }
+  return parts;
 }
 
+export function formatDateTime(iso: string): string {
+  const p = seoulParts(iso);
+  if (!p) return iso;
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
+// 날짜만 (예: 2026-12-17)
 export function formatDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString('ko-KR', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
+  const p = seoulParts(iso);
+  if (!p) return iso;
+  return `${p.year}-${p.month}-${p.day}`;
 }
 
 // 댓글 작성자 표시. 이름이 없으면 역할로 대신함
