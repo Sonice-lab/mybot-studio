@@ -86,7 +86,11 @@ function RoomList({
         setPage(result);
         setError(undefined);
       } catch (cause) {
-        if (!disposed) setError(roomError(cause));
+        if (!disposed) {
+          if (operator) savedInquiryPages.delete(cacheKey);
+          setPage(undefined);
+          setError(roomError(cause));
+        }
       } finally {
         loading = false;
       }
@@ -227,7 +231,7 @@ function RoomList({
       >
         {error && <ErrorView message={error} onRetry={refresh} />}
         {!page && !error && <LoadingView />}
-        {page && (
+        {!error && page && (
           <>
             {page.items.length === 0 ? (
               <p className="support-room-empty">
@@ -288,32 +292,34 @@ function RoomList({
           </>
         )}
       </div>
-      {page && (cursors.length > 0 || (page.hasMore && page.nextCursor)) && (
-        <nav
-          className="support-toolbar support-pagination"
-          aria-label="문의 목록 페이지"
-        >
-          <button
-            type="button"
-            className="button"
-            disabled={!cursor}
-            onClick={() => goToPage(cursors.slice(0, -1))}
+      {!error &&
+        page &&
+        (cursors.length > 0 || (page.hasMore && page.nextCursor)) && (
+          <nav
+            className="support-toolbar support-pagination"
+            aria-label="문의 목록 페이지"
           >
-            이전
-          </button>
-          <span>{cursors.length + 1} 페이지</span>
-          <button
-            type="button"
-            className="button"
-            disabled={!page.hasMore || !page.nextCursor}
-            onClick={() => {
-              if (page.nextCursor) goToPage([...cursors, page.nextCursor]);
-            }}
-          >
-            다음
-          </button>
-        </nav>
-      )}
+            <button
+              type="button"
+              className="button"
+              disabled={!cursor}
+              onClick={() => goToPage(cursors.slice(0, -1))}
+            >
+              이전
+            </button>
+            <span>{cursors.length + 1} 페이지</span>
+            <button
+              type="button"
+              className="button"
+              disabled={!page.hasMore || !page.nextCursor}
+              onClick={() => {
+                if (page.nextCursor) goToPage([...cursors, page.nextCursor]);
+              }}
+            >
+              다음
+            </button>
+          </nav>
+        )}
     </section>
   );
 }
