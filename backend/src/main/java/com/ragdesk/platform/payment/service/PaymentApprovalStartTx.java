@@ -1,6 +1,7 @@
 package com.ragdesk.platform.payment.service;
 
 import com.ragdesk.platform.account.service.AccountService;
+import com.ragdesk.platform.application.service.ProductionPaymentWorkSignalService;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
@@ -25,6 +26,7 @@ public class PaymentApprovalStartTx {
     private final AccountService accountService;
     private final ChatbotService chatbotService;
     private final Clock clock;
+    private final ProductionPaymentWorkSignalService productionPaymentWorkSignalService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApprovalPlan prepare(LoginUser actor, Long orderId, String paymentToken) {
@@ -72,6 +74,14 @@ public class PaymentApprovalStartTx {
         }
 
         order.startApproval(now.truncatedTo(ChronoUnit.MICROS));
+
+        if ("PRODUCTION".equals(order.getKind())) {
+            productionPaymentWorkSignalService.appendPaymentChangedSignal(
+                order.getQuoteId(),
+                order.getBotId()
+            );
+        }
+
         return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), true, false);
     }
 
