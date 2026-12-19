@@ -1,11 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import type { To } from 'react-router';
 import { useAuth } from '../../app/providers/useAuth';
 import { paths } from '../../app/router/paths';
 import { ErrorView } from '../../shared/ui/ErrorView';
+import { useLoad } from '../../shared/hooks/useLoad';
+import type { LoadState } from '../../shared/hooks/useLoad';
 import { formatActivity, getProductionCustomerName } from './supportApi';
 import { useChatRoom } from './useChatRoom';
+import { WorkCardPanel } from './WorkCardPanel';
+import {
+  CancelJobPreview,
+  ProductionGuide,
+  WorkChatMessage,
+} from './WorkChatPresentation';
+import { getAllWorkEvents, getCurrentWorkCard } from './workCardApi';
+import type { WorkCardJob, WorkEvent } from './workCardApi';
+import { mergeChatTimeline } from './workCardFormat';
 import './support.css';
 
 const connectionLabels = {
@@ -15,6 +26,7 @@ const connectionLabels = {
   reconnecting: '재연결 중',
   offline: '연결 끊김',
 };
+const emptyWorkEvents: WorkEvent[] = [];
 
 export function SupportChatRoom({ operator = false }: { operator?: boolean }) {
   const { roomId } = useParams();
@@ -69,8 +81,42 @@ function ChatContent({
   const [customerName, setCustomerName] = useState<string | null>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
-  const messageCount = chat.messages.length + chat.deliveries.length;
   const hasRoom = Boolean(chat.room);
+  const activeJobId =
+    chat.room?.currentCard?.jobId ?? chat.room?.activeJobId ?? undefined;
+  const workRevision = chat.workRevision;
+  const loadWorkEvents = useCallback(
+    async () => ({
+      revision: workRevision,
+      items: hasRoom ? await getAllWorkEvents(roomId) : emptyWorkEvents,
+    }),
+    [hasRoom, roomId, workRevision],
+  );
+  const loadJob = useCallback(
+    async () => ({
+      revision: workRevision,
+      activeJobId,
+      job: hasRoom ? await getCurrentWorkCard(roomId, activeJobId) : null,
+    }),
+    [hasRoom, roomId, activeJobId, workRevision],
+  );
+  const work = useLoad(loadWorkEvents, '업무 메시지를 불러오지 못했습니다.');
+  const job = useLoad(loadJob, '현재 업무를 불러오지 못했습니다.');
+  const events =
+    work.state.status === 'ready' ? work.state.data.items : emptyWorkEvents;
+  const jobState: LoadState<WorkCardJob | null> =
+    job.state.status !== 'ready'
+      ? job.state
+      : job.state.data.revision === workRevision &&
+          job.state.data.activeJobId === activeJobId
+        ? { status: 'ready', data: job.state.data.job }
+        : { status: 'loading' };
+  const currentJob = jobState.status === 'ready' ? jobState.data : null;
+  const timeline = useMemo(
+    () => mergeChatTimeline(chat.messages, events),
+    [chat.messages, events],
+  );
+  const messageCount = timeline.length + chat.deliveries.length;
   const assignedAdmin = chat.room?.assignedAdmin;
   const assignedToOther = Boolean(
     operator && assignedAdmin && assignedAdmin.id !== memberId,
@@ -109,7 +155,7 @@ function ChatContent({
   useEffect(() => {
     const view = transcript.current;
     if (view && followLatest.current) view.scrollTop = view.scrollHeight;
-  }, [chat.messages, chat.deliveries]);
+  }, [timeline, chat.deliveries]);
 
   useEffect(() => {
     const view = transcript.current;
@@ -139,9 +185,18 @@ function ChatContent({
             )}
           </div>
         )}
-        <Link className="button support-back" to={listLink}>
-          목록으로
-        </Link>
+        <div className="support-chat-top-actions">
+          {!operator && chat.room && (
+            <CancelJobPreview
+              allowed={
+                currentJob?.allowedActions.includes('CANCEL_JOB') === true
+              }
+            />
+          )}
+          <Link className="button support-back" to={listLink}>
+            목록으로
+          </Link>
+        </div>
       </div>
       <div className="support-chat-heading">
         <div className="support-chat-header">
@@ -197,7 +252,7 @@ function ChatContent({
               readOnly ? 'support-chat support-chat--read-only' : 'support-chat'
             }
           >
-            {messageCount === 0 && (
+            {messageCount === 0 && work.state.status === 'ready' && (
               <p
                 id="support-empty-message"
                 className="support-transcript-empty"
@@ -213,7 +268,9 @@ function ChatContent({
                 role="log"
                 aria-label="문의 메시지"
                 aria-describedby={
-                  messageCount === 0 ? 'support-empty-message' : undefined
+                  messageCount === 0 && work.state.status === 'ready'
+                    ? 'support-empty-message'
+                    : undefined
                 }
                 onScroll={(event) => {
                   const view = event.currentTarget;
@@ -221,8 +278,30 @@ function ChatContent({
                     view.scrollHeight - view.scrollTop - view.clientHeight < 48;
                 }}
               >
+                {work.state.status === 'error' && (
+                  <ErrorView
+                    message={work.state.message}
+                    onRetry={work.reload}
+                  />
+                )}
+                {work.state.status === 'loading' && (
+                  <p role="status" className="support-work-loading">
+                    업무 메시지를 불러오는 중입니다.
+                  </p>
+                )}
                 <ol className="support-messages">
-                  {chat.messages.map((message, index) => {
+                  {timeline.map((item, index) => {
+                    if (item.kind === 'work')
+                      return (
+                        <WorkChatMessage
+                          key={`work:${item.data.id}`}
+                          event={item.data}
+                          events={events}
+                          job={currentJob}
+                          operator={operator}
+                        />
+                      );
+                    const message = item.data;
                     const own = message.senderId === memberId;
                     // REST history has only senderId. In a P0 production room,
                     // messages from the assigned admin are the operator side.
@@ -230,15 +309,16 @@ function ChatContent({
                       ? message.senderRole === 'ADMIN'
                       : own || message.senderId === assignedAdmin?.id;
                     const rightAligned = operator ? fromOperator : own;
-                    const next = chat.messages[index + 1];
+                    const next = timeline[index + 1];
                     const showTime =
                       !next ||
+                      next.kind === 'work' ||
                       Math.floor(Date.parse(message.createdAt) / 60_000) !==
-                        Math.floor(Date.parse(next.createdAt) / 60_000);
+                        Math.floor(Date.parse(next.data.createdAt) / 60_000);
 
                     return (
                       <li
-                        key={message.seq}
+                        key={`message:${message.seq}`}
                         className={
                           rightAligned ? 'support-right-message' : undefined
                         }
@@ -295,12 +375,16 @@ function ChatContent({
                 </ol>
               </div>
             </div>
-            <aside className="support-work-card">
-              <h2>업무 카드</h2>
-              <div className="support-work-card-grid">
-                <p>표시할 업무 카드가 없습니다.</p>
-              </div>
-            </aside>
+            {operator ? (
+              <WorkCardPanel
+                room={chat.room}
+                workRevision={chat.workRevision}
+                jobState={jobState}
+                reloadJob={job.reload}
+              />
+            ) : (
+              <ProductionGuide state={jobState} reload={job.reload} />
+            )}
             {!readOnly && (
               <form
                 className="support-compose"
