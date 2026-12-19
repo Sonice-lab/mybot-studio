@@ -13,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface SubmissionRepository extends JpaRepository<Submission, Long> {
 
+    boolean existsByIdAndJobId(Long id, Long jobId);
+
     @Query("select s.objectKey from Submission s where s.id = :submissionId")
     Optional<String> findObjectKeyById(@Param("submissionId") Long submissionId);
 

@@ -11,5 +11,8 @@ public record WorkEventView(
     String toStatus,
     Instant createdAt,
     @JsonInclude(JsonInclude.Include.NON_NULL) String actorId,
-    @JsonInclude(JsonInclude.Include.NON_NULL) String reason
+    @JsonInclude(JsonInclude.Include.NON_NULL) String reason,
+    @JsonInclude(JsonInclude.Include.NON_NULL) String submissionId,
+    @JsonInclude(JsonInclude.Include.NON_NULL) String quoteId,
+    @JsonInclude(JsonInclude.Include.NON_NULL) String paymentId
 ) {}

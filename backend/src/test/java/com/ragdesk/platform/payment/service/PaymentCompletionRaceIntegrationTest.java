@@ -99,13 +99,19 @@ class PaymentCompletionRaceIntegrationTest {
         transaction.executeWithoutResult(status -> {
             customer = TokenTestFixture.create(jdbc);
             jobId = jdbc.queryForObject(
-                "SELECT id FROM production_jobs WHERE bot_id = ?", Long.class, customer.botId
+                "SELECT id FROM production_jobs WHERE bot_id = ?",
+                Long.class,
+                customer.botId
             );
             roomId = jdbc.queryForObject(
-                "SELECT room_id FROM production_jobs WHERE id = ?", Long.class, jobId
+                "SELECT room_id FROM production_jobs WHERE id = ?",
+                Long.class,
+                jobId
             );
             Long submissionId = jdbc.queryForObject(
-                "SELECT id FROM submissions WHERE job_id = ?", Long.class, jobId
+                "SELECT id FROM submissions WHERE job_id = ?",
+                Long.class,
+                jobId
             );
 
             String subject = UUID.randomUUID().toString();
@@ -113,7 +119,10 @@ class PaymentCompletionRaceIntegrationTest {
                 INSERT INTO members (issuer, subject, email, role, status)
                 VALUES ('test', ?, ?, 'ADMIN', 'ACTIVE')
                 """, subject, subject + "@example.com");
-            adminId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+
+            adminId = jdbc.queryForObject(
+                "SELECT LAST_INSERT_ID()", Long.class
+            );
 
             jdbc.update("""
                 INSERT INTO quotes (
@@ -123,7 +132,11 @@ class PaymentCompletionRaceIntegrationTest {
                 VALUES (?, ?, 1, 15000, '동시 결제 확정 검증', 'AGREED',
                         UTC_TIMESTAMP(6) + INTERVAL 1 DAY, UTC_TIMESTAMP(6), ?, ?)
                 """, jobId, submissionId, customer.memberId, adminId);
-            quoteId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+
+            quoteId = jdbc.queryForObject(
+                "SELECT LAST_INSERT_ID()", Long.class
+            );
+
             jdbc.update("""
                 UPDATE production_jobs
                 SET status = 'QUOTED', current_quote_id = ?, current_submission_id = ?
@@ -132,9 +145,17 @@ class PaymentCompletionRaceIntegrationTest {
 
             createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
             pgPaymentId = "pay-" + UUID.randomUUID();
+
             orderId = orders.saveAndFlush(PaymentOrder.create(
-                customer.botId, quoteId, "PRODUCTION", 15000L, "KRW",
-                pgPaymentId, null, "챗봇 제작", createdAt
+                customer.botId,
+                quoteId,
+                "PRODUCTION",
+                15000L,
+                "KRW",
+                pgPaymentId,
+                null,
+                "챗봇 제작",
+                createdAt
             )).getId();
         });
     }
@@ -144,27 +165,37 @@ class PaymentCompletionRaceIntegrationTest {
         if (customer == null) {
             return;
         }
+
         transaction.executeWithoutResult(status -> {
             jdbc.update("DELETE FROM pg_events WHERE order_id = ?", orderId);
             jdbc.update("DELETE FROM work_events WHERE job_id = ?", jobId);
             jdbc.update("DELETE FROM generation_runs WHERE job_id = ?", jobId);
+
             jdbc.update("""
                 UPDATE production_jobs
-                SET paid_payment_id = NULL, current_quote_id = NULL, current_submission_id = NULL
+                SET paid_payment_id = NULL,
+                    current_quote_id = NULL,
+                    current_submission_id = NULL
                 WHERE id = ?
                 """, jobId);
+
             jdbc.update("DELETE FROM payments WHERE order_id = ?", orderId);
             jdbc.update("DELETE FROM payment_orders WHERE id = ?", orderId);
             jdbc.update("DELETE FROM quotes WHERE id = ?", quoteId);
+
             customer.delete();
+
             jdbc.update("DELETE FROM members WHERE id = ?", adminId);
         });
     }
 
     @Test
-    void confirm과_웹훅이_동시에_확정해도_결제와_생성_및_신호는_한번이다() throws Exception {
+    void confirm과_웹훅이_동시에_확정해도_결제_및_생성은_한번이고_상태별_신호는_한번이다()
+        throws Exception {
+
         PgPayment result = successfulPayment();
         String eventKey = UUID.randomUUID().toString();
+
         String body = """
             {"type":"Transaction.Paid","data":{"paymentId":"%s"}}
             """.formatted(pgPaymentId);
@@ -172,11 +203,14 @@ class PaymentCompletionRaceIntegrationTest {
         CountDownLatch confirmReachedLookup = new CountDownLatch(1);
         CyclicBarrier bothRequestsReachedLookup = new CyclicBarrier(2);
 
-        when(gateway.confirm(pgPaymentId, 15000L, TOKEN)).thenReturn(result);
+        when(gateway.confirm(pgPaymentId, 15000L, TOKEN))
+            .thenReturn(result);
+
         when(gateway.verifyWebhook(body, Map.of(
             "webhook-id", eventKey,
             "webhook-signature", FakePaymentGateway.VALID_SIGNATURE
         ))).thenReturn(true);
+
         when(gateway.getPayment(pgPaymentId)).thenAnswer(invocation -> {
             confirmReachedLookup.countDown();
             bothRequestsReachedLookup.await(10, TimeUnit.SECONDS);
@@ -184,43 +218,84 @@ class PaymentCompletionRaceIntegrationTest {
         });
 
         ExecutorService executor = Executors.newFixedThreadPool(2);
+
         try {
-            Future<Integer> confirmResponse = executor.submit(() -> mvc.perform(post(CONFIRM, orderId)
-                    .with(csrf())
-                    .header("X-Dev-User-Id", Long.toString(customer.memberId))
-                    .header("X-Dev-Role", "CLIENT")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"paymentToken\":\"" + TOKEN + "\"}"))
-                .andReturn().getResponse().getStatus());
+            Future<Integer> confirmResponse = executor.submit(() ->
+                mvc.perform(post(CONFIRM, orderId)
+                        .with(csrf())
+                        .header(
+                            "X-Dev-User-Id",
+                            Long.toString(customer.memberId)
+                        )
+                        .header("X-Dev-Role", "CLIENT")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentToken\":\"" + TOKEN + "\"}"))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus()
+            );
 
-            assertThat(confirmReachedLookup.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(
+                confirmReachedLookup.await(10, TimeUnit.SECONDS)
+            ).isTrue();
 
-            Future<Integer> webhookResponse = executor.submit(() -> mvc.perform(post(WEBHOOK)
-                    .header("webhook-id", eventKey)
-                    .header("webhook-signature", FakePaymentGateway.VALID_SIGNATURE)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(body))
-                .andReturn().getResponse().getStatus());
+            // 최초 승인 시작이 커밋되어 업무 변경 신호가 한 번 발행된다.
+            assertWorkChangedCount(1);
 
-            assertThat(confirmResponse.get(15, TimeUnit.SECONDS)).isEqualTo(200);
-            assertThat(webhookResponse.get(15, TimeUnit.SECONDS)).isEqualTo(204);
+            Future<Integer> webhookResponse = executor.submit(() ->
+                mvc.perform(post(WEBHOOK)
+                        .header("webhook-id", eventKey)
+                        .header(
+                            "webhook-signature",
+                            FakePaymentGateway.VALID_SIGNATURE
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus()
+            );
+
+            assertThat(confirmResponse.get(15, TimeUnit.SECONDS))
+                .isEqualTo(200);
+
+            assertThat(webhookResponse.get(15, TimeUnit.SECONDS))
+                .isEqualTo(204);
         } finally {
             executor.shutdownNow();
-            assertThat(executor.awaitTermination(15, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(
+                executor.awaitTermination(15, TimeUnit.SECONDS)
+            ).isTrue();
         }
 
-        assertThat(count("SELECT COUNT(*) FROM payments WHERE order_id = ?", orderId)).isEqualTo(1L);
-        assertThat(count("SELECT COUNT(*) FROM generation_runs WHERE job_id = ?", jobId)).isEqualTo(1L);
+        assertThat(count(
+            "SELECT COUNT(*) FROM payments WHERE order_id = ?",
+            orderId
+        )).isEqualTo(1L);
+
+        assertThat(count(
+            "SELECT COUNT(*) FROM generation_runs WHERE job_id = ?",
+            jobId
+        )).isEqualTo(1L);
+
         assertThat(count("""
-            SELECT COUNT(*) FROM work_events WHERE job_id = ? AND type = 'PAYMENT_CONFIRMED'
+            SELECT COUNT(*)
+            FROM work_events
+            WHERE job_id = ?
+              AND type = 'PAYMENT_CONFIRMED'
             """, jobId)).isEqualTo(1L);
 
-        assertWorkChangedCount(1);
+        // 최초 승인 시작 1회와 결제 성공 확정 1회
+        assertWorkChangedCount(2);
+
         mvc.perform(get("/api/v1/payment-orders/{orderId}", orderId)
                 .header("X-Dev-User-Id", Long.toString(customer.memberId))
                 .header("X-Dev-Role", "CLIENT"))
             .andExpect(status().isOk());
-        assertWorkChangedCount(1);
+
+        // 단순 주문 조회로 추가 신호가 발생하지 않는다.
+        assertWorkChangedCount(2);
     }
 
     @Test
@@ -229,13 +304,18 @@ class PaymentCompletionRaceIntegrationTest {
         PgPayment result = successfulPayment();
 
         Long confirmedPaymentId = transaction.execute(status -> {
-            Long id = confirmation.confirm(orderId, result, result).orElseThrow();
+            Long id = confirmation.confirm(orderId, result, result)
+                .orElseThrow();
+
             assertWorkChangedCount(0);
             return id;
         });
 
         assertWorkChangedCount(1);
-        assertThat(confirmation.confirm(orderId, result, null)).contains(confirmedPaymentId);
+
+        assertThat(confirmation.confirm(orderId, result, null))
+            .contains(confirmedPaymentId);
+
         assertWorkChangedCount(1);
     }
 
@@ -245,40 +325,67 @@ class PaymentCompletionRaceIntegrationTest {
         PgPayment result = successfulPayment();
 
         transaction.executeWithoutResult(status -> {
-            assertThat(confirmation.confirm(orderId, result, result)).isPresent();
+            assertThat(confirmation.confirm(orderId, result, result))
+                .isPresent();
+
             assertWorkChangedCount(0);
             status.setRollbackOnly();
         });
 
-        assertThat(count("SELECT COUNT(*) FROM payments WHERE order_id = ?", orderId)).isZero();
-        assertThat(count("SELECT COUNT(*) FROM generation_runs WHERE job_id = ?", jobId)).isZero();
+        assertThat(count(
+            "SELECT COUNT(*) FROM payments WHERE order_id = ?",
+            orderId
+        )).isZero();
+
+        assertThat(count(
+            "SELECT COUNT(*) FROM generation_runs WHERE job_id = ?",
+            jobId
+        )).isZero();
+
         assertThat(count("""
-            SELECT COUNT(*) FROM work_events WHERE job_id = ? AND type = 'PAYMENT_CONFIRMED'
+            SELECT COUNT(*)
+            FROM work_events
+            WHERE job_id = ?
+              AND type = 'PAYMENT_CONFIRMED'
             """, jobId)).isZero();
+
         assertThat(jdbc.queryForObject(
-            "SELECT status FROM production_jobs WHERE id = ?", String.class, jobId
+            "SELECT status FROM production_jobs WHERE id = ?",
+            String.class,
+            jobId
         )).isEqualTo("QUOTED");
+
         assertThat(jdbc.queryForObject(
-            "SELECT paid_payment_id FROM production_jobs WHERE id = ?", Long.class, jobId
+            "SELECT paid_payment_id FROM production_jobs WHERE id = ?",
+            Long.class,
+            jobId
         )).isNull();
 
         PaymentOrder order = orders.findById(orderId).orElseThrow();
+
         assertThat(order.getStatus()).isEqualTo("PENDING");
         assertThat(order.getPendingSlot()).isEqualTo(1);
         assertThat(order.getApprovalCommittedAt()).isEqualTo(createdAt);
+
         assertWorkChangedCount(0);
     }
 
     private void startApproval() {
         transaction.executeWithoutResult(status ->
-            orders.findByIdForUpdate(orderId).orElseThrow().startApproval(createdAt)
+            orders.findByIdForUpdate(orderId)
+                .orElseThrow()
+                .startApproval(createdAt)
         );
     }
 
     private PgPayment successfulPayment() {
         return new PgPayment(
-            pgPaymentId, PgStatus.SUCCEEDED, 15000L, "KRW",
-            "tx-" + pgPaymentId, Instant.now().truncatedTo(ChronoUnit.MICROS)
+            pgPaymentId,
+            PgStatus.SUCCEEDED,
+            15000L,
+            "KRW",
+            "tx-" + pgPaymentId,
+            Instant.now().truncatedTo(ChronoUnit.MICROS)
         );
     }
 

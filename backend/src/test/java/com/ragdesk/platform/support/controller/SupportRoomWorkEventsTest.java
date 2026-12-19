@@ -126,6 +126,56 @@ class SupportRoomWorkEventsTest {
     }
 
     @Test
+    void clientSeesQuoteAgreedExpiredAndPaymentConfirmedEvents() throws Exception {
+        insertWorkEvent("QUOTE_AGREED", null, null, INTERNAL_REASON);
+        insertWorkEvent("QUOTE_EXPIRED", null, null, INTERNAL_REASON);
+        insertWorkEvent("PAYMENT_CONFIRMED", null, null, INTERNAL_REASON);
+        insertWorkEvent("INTERNAL_TEST_EVENT", null, null, INTERNAL_REASON);
+
+        mockMvc.perform(listAs(roomId, ownerId, Role.CLIENT))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[*].type", contains(
+                "PAYMENT_CONFIRMED",
+                "QUOTE_EXPIRED",
+                "QUOTE_AGREED"
+            )))
+            .andExpect(jsonPath("$.data.items[*].actorId").isEmpty())
+            .andExpect(jsonPath("$.data.items[*].reason").isEmpty())
+            .andExpect(jsonPath("$.data.items[*].eventKey").isEmpty())
+            .andExpect(jsonPath("$.data.items[*].detail").isEmpty())
+            .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
+    }
+
+    @Test
+    void adminSeesQuoteAgreedExpiredAndPaymentConfirmedEvents() throws Exception {
+        insertWorkEvent("QUOTE_AGREED", null, null, INTERNAL_REASON);
+        insertWorkEvent("QUOTE_EXPIRED", null, null, INTERNAL_REASON);
+        insertWorkEvent("PAYMENT_CONFIRMED", null, null, INTERNAL_REASON);
+        insertWorkEvent("INTERNAL_TEST_EVENT", null, null, INTERNAL_REASON);
+
+        mockMvc.perform(listAs(roomId, adminId, Role.ADMIN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[*].type", contains(
+                "PAYMENT_CONFIRMED",
+                "QUOTE_EXPIRED",
+                "QUOTE_AGREED"
+            )))
+            .andExpect(jsonPath("$.data.items[*].actorId", contains(
+                Long.toString(adminId),
+                Long.toString(adminId),
+                Long.toString(adminId)
+            )))
+            .andExpect(jsonPath("$.data.items[*].reason", contains(
+                INTERNAL_REASON,
+                INTERNAL_REASON,
+                INTERNAL_REASON
+            )))
+            .andExpect(jsonPath("$.data.items[*].eventKey").isEmpty())
+            .andExpect(jsonPath("$.data.items[*].detail").isEmpty())
+            .andExpect(jsonPath("$.data.nextCursor").value(nullValue()));
+    }
+
+    @Test
     void rejectsAnotherCustomerBeforeValidatingCursor() throws Exception {
         mockMvc.perform(listAs(roomId, otherCustomerId, Role.CLIENT)
                 .param("cursor", "invalid-cursor"))

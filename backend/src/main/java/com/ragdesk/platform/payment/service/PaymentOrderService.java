@@ -1,6 +1,7 @@
 package com.ragdesk.platform.payment.service;
 
 import com.ragdesk.platform.application.dto.PayableQuote;
+import com.ragdesk.platform.application.service.ProductionPaymentWorkSignalService;
 import com.ragdesk.platform.application.service.QuotePaymentAccessService;
 import com.ragdesk.platform.application.service.QuotePaymentAccessService.OrderSource;
 import com.ragdesk.platform.global.auth.LoginUser;
@@ -25,6 +26,7 @@ public class PaymentOrderService {
     private final ProductionPaymentQueryService productionPaymentQueryService;
     private final PaymentOrderRepository paymentOrderRepository;
     private final Clock clock;
+    private final ProductionPaymentWorkSignalService productionPaymentWorkSignalService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public PaymentOrder createQuoteOrder(LoginUser actor, Long quoteId) {
@@ -48,6 +50,13 @@ public class PaymentOrderService {
             "챗봇 제작",
             clock.instant().truncatedTo(ChronoUnit.MICROS)
         );
-        return paymentOrderRepository.save(order);
+        PaymentOrder savedOrder = paymentOrderRepository.save(order);
+
+        productionPaymentWorkSignalService.appendPaymentChangedSignal(
+            savedOrder.getQuoteId(),
+            savedOrder.getBotId()
+        );
+
+        return savedOrder;
     }
 }
