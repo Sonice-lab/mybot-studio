@@ -15,6 +15,7 @@ import java.time.Instant;
 public interface QuoteRepository extends JpaRepository<Quote, Long> {
 
     boolean existsByJobId(Long jobId);
+    boolean existsByIdAndJobId(Long id, Long jobId);
 
     List<Quote> findByJobIdOrderByCreatedAtDescIdDesc(Long jobId);
 

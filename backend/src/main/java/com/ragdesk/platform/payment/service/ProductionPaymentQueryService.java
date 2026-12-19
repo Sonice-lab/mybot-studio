@@ -97,6 +97,24 @@ public class ProductionPaymentQueryService {
             .findFirst();
     }
 
+    @Transactional(readOnly = true)
+    public boolean belongsToJob(Long paymentId, Long jobId) {
+        Boolean exists = jdbcTemplate.queryForObject("""
+        SELECT EXISTS (
+            SELECT 1
+            FROM payments payment
+            JOIN payment_orders payment_order
+                ON payment_order.id = payment.order_id
+            JOIN quotes quote
+                ON quote.id = payment_order.quote_id
+            WHERE payment.id = ?
+              AND quote.job_id = ?
+        )
+        """, Boolean.class, paymentId, jobId);
+
+        return Boolean.TRUE.equals(exists);
+    }
+
     public record OrderSummary(
         String id,
         String quoteId,

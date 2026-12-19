@@ -97,6 +97,7 @@ public class WorkEvent {
         event.toStatus = ProductionJobStatus.REVIEWING;
         event.eventKey = "SUBMISSION_RECEIVED:submission:"
             + Objects.requireNonNull(submissionId, "submissionId");
+        event.detail = Map.of("submissionId", submissionId.toString());
         return event;
     }
 
@@ -115,6 +116,7 @@ public class WorkEvent {
         event.reason = Objects.requireNonNull(reason, "reason");
         event.eventKey = "REVISION_REQUESTED:submission:"
             + Objects.requireNonNull(submissionId, "submissionId");
+        event.detail = Map.of("submissionId", submissionId.toString());
         return event;
     }
 
@@ -127,6 +129,7 @@ public class WorkEvent {
         event.toStatus = ProductionJobStatus.QUOTED;
         event.eventKey = "QUOTE_REGISTERED:quote:"
             + Objects.requireNonNull(quoteId, "quoteId");
+        event.detail = Map.of("quoteId", quoteId.toString());
         return event;
     }
 
@@ -139,6 +142,7 @@ public class WorkEvent {
         event.toStatus = ProductionJobStatus.QUOTED;
         event.eventKey = "QUOTE_AGREED:quote:"
             + Objects.requireNonNull(quoteId, "quoteId");
+        event.detail = Map.of("quoteId", quoteId.toString());
         return event;
     }
 
@@ -150,6 +154,7 @@ public class WorkEvent {
         event.toStatus = ProductionJobStatus.QUOTE_EXPIRED;
         event.eventKey = "QUOTE_EXPIRED:quote:"
             + Objects.requireNonNull(quoteId, "quoteId");
+        event.detail = Map.of("quoteId", quoteId.toString());
         return event;
     }
 
@@ -161,6 +166,7 @@ public class WorkEvent {
         event.toStatus = ProductionJobStatus.PAID;
         event.eventKey = "PAYMENT_CONFIRMED:payment:"
             + Objects.requireNonNull(paymentId, "paymentId");
+        event.detail = Map.of("paymentId", paymentId.toString());
         return event;
     }
 
