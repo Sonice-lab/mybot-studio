@@ -44,19 +44,26 @@ public class PaymentApprovalStartTx {
             return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), false, true);
         }
 
-        if ("PENDING".equals(order.getStatus()) || "UNKNOWN".equals(order.getStatus())) {
-            return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), false, false);
+        if (PaymentOrderActionPolicy.canCheckResult(order.getStatus())) {
+            return new ApprovalPlan(
+                order.getPgPaymentId(), order.getAmount(), false, false
+            );
         }
 
         Instant now = clock.instant();
         if ("EXPIRED".equals(order.getStatus())
-            || ("CREATED".equals(order.getStatus()) && now.isAfter(order.getExpiresAt()))) {
+            || ("CREATED".equals(order.getStatus())
+            && PaymentOrderActionPolicy.isExpired(order.getExpiresAt(), now))) {
             throw new BusinessException(PaymentErrorCode.ORDER_EXPIRED);
         }
 
-        if (!"CREATED".equals(order.getStatus())
-            || order.getApprovalCommittedAt() != null
-            || !Integer.valueOf(1).equals(order.getPendingSlot())) {
+        if (!PaymentOrderActionPolicy.canContinue(
+            order.getStatus(),
+            order.getPendingSlot(),
+            order.getApprovalCommittedAt(),
+            order.getExpiresAt(),
+            now
+        )) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
 
