@@ -3,31 +3,44 @@ import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import type { LoadState } from '../../shared/hooks/useLoad';
 import { formatActivity } from './supportApi';
-import type { WorkCardJob, WorkEvent } from './workCardApi';
+import type { WorkCardJob, WorkEvent, WorkMessageDetails } from './workCardApi';
 import {
-  compareWorkTime,
+  getWorkMessageAction,
   workEventLabel,
   workStatusLabel,
 } from './workCardFormat';
 
 const requestCards: Record<
   string,
-  { title: string; text: string; action: string }
+  { title: string; text: string; operatorText?: string }
 > = {
   SUBMISSION_REQUESTED: {
     title: '자료 제출 요청',
     text: '제작에 필요한 자료를 제출해 주세요.',
-    action: '자료 제출하기',
+    operatorText: '고객에게 제작 자료 제출을 요청했습니다.',
   },
   REVISION_REQUESTED: {
     title: '자료 보완 요청',
     text: '제출 자료를 보완한 뒤 다시 제출해 주세요.',
-    action: '자료 재제출하기',
+    operatorText: '고객에게 제출 자료의 보완을 요청했습니다.',
   },
   QUOTE_REGISTERED: {
     title: '제작 견적 안내',
     text: '제작 견적이 등록되었습니다.',
-    action: '견적 확인 및 동의',
+    operatorText: '고객에게 제작 견적을 안내했습니다.',
+  },
+  QUOTE_AGREED: {
+    title: '결제 안내',
+    text: '견적에 동의했습니다. 결제를 진행해 주세요.',
+    operatorText: '고객이 결제를 진행 중입니다.',
+  },
+  QUOTE_EXPIRED: {
+    title: '견적 만료',
+    text: '견적 유효기간이 만료되었습니다.',
+  },
+  PAYMENT_CONFIRMED: {
+    title: '결제 완료',
+    text: '결제가 완료되었습니다. 챗봇 제작이 진행됩니다.',
   },
 };
 
@@ -36,47 +49,58 @@ export function WorkChatMessage({
   events,
   job,
   operator,
+  details,
 }: {
   event: WorkEvent;
   events: WorkEvent[];
   job: WorkCardJob | null;
   operator: boolean;
+  details: WorkMessageDetails;
 }) {
   const card = requestCards[event.type];
-  const later = events.filter((item) => {
-    if (item.jobId !== event.jobId) return false;
-    const order = compareWorkTime(item.createdAt, event.createdAt);
-    return order > 0 || (order === 0 && BigInt(item.id) > BigInt(event.id));
-  });
-  const superseded = later.some(
-    (item) => item.type === event.type || item.type === 'JOB_CANCELED',
-  );
-  const submitted =
-    event.type !== 'QUOTE_REGISTERED' &&
-    later.some((item) => item.type === 'SUBMISSION_RECEIVED');
-  const current = job?.id === event.jobId && !superseded;
-  const available =
-    current &&
-    !submitted &&
-    ((event.type === 'SUBMISSION_REQUESTED' &&
-      job.status === 'SUBMISSION_REQUIRED' &&
-      job.allowedActions.includes('SUBMIT_MATERIALS')) ||
-      (event.type === 'REVISION_REQUESTED' &&
-        job.status === 'REVISION_REQUIRED' &&
-        job.allowedActions.includes('SUBMIT_MATERIALS')));
-  let buttonLabel = card?.action;
-  if (submitted)
-    buttonLabel =
-      event.type === 'REVISION_REQUESTED' ? '재제출 완료' : '제출 완료';
-  else if (
-    event.type === 'QUOTE_REGISTERED' &&
-    current &&
-    job.status === 'QUOTE_EXPIRED'
-  )
-    buttonLabel = '기간 만료';
-  else if (superseded || (job && job.id !== event.jobId))
-    buttonLabel = '이전 요청';
-
+  const action = getWorkMessageAction(event, events, job, details);
+  const quote =
+    event.quoteId && details.quotes[event.quoteId]?.jobId === event.jobId
+      ? details.quotes[event.quoteId]
+      : undefined;
+  const payment = event.paymentId
+    ? details.payments[event.paymentId]
+    : undefined;
+  const submission =
+    event.submissionId &&
+    details.submissions[event.submissionId]?.jobId === event.jobId
+      ? details.submissions[event.submissionId]
+      : undefined;
+  const order =
+    event.quoteId &&
+    job?.id === event.jobId &&
+    job.pendingOrder?.quoteId === event.quoteId
+      ? job.pendingOrder
+      : null;
+  const waitingLabels: Record<string, string> = {
+    '자료 제출하기': '제출 대기 중',
+    '자료 재제출하기': '재제출 대기 중',
+    '견적 확인 및 동의': '동의 대기 중',
+    결제하기: '결제 대기 중',
+  };
+  let messageText = operator ? (card?.operatorText ?? card?.text) : card?.text;
+  let buttonLabel = action?.label;
+  if (operator && buttonLabel) {
+    buttonLabel = waitingLabels[buttonLabel] ?? buttonLabel;
+    if (event.type === 'QUOTE_AGREED') {
+      if (action?.label === '결제 완료') {
+        messageText = '고객이 제작 결제를 완료했습니다.';
+      } else if (action?.label === '기간 만료') {
+        messageText = '견적 유효기간이 만료되었습니다.';
+      } else if (action?.label === '이전 견적') {
+        messageText = '이전 견적에 대한 결제 안내입니다.';
+      } else if (order?.status === 'PENDING' || order?.status === 'UNKNOWN') {
+        buttonLabel = '결제 확인 중';
+      } else if (order?.status === 'CREATED') {
+        buttonLabel = '결제 대기 중';
+      }
+    }
+  }
   const fromOperator = [
     'SUBMISSION_REQUESTED',
     'REVISION_REQUESTED',
@@ -86,6 +110,7 @@ export function WorkChatMessage({
     'SUBMISSION_RECEIVED',
     'JOB_CANCELED',
     'QUOTE_AGREED',
+    'PAYMENT_CONFIRMED',
   ].includes(event.type);
   const alignment = fromOperator
     ? operator
@@ -100,11 +125,13 @@ export function WorkChatMessage({
   return (
     <li className={`support-work-message support-work-message--${alignment}`}>
       <article
-        className={`support-work-message-card${operator ? ' support-work-message-card--operator' : ''}`}
+        className={`support-work-message-card${operator ? ' support-work-message-card--operator' : ''}${event.type === 'PAYMENT_CONFIRMED' ? ' support-work-message-card--payment-confirmed' : ''}`}
       >
         <strong>{card?.title ?? workEventLabel(event.type)}</strong>
         {card ? (
-          <p>{card.text}</p>
+          <p>{messageText}</p>
+        ) : event.type === 'SUBMISSION_RECEIVED' ? (
+          <p>제출한 자료를 검토 중입니다.</p>
         ) : (
           <p>{workStatusLabel(event.toStatus) ?? workEventLabel(event.type)}</p>
         )}
@@ -113,12 +140,58 @@ export function WorkChatMessage({
             보완 사유: {event.reason}
           </p>
         )}
-        {card && (
+        {event.type === 'SUBMISSION_RECEIVED' && submission && (
+          <dl className="work-message-details">
+            <dt>파일명</dt>
+            <dd className="work-message-file-name">{submission.fileName}</dd>
+          </dl>
+        )}
+        {quote &&
+          (event.type === 'QUOTE_REGISTERED' ||
+            event.type === 'QUOTE_AGREED') && (
+            <dl className="work-message-details">
+              <dt>견적 금액</dt>
+              <dd>
+                {quote.amount.toLocaleString('ko-KR')}
+                {quote.currency === 'KRW' ? '원' : ` ${quote.currency}`}
+              </dd>
+              {event.type === 'QUOTE_REGISTERED' && (
+                <>
+                  <dt>산정 사유</dt>
+                  <dd>{quote.reason}</dd>
+                </>
+              )}
+              <dt>유효기간</dt>
+              <dd>{formatActivity(quote.expiresAt)}</dd>
+              {event.type === 'QUOTE_AGREED' && order && (
+                <>
+                  <dt>결제 유효기간</dt>
+                  <dd>{formatActivity(order.expiresAt)}</dd>
+                </>
+              )}
+            </dl>
+          )}
+        {payment && event.type === 'PAYMENT_CONFIRMED' && (
+          <dl className="work-message-details">
+            <dt>결제 금액</dt>
+            <dd>
+              {payment.amount.toLocaleString('ko-KR')}
+              {payment.currency === 'KRW' ? '원' : ` ${payment.currency}`}
+            </dd>
+            <dt>결제 시각</dt>
+            <dd>{formatActivity(payment.paidAt)}</dd>
+          </dl>
+        )}
+        {action && (
           <button
             type="button"
-            className={`button${!operator && available ? ' support-work-message-available' : ''}`}
+            className={`button${!operator && action.available ? ' support-work-message-available' : ''}`}
             disabled
-            title={!operator && available ? '제출 화면 연동 예정' : undefined}
+            title={
+              !operator && action.available
+                ? '업무 실행 화면 연동 예정'
+                : undefined
+            }
           >
             {buttonLabel}
           </button>
@@ -139,11 +212,12 @@ const stages = [
   },
   { label: '자료 검토', statuses: ['REVIEWING', 'PAID_REVISION_REVIEW'] },
   { label: '견적 확인 및 동의', statuses: ['QUOTED', 'QUOTE_EXPIRED'] },
-  { label: '결제', statuses: ['PAID'] },
+  { label: '결제', statuses: [] },
   {
     label: '챗봇 제작 및 검수',
     statuses: [
       'GENERATING',
+      'PAID',
       'TESTING',
       'GENERATION_FAILED',
       'TEST_FAILED',
@@ -162,7 +236,9 @@ export function ProductionGuide({
 }) {
   const job = state.status === 'ready' ? state.data : null;
   const currentStage = job
-    ? stages.findIndex((stage) => stage.statuses.includes(job.status))
+    ? ['결제 대기', '결제 확인 중'].includes(job.displayStatus)
+      ? 4
+      : stages.findIndex((stage) => stage.statuses.includes(job.status))
     : -1;
   return (
     <aside className="work-card-panel production-guide" aria-label="제작 안내">

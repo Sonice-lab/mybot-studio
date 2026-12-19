@@ -9,6 +9,49 @@
   min-block-size: 0;
 }
 
+.support-chat-page .support-transcript,
+.support-chat-page .work-card-content,
+.support-chat-page .production-guide-content {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 40%, var(--bg)) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .support-chat-page
+    :is(.support-transcript, .work-card-content, .production-guide-content) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .support-chat-page
+    :is(
+      .support-transcript,
+      .work-card-content,
+      .production-guide-content
+    )::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .support-chat-page
+    :is(
+      .support-transcript,
+      .work-card-content,
+      .production-guide-content
+    )::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .support-chat-page
+    :is(
+      .support-transcript,
+      .work-card-content,
+      .production-guide-content
+    )::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text) 40%, var(--bg));
+    border-radius: 999px;
+  }
+}
+
 .work-card-panel--operator {
   align-self: stretch;
   gap: 0;
@@ -81,6 +124,7 @@
   text-align: center;
   font-size: 1rem;
   overflow-wrap: anywhere;
+  cursor: default;
 }
 
 .work-card-actions > .work-card-preview {
@@ -91,6 +135,16 @@
   color: var(--color-primary-strong);
   background: var(--color-primary-soft);
   border-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.work-card-preview--current:hover {
+  font-weight: 600;
+  background: color-mix(
+    in srgb,
+    var(--color-primary) 10%,
+    var(--color-primary-soft)
+  );
 }
 
 .work-card-preview--inactive {
@@ -157,9 +211,10 @@
 
 .work-event-item {
   display: grid;
-  gap: 0.2rem;
-  padding-block-start: 0.65rem;
-  border-top: 1px solid var(--color-border);
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
 }
 
@@ -167,9 +222,35 @@
   color: var(--text-h);
 }
 
-.work-event-item time,
-.work-event-item small {
-  font-size: 0.75rem;
+.work-event-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+}
+
+.work-event-heading time {
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.work-event-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.work-event-fields dt {
+  font-weight: 600;
+}
+
+.work-event-fields dd {
+  min-width: 0;
+  margin: 0;
 }
 
 .work-event-item .work-event-reason {
@@ -211,6 +292,16 @@
   color: var(--text-h);
 }
 
+.support-work-message-card--payment-confirmed {
+  background: color-mix(in srgb, var(--color-success) 8%, var(--bg));
+  border-color: var(--color-success);
+}
+
+.support-work-message-card--payment-confirmed strong {
+  color: var(--color-success);
+  font-size: 1.05rem;
+}
+
 .support-work-message-card .button {
   width: 100%;
   cursor: default;
@@ -231,6 +322,30 @@
 
 .support-work-message-reason {
   white-space: pre-wrap;
+}
+
+.work-message-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.35rem 0.7rem;
+  margin: 0;
+  padding-block-start: 0.6rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.85rem;
+}
+
+.work-message-details dt {
+  font-weight: 600;
+}
+
+.work-message-details dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.work-message-file-name {
+  color: var(--color-primary-strong);
 }
 
 .support-work-loading {
@@ -340,6 +455,12 @@
 
 .support-cancel-job {
   color: var(--color-error);
+}
+
+.support-chat-top-actions .support-cancel-job:disabled {
+  opacity: 1;
+  border-color: var(--border);
+  color: color-mix(in srgb, var(--color-error) 60%, var(--bg));
 }
 
 .support-cancel-dialog {

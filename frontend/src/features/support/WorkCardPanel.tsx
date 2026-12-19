@@ -7,7 +7,7 @@ import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { formatActivity } from './supportApi';
 import type { SupportRoom } from './supportApi';
 import { getWorkEvents } from './workCardApi';
-import type { WorkCardJob, WorkEvent } from './workCardApi';
+import type { WorkCardJob, WorkEvent, WorkMessageDetails } from './workCardApi';
 import { workEventLabel, workStatusLabel } from './workCardFormat';
 import './workCard.css';
 
@@ -16,11 +16,15 @@ export function WorkCardPanel({
   workRevision,
   jobState,
   reloadJob,
+  customer,
+  details,
 }: {
   room: SupportRoom;
   workRevision: number;
   jobState: LoadState<WorkCardJob | null>;
   reloadJob: () => void;
+  customer?: { id?: string; name: string };
+  details: WorkMessageDetails;
 }) {
   const [activeTab, setActiveTab] = useState<'current' | 'history'>('current');
   const jobId = room.currentCard?.jobId ?? room.activeJobId ?? undefined;
@@ -51,7 +55,9 @@ export function WorkCardPanel({
           <WorkEventHistory
             key={`history:${version}`}
             roomId={room.id}
-            operator
+            assignedAdmin={room.assignedAdmin}
+            customer={customer}
+            details={details}
           />
         )}
       </div>
@@ -95,7 +101,7 @@ const operatorCards = [
   { label: '자료 제출 요청', action: 'REQUEST_SUBMISSION' },
   { label: '제출 자료 검토' },
   { label: '자료 보완 요청', action: 'REQUEST_REVISION' },
-  { label: '견적 등록' },
+  { label: '견적 등록', action: 'REGISTER_QUOTE' },
   { label: '결제 확인' },
   { label: '생성·검수 관리' },
 ];
@@ -105,8 +111,23 @@ function WorkCardPreview({ job }: { job: WorkCardJob }) {
   return (
     <ul className="work-card-actions" aria-label="제작 업무 카드">
       {operatorCards.map((card) => {
-        const available =
-          card.action && job.allowedActions.includes(card.action);
+        const available = card.action
+          ? job.allowedActions.includes(card.action)
+          : card.label === '제출 자료 검토'
+            ? Boolean(
+                job.latestSubmission &&
+                ['REVIEWING', 'PAID_REVISION_REVIEW'].includes(job.status),
+              )
+            : card.label === '결제 확인'
+              ? Boolean(job.pendingOrder || job.paymentSummary)
+              : [
+                  'PAID',
+                  'GENERATING',
+                  'TESTING',
+                  'GENERATION_FAILED',
+                  'TEST_FAILED',
+                  'INSPECTION',
+                ].includes(job.status);
         return (
           <li
             key={card.label}
@@ -122,37 +143,167 @@ function WorkCardPreview({ job }: { job: WorkCardJob }) {
 
 function WorkEventItem({
   event,
-  operator,
+  assignedAdmin,
+  customer,
+  details,
 }: {
   event: WorkEvent;
-  operator: boolean;
+  assignedAdmin: SupportRoom['assignedAdmin'];
+  customer?: { id?: string; name: string };
+  details: WorkMessageDetails;
 }) {
-  const from = workStatusLabel(event.fromStatus);
-  const to = workStatusLabel(event.toStatus);
+  const system = ['QUOTE_EXPIRED', 'PAYMENT_CONFIRMED'].includes(event.type);
+  const actorRole = [
+    'SUBMISSION_REQUESTED',
+    'REVISION_REQUESTED',
+    'QUOTE_REGISTERED',
+  ].includes(event.type)
+    ? '운영자'
+    : ['SUBMISSION_RECEIVED', 'JOB_CANCELED', 'QUOTE_AGREED'].includes(
+          event.type,
+        )
+      ? '고객'
+      : '회원';
+  const actorName =
+    event.actorId && assignedAdmin?.id === event.actorId
+      ? assignedAdmin.name
+      : event.actorId && customer?.id === event.actorId
+        ? customer.name
+        : actorRole;
+  const quote =
+    event.quoteId && details.quotes[event.quoteId]?.jobId === event.jobId
+      ? details.quotes[event.quoteId]
+      : undefined;
+  const payment = event.paymentId
+    ? details.payments[event.paymentId]
+    : undefined;
+  const submission =
+    event.submissionId &&
+    details.submissions[event.submissionId]?.jobId === event.jobId
+      ? details.submissions[event.submissionId]
+      : undefined;
+  const amount =
+    event.type === 'PAYMENT_CONFIRMED'
+      ? payment
+      : ['QUOTE_REGISTERED', 'QUOTE_AGREED', 'QUOTE_EXPIRED'].includes(
+            event.type,
+          )
+        ? quote
+        : undefined;
+  const amountLabel =
+    event.type === 'PAYMENT_CONFIRMED'
+      ? '결제 금액'
+      : event.type === 'QUOTE_AGREED'
+        ? '동의 금액'
+        : event.type === 'QUOTE_EXPIRED'
+          ? '만료 견적 금액'
+          : '견적 금액';
+  const reason =
+    event.type === 'QUOTE_REGISTERED'
+      ? (quote?.reason ?? event.reason)
+      : event.reason;
   return (
     <li className="work-event-item">
-      <strong>{workEventLabel(event.type)}</strong>
-      <time dateTime={event.createdAt}>{formatActivity(event.createdAt)}</time>
-      <small>제작 작업 #{event.jobId}</small>
-      {(from || to) && (
-        <p className="work-event-transition">
-          {from && to && from !== to ? `${from} → ${to}` : (to ?? from)}
-        </p>
-      )}
-      {operator && event.actorId && <small>처리 회원 #{event.actorId}</small>}
-      {event.reason && (
-        <p className="work-event-reason">사유: {event.reason}</p>
-      )}
+      <div className="work-event-heading">
+        <strong>{workEventLabel(event.type)}</strong>
+        <time dateTime={event.createdAt}>
+          {formatActivity(event.createdAt)}
+        </time>
+      </div>
+      <dl className="work-event-fields">
+        {actorRole !== '고객' && (
+          <>
+            <dt>처리자</dt>
+            <dd>
+              {event.actorId
+                ? `${actorName} #${event.actorId}`
+                : system
+                  ? '시스템'
+                  : '정보 없음'}
+            </dd>
+          </>
+        )}
+        {event.type === 'SUBMISSION_REQUESTED' && (
+          <>
+            <dt>요청 대상</dt>
+            <dd>
+              {customer?.name ?? '고객'}
+              {customer?.id && ` #${customer.id}`}
+            </dd>
+          </>
+        )}
+        {event.type === 'SUBMISSION_RECEIVED' && submission && (
+          <>
+            <dt>제출 버전</dt>
+            <dd>{submission.version}차</dd>
+            <dt>PDF 파일명</dt>
+            <dd>{submission.fileName}</dd>
+          </>
+        )}
+        {event.type === 'SUBMISSION_RECEIVED' &&
+          !submission &&
+          event.submissionId && (
+            <>
+              <dt>제출 자료</dt>
+              <dd>#{event.submissionId}</dd>
+            </>
+          )}
+        {event.quoteId && !quote && (
+          <>
+            <dt>견적 번호</dt>
+            <dd>#{event.quoteId}</dd>
+          </>
+        )}
+        {event.type === 'PAYMENT_CONFIRMED' && event.paymentId && (
+          <>
+            <dt>결제 번호</dt>
+            <dd>#{event.paymentId}</dd>
+          </>
+        )}
+        {amount && (
+          <>
+            <dt>{amountLabel}</dt>
+            <dd>
+              {amount.amount.toLocaleString('ko-KR')}
+              {amount.currency === 'KRW' ? '원' : ` ${amount.currency}`}
+            </dd>
+          </>
+        )}
+        {reason && (
+          <>
+            <dt>
+              {event.type === 'QUOTE_REGISTERED'
+                ? '산정 사유'
+                : event.type === 'REVISION_REQUESTED'
+                  ? '보완 사유'
+                  : event.type === 'JOB_CANCELED'
+                    ? '취소 사유'
+                    : '처리 사유'}
+            </dt>
+            <dd className="work-event-reason">{reason}</dd>
+          </>
+        )}
+        {event.type === 'QUOTE_REGISTERED' && quote && (
+          <>
+            <dt>유효기간</dt>
+            <dd>{formatActivity(quote.expiresAt)}</dd>
+          </>
+        )}
+      </dl>
     </li>
   );
 }
 
 function WorkEventHistory({
   roomId,
-  operator,
+  assignedAdmin,
+  customer,
+  details,
 }: {
   roomId: string;
-  operator: boolean;
+  assignedAdmin: SupportRoom['assignedAdmin'];
+  customer?: { id?: string; name: string };
+  details: WorkMessageDetails;
 }) {
   const load = useCallback(() => getWorkEvents(roomId), [roomId]);
   const { state, reload, update } = useLoad(
@@ -208,7 +359,9 @@ function WorkEventHistory({
                 <WorkEventItem
                   key={event.id}
                   event={event}
-                  operator={operator}
+                  assignedAdmin={assignedAdmin}
+                  customer={customer}
+                  details={details}
                 />
               ))}
             </ol>

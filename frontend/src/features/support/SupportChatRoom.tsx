@@ -14,8 +14,12 @@ import {
   ProductionGuide,
   WorkChatMessage,
 } from './WorkChatPresentation';
-import { getAllWorkEvents, getCurrentWorkCard } from './workCardApi';
-import type { WorkCardJob, WorkEvent } from './workCardApi';
+import {
+  getAllWorkEvents,
+  getCurrentWorkCard,
+  getWorkMessageDetails,
+} from './workCardApi';
+import type { WorkCardJob, WorkEvent, WorkMessageDetails } from './workCardApi';
 import { mergeChatTimeline } from './workCardFormat';
 import './support.css';
 
@@ -27,6 +31,12 @@ const connectionLabels = {
   offline: '연결 끊김',
 };
 const emptyWorkEvents: WorkEvent[] = [];
+const emptyWorkDetails: WorkMessageDetails = {
+  quotes: {},
+  payments: {},
+  submissions: {},
+  failed: false,
+};
 
 export function SupportChatRoom({ operator = false }: { operator?: boolean }) {
   const { roomId } = useParams();
@@ -85,13 +95,14 @@ function ChatContent({
   const activeJobId =
     chat.room?.currentCard?.jobId ?? chat.room?.activeJobId ?? undefined;
   const workRevision = chat.workRevision;
-  const loadWorkEvents = useCallback(
-    async () => ({
+  const loadWorkEvents = useCallback(async () => {
+    const items = hasRoom ? await getAllWorkEvents(roomId) : emptyWorkEvents;
+    return {
       revision: workRevision,
-      items: hasRoom ? await getAllWorkEvents(roomId) : emptyWorkEvents,
-    }),
-    [hasRoom, roomId, workRevision],
-  );
+      items,
+      details: await getWorkMessageDetails(items),
+    };
+  }, [hasRoom, roomId, workRevision]);
   const loadJob = useCallback(
     async () => ({
       revision: workRevision,
@@ -104,6 +115,8 @@ function ChatContent({
   const job = useLoad(loadJob, '현재 업무를 불러오지 못했습니다.');
   const events =
     work.state.status === 'ready' ? work.state.data.items : emptyWorkEvents;
+  const workDetails =
+    work.state.status === 'ready' ? work.state.data.details : emptyWorkDetails;
   const jobState: LoadState<WorkCardJob | null> =
     job.state.status !== 'ready'
       ? job.state
@@ -284,6 +297,12 @@ function ChatContent({
                     onRetry={work.reload}
                   />
                 )}
+                {workDetails.failed && (
+                  <ErrorView
+                    message="일부 업무 메시지 상세 정보를 불러오지 못했습니다."
+                    onRetry={work.reload}
+                  />
+                )}
                 {work.state.status === 'loading' && (
                   <p role="status" className="support-work-loading">
                     업무 메시지를 불러오는 중입니다.
@@ -298,6 +317,7 @@ function ChatContent({
                           event={item.data}
                           events={events}
                           job={currentJob}
+                          details={workDetails}
                           operator={operator}
                         />
                       );
@@ -381,6 +401,12 @@ function ChatContent({
                 workRevision={chat.workRevision}
                 jobState={jobState}
                 reloadJob={job.reload}
+                customer={
+                  participantId || participantName
+                    ? { id: participantId, name: participantName ?? '고객' }
+                    : undefined
+                }
+                details={workDetails}
               />
             ) : (
               <ProductionGuide state={jobState} reload={job.reload} />
