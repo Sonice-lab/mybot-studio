@@ -1,0 +1,515 @@
+.work-card-panel {
+  grid-area: work;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  max-block-size: 100%;
+  min-block-size: 0;
+}
+
+.support-chat-page .support-transcript,
+.support-chat-page .work-card-content,
+.support-chat-page .production-guide-content {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 40%, var(--bg)) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .support-chat-page
+    :is(.support-transcript, .work-card-content, .production-guide-content) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .support-chat-page
+    :is(
+      .support-transcript,
+      .work-card-content,
+      .production-guide-content
+    )::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .support-chat-page
+    :is(
+      .support-transcript,
+      .work-card-content,
+      .production-guide-content
+    )::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .support-chat-page
+    :is(
+      .support-transcript,
+      .work-card-content,
+      .production-guide-content
+    )::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text) 40%, var(--bg));
+    border-radius: 999px;
+  }
+}
+
+.work-card-panel--operator {
+  align-self: stretch;
+  gap: 0;
+}
+
+.work-card-tabs {
+  display: flex;
+  align-items: end;
+  align-self: stretch;
+  gap: 0.2rem;
+  padding-inline-start: 0;
+  margin-block-end: -1px;
+  position: relative;
+  z-index: 1;
+}
+
+.work-card-tabs button {
+  min-width: 0;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.45rem 0.45rem 0 0;
+  background: var(--color-primary-soft);
+  color: var(--text);
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.work-card-tabs button[aria-pressed='true'] {
+  padding-block-start: 0.65rem;
+  border-bottom-color: var(--bg);
+  background: var(--bg);
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
+.work-card-content.support-work-card {
+  align-self: stretch;
+  min-block-size: 0;
+  overflow-y: auto;
+  max-height: none;
+  padding: 0;
+  gap: 0;
+}
+
+.work-card-panel--operator .work-card-content {
+  flex: 1;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0.45rem;
+}
+
+.work-card-actions {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.work-card-preview {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-block-size: 3.25rem;
+  padding: 0.65rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+
+.work-card-actions > .work-card-preview {
+  flex: 1 0 auto;
+}
+
+.work-card-preview--current {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.work-card-preview--current:hover {
+  font-weight: 600;
+  background: color-mix(
+    in srgb,
+    var(--color-primary) 10%,
+    var(--color-primary-soft)
+  );
+}
+
+.work-card-preview--inactive {
+  opacity: 0.55;
+}
+
+.work-card-panel h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-h);
+}
+
+.work-card-current,
+.work-card-history {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.work-card-current {
+  grid-template-rows: auto auto minmax(min-content, 1fr);
+  align-content: start;
+  gap: 0;
+  min-block-size: 0;
+}
+
+.work-card-current > h3 {
+  padding: 0.85rem 0.85rem 0.4rem;
+}
+
+.work-card-current > p,
+.work-card-current > .state-view {
+  margin: 0 0.85rem 0.85rem;
+}
+
+.work-card-history {
+  align-content: start;
+  padding: 0.85rem;
+}
+
+.work-card-current-info {
+  display: grid;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+  padding: 0 0.85rem 0.85rem;
+}
+
+.work-card-panel .state-view {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  text-align: left;
+}
+
+.work-event-list {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 0.65rem;
+}
+
+.work-event-item {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.work-event-item strong {
+  color: var(--text-h);
+}
+
+.work-event-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+}
+
+.work-event-heading time {
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.work-event-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.work-event-fields dt {
+  font-weight: 600;
+}
+
+.work-event-fields dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.work-event-item .work-event-reason {
+  white-space: pre-wrap;
+}
+
+.work-history-more {
+  justify-self: center;
+  font-size: 0.8rem;
+}
+
+.support-messages .support-work-message {
+  align-items: center;
+  margin-block: 0.35rem;
+}
+
+.support-messages .support-work-message--left {
+  align-items: flex-start;
+}
+
+.support-messages .support-work-message--right {
+  align-items: flex-end;
+}
+
+.support-work-message-card {
+  display: grid;
+  gap: 0.65rem;
+  width: min(100%, 22rem);
+  box-sizing: border-box;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+.support-work-message-card strong {
+  color: var(--text-h);
+}
+
+.support-work-message-card--payment-confirmed {
+  background: color-mix(in srgb, var(--color-success) 8%, var(--bg));
+  border-color: var(--color-success);
+}
+
+.support-work-message-card--payment-confirmed strong {
+  color: var(--color-success);
+  font-size: 1.05rem;
+}
+
+.support-work-message-card .button {
+  width: 100%;
+  cursor: default;
+}
+
+.support-work-message-card--operator .button:disabled {
+  background: var(--color-border);
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.support-work-message-card .support-work-message-available:disabled {
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  opacity: 1;
+}
+
+.support-work-message-reason {
+  white-space: pre-wrap;
+}
+
+.work-message-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.35rem 0.7rem;
+  margin: 0;
+  padding-block-start: 0.6rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.85rem;
+}
+
+.work-message-details dt {
+  font-weight: 600;
+}
+
+.work-message-details dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.work-message-file-name {
+  color: var(--color-primary-strong);
+}
+
+.support-work-loading {
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.production-guide {
+  align-self: stretch;
+  overflow: hidden;
+}
+
+.production-guide-content.support-work-card {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  align-content: stretch;
+  padding: 0;
+  gap: 0;
+  max-height: none;
+  border-radius: 0.75rem;
+}
+
+.production-guide-content section {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+}
+
+.production-guide-content section + section {
+  border-top: 1px solid var(--color-border);
+}
+
+.production-guide-progress {
+  grid-template-rows: auto minmax(min-content, 1fr);
+}
+
+.work-card-current-info strong,
+.production-guide-status {
+  color: var(--color-primary-strong);
+  font-size: 1.25rem;
+}
+
+.production-guide-stages,
+.production-guide-notices {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-inline-start: 1rem;
+}
+
+.production-guide-notices {
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.production-guide-stages {
+  list-style: none;
+  padding: 0;
+  align-content: space-between;
+}
+
+.production-guide-stages li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.4rem;
+  border-radius: var(--radius-sm);
+}
+
+.production-guide-stages li[aria-current='step'] {
+  padding-block: 0.5rem;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  font-weight: 600;
+}
+
+.production-guide-step {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  font-size: 0.75rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.production-guide-stages li[aria-current='step'] .production-guide-step {
+  border-color: currentColor;
+}
+
+.production-guide-stage--completed .production-guide-step {
+  background: color-mix(
+    in srgb,
+    var(--color-success) 12%,
+    var(--color-surface)
+  );
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.support-cancel-job {
+  color: var(--color-error);
+}
+
+.support-chat-top-actions .support-cancel-job:disabled {
+  opacity: 1;
+  border-color: var(--border);
+  color: color-mix(in srgb, var(--color-error) 60%, var(--bg));
+}
+
+.support-cancel-dialog {
+  width: min(90vw, 26rem);
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.support-cancel-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.support-cancel-dialog form,
+.support-cancel-dialog label {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.support-cancel-dialog textarea {
+  box-sizing: border-box;
+  resize: vertical;
+  width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+  background: var(--bg);
+  color: var(--text-h);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.support-cancel-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.support-cancel-preview-note {
+  font-size: 0.8rem;
+}
+
+@media (max-width: 768px) {
+  .work-card-panel {
+    max-block-size: 25dvh;
+  }
+
+  .work-card-panel--operator {
+    align-self: start;
+  }
+}

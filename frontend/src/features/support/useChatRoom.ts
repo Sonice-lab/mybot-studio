@@ -21,6 +21,11 @@ type RoomEvent =
       roomId: string;
       payload: { assignedAdmin: SupportRoom['assignedAdmin'] };
     }
+  | {
+      type: 'WORK_CHANGED';
+      roomId: string;
+      payload: { jobId: string };
+    }
   | { type: 'ROOM_CLOSED'; roomId: string };
 
 function mergeMessages(messages: ChatMessage[]) {
@@ -55,6 +60,7 @@ export function useChatRoom(roomId: string, memberId: string) {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [connection, setConnection] = useState<Connection>('connecting');
   const [error, setError] = useState<string>();
+  const [workRevision, setWorkRevision] = useState(0);
   const publish = useRef<(text: string, id?: string) => boolean>(() => false);
   const retry = useRef<() => void>(() => {});
   const visibleDeliveries = useMemo(() => {
@@ -254,8 +260,18 @@ export function useChatRoom(roomId: string, memberId: string) {
               }
             } else if (event.type === 'ASSIGNMENT_CHANGED') {
               refreshPermissions(event.payload.assignedAdmin);
+              setWorkRevision((revision) => revision + 1);
+            } else if (event.type === 'WORK_CHANGED') {
+              void refreshRoom()
+                .catch(() => {})
+                .finally(() => {
+                  if (!disposed && run === generation) {
+                    setWorkRevision((revision) => revision + 1);
+                  }
+                });
             } else if (event.type === 'ROOM_CLOSED') {
               refreshPermissions();
+              setWorkRevision((revision) => revision + 1);
             }
           }),
           client.subscribe('/user/queue/chat-acks', ({ body }) => {
@@ -296,6 +312,8 @@ export function useChatRoom(roomId: string, memberId: string) {
             if (disposed || run !== generation) return;
             ready = true;
             setConnection('connected');
+            // A work event may have been missed while disconnected.
+            setWorkRevision((revision) => revision + 1);
           })
           .catch((cause: unknown) => {
             if (disposed || run !== generation) return;
@@ -406,6 +424,7 @@ export function useChatRoom(roomId: string, memberId: string) {
     deliveries: visibleDeliveries,
     connection,
     error,
+    workRevision,
     send: (text: string, id?: string) => publish.current(text, id),
     reconnect: () => retry.current(),
   };

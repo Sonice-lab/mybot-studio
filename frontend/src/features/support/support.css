@@ -415,6 +415,13 @@
   white-space: nowrap;
 }
 
+.support-chat-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-inline-start: auto;
+}
+
 .support-chat {
   position: relative;
   display: grid;
@@ -444,6 +451,26 @@
 
 .support-chat-page {
   gap: 0.5rem;
+}
+
+@media (min-width: 769px) {
+  .support-chat-page .support-chat-topbar {
+    position: relative;
+    align-items: flex-start;
+    padding-inline-end: 15rem;
+  }
+
+  .support-chat-page .support-chat-context {
+    align-self: flex-start;
+  }
+
+  .support-chat-page .support-chat-topbar > .support-chat-top-actions {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    margin-inline-start: 0;
+    z-index: 2;
+  }
 }
 
 .support-page .support-chat-assignee {

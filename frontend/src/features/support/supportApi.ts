@@ -20,6 +20,8 @@ export interface SupportRoom {
   assignedAdmin: { id: string; name: string } | null;
   canSend: boolean;
   lastMessage: ChatMessage | null;
+  activeJobId?: string | null;
+  currentCard?: { jobId: string } | null;
 }
 
 export interface RoomPage {
