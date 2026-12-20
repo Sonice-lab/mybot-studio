@@ -1,4 +1,6 @@
 import { useRef } from 'react';
+import { generatePath, Link } from 'react-router';
+import { paths } from '../../app/router/paths';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import type { LoadState } from '../../shared/hooks/useLoad';
@@ -182,7 +184,19 @@ export function WorkChatMessage({
             <dd>{formatActivity(payment.paidAt)}</dd>
           </dl>
         )}
-        {action && (
+        {action &&
+        !operator &&
+        action.available &&
+        (event.type === 'SUBMISSION_REQUESTED' ||
+          event.type === 'REVISION_REQUESTED') ? (
+          <Link
+            className="button support-work-message-available"
+            to={generatePath(paths.C05, { jobId: event.jobId })}
+          >
+            {buttonLabel}
+          </Link>
+        ) : (
+          action && (
           <button
             type="button"
             className={`button${!operator && action.available ? ' support-work-message-available' : ''}`}
@@ -195,6 +209,7 @@ export function WorkChatMessage({
           >
             {buttonLabel}
           </button>
+          )
         )}
       </article>
       <time className="support-message-time" dateTime={event.createdAt}>
