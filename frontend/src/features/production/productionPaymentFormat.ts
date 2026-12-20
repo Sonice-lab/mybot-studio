@@ -19,7 +19,12 @@ export const CHECKING_MESSAGE =
   '결제 결과를 확인 중입니다. 서버에서 결제가 확정되기 전에는 완료 처리되지 않으며, 확인이 끝날 때까지 새 결제를 시작할 수 없습니다.';
 export const UNCONFIRMED_MESSAGE =
   '아직 결제가 확정되지 않았습니다. 최신 상태를 불러왔습니다.';
-export const PG_SDK_REQUIRED_MESSAGE = '실결제창(PG SDK) 연동이 필요합니다.';
+export const PG_CANCELED_MESSAGE =
+  '결제를 취소했습니다. 주문은 30분 동안 유지되니 다시 결제할 수 있습니다.';
+export const PG_FAILED_MESSAGE =
+  '결제창을 열지 못했습니다. 잠시 후 다시 시도해 주세요.';
+export const PG_NO_TOKEN_MESSAGE =
+  '결제 정보를 받지 못했습니다. 잠시 후 다시 시도해 주세요.';
 export const STATE_CHANGED_MESSAGE =
   '현재 작업 또는 결제 상태가 바뀌어 처리할 수 없습니다. 최신 상태를 불러왔습니다.';
 

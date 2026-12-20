@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { generatePath, Link } from 'react-router';
 import { paths } from '../../app/router/paths';
+import { EMPTY_TOKEN_CODE, requestPgPayment } from '../payment/pgPayment';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { formatAmount, formatDateTime, orderStatusLabel } from './jobDetailFormat';
 import {
@@ -14,7 +15,9 @@ import {
 import {
   AGREED_MESSAGE,
   CHECKING_MESSAGE,
-  PG_SDK_REQUIRED_MESSAGE,
+  PG_CANCELED_MESSAGE,
+  PG_FAILED_MESSAGE,
+  PG_NO_TOKEN_MESSAGE,
   STATE_CHANGED_MESSAGE,
   UNCONFIRMED_MESSAGE,
   hasCustomerPaymentAction,
@@ -84,12 +87,33 @@ export function QuotePaymentActions({
   };
 
   const pay = async (order: OrderView) => {
-    if (order.pgCheckout !== null) {
-      onNotice({ kind: 'alert', text: PG_SDK_REQUIRED_MESSAGE });
-      onRefresh(false);
+    // 포트원 설정이 없는 로컬은 pgCheckout이 null → 모의 토큰으로 확정
+    if (order.pgCheckout === null) {
+      settle(await confirmPaymentOrder(order.id, mockPaymentToken(order)));
       return;
     }
-    settle(await confirmPaymentOrder(order.id, mockPaymentToken(order)));
+    const result = await requestPgPayment({
+      pgCheckout: order.pgCheckout,
+      paymentId: order.pgPaymentId,
+      orderName: '챗봇 제작',
+      amount: order.amount,
+    });
+    if (result.kind === 'paid') {
+      settle(await confirmPaymentOrder(order.id, result.paymentToken));
+    } else if (result.kind === 'canceled') {
+      // 서버 확정은 부르지 않음. 주문은 그대로 남아 "결제 이어하기"로 다시 시도
+      onNotice({ kind: 'status', text: PG_CANCELED_MESSAGE });
+      onRefresh(false);
+    } else {
+      onNotice({
+        kind: 'alert',
+        text:
+          result.code === EMPTY_TOKEN_CODE
+            ? PG_NO_TOKEN_MESSAGE
+            : PG_FAILED_MESSAGE,
+      });
+      onRefresh(false);
+    }
   };
 
   const run = async (kind: Running, task: () => Promise<void>) => {
@@ -215,7 +239,7 @@ export function QuotePaymentActions({
           <p className="c06-note">
             결제하기를 누르면 결제 주문이 만들어지며 주문 유효시간은 30분입니다.
             서버에서 결제가 확정되기 전에는 완료 처리되지 않습니다. 결제 수단
-            정보는 입력하지 않으며, 현재는 모의 결제로 진행됩니다.
+            정보는 결제창에서 입력합니다.
           </p>
           <SubmitButton
             type="button"
