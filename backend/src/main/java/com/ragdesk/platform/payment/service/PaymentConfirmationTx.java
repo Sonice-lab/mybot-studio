@@ -2,6 +2,7 @@ package com.ragdesk.platform.payment.service;
 
 import com.ragdesk.platform.application.service.ProductionPaymentCompletionService;
 import com.ragdesk.platform.application.service.ProductionPaymentCompletionService.ProductionTarget;
+import com.ragdesk.platform.application.service.ProductionPaymentWorkSignalService;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
@@ -31,6 +32,7 @@ public class PaymentConfirmationTx {
     private final ProductionPaymentCompletionService productionCompletion;
     private final TokenGrantService tokenGrantService;
     private final Clock clock;
+    private final ProductionPaymentWorkSignalService productionPaymentWorkSignalService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<Long> confirm(Long orderId, PgPayment lookup, PgPayment approvalResponse) {
@@ -101,6 +103,14 @@ public class PaymentConfirmationTx {
         }
 
         order.failPayment(clock.instant().truncatedTo(ChronoUnit.MICROS));
+
+        if ("PRODUCTION".equals(order.getKind())) {
+            productionPaymentWorkSignalService.appendPaymentChangedSignal(
+                order.getQuoteId(),
+                order.getBotId()
+            );
+        }
+
         return true;
     }
 

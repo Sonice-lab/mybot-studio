@@ -22,7 +22,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.ragdesk.platform.application.dto.JobDetail;
-import com.ragdesk.platform.payment.service.ProductionPaymentQueryService;
+import com.ragdesk.platform.application.dto.JobDetail.QuoteView;
+import com.ragdesk.platform.application.entity.QuoteStatus;
+import com.ragdesk.platform.payment.service.ProductionPaymentQueryService.PaymentActions;
+import java.time.Clock;
+import java.time.Instant;
+
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +41,8 @@ public class ProductionJobQueryService {
     private final ProductionJobQueryRepository queryRepository;
     private final SubmissionQueryService submissionQueryService;
     private final ProductionPaymentQueryService paymentQueryService;
+    private final QuoteService quoteService;
+    private final Clock clock;
 
     public CursorPage<?> listJobs(
         LoginUser loginUser,
@@ -105,10 +112,11 @@ public class ProductionJobQueryService {
             .orElse(null);
         var quote = queryRepository.findCurrentQuote(row.id(), row.currentQuoteId())
             .orElse(null);
-        var pendingOrder = paymentQueryService.findPendingOrder(row.currentQuoteId())
-            .orElse(null);
+        var pendingOrder = paymentQueryService.findPendingOrderForJob(
+            row.id(), row.botId(), row.currentQuoteId()
+        ).orElse(null);
 
-        List<String> allowedActions = resolveAllowedActions(loginUser, row);
+        List<String> allowedActions = resolveAllowedActions(loginUser, row, quote);
 
         if (loginUser.role() == Role.ADMIN) {
             var payment = paymentQueryService.findPaymentSummary(row.paidPaymentId())
@@ -121,7 +129,13 @@ public class ProductionJobQueryService {
         return new JobDetail.Customer(job, submission, quote, pendingOrder, allowedActions);
     }
 
-    private List<String> resolveAllowedActions(LoginUser loginUser, JobRow row) {
+    private List<String> resolveAllowedActions(
+        LoginUser loginUser,
+        JobRow row,
+        QuoteView quote
+    ) {
+        List<String> actions = new ArrayList<>();
+
         if (loginUser.role() == Role.ADMIN) {
             // 미배정 작업은 최초 처리가 가능하다. 실제 배정은 변경 API에서 수행한다.
             if (row.assignedAdminId() != null
@@ -130,24 +144,65 @@ public class ProductionJobQueryService {
             }
 
             if (JobTransitionPolicy.canRequestSubmission(row.status())) {
-                return List.of("REQUEST_SUBMISSION");
+                actions.add("REQUEST_SUBMISSION");
             }
+
             if (JobTransitionPolicy.canRequestRevision(row.status())
                 && row.currentSubmissionId() != null) {
-                return List.of("REQUEST_REVISION");
+                actions.add("REQUEST_REVISION");
             }
-            return List.of();
+
+            if (quoteService.canRegisterQuoteForDisplay(
+                row.id(),
+                row.status(),
+                row.currentSubmissionId(),
+                row.currentQuoteId()
+            )) {
+                actions.add("REGISTER_QUOTE");
+            }
+
+            return List.copyOf(actions);
         }
 
         // 고객의 작업 소유권은 상세 조회 범위에서 이미 확인했다.
-        List<String> actions = new ArrayList<>();
         if (JobTransitionPolicy.canSubmit(row.status())) {
             actions.add("SUBMIT_MATERIALS");
         }
+
         if (JobTransitionPolicy.canCancel(row.status(), row.paidPaymentId())
             && !paymentQueryService.hasUnresolvedOrderForDisplay(row.id())) {
             actions.add("CANCEL_JOB");
         }
+
+        PaymentActions paymentActions = paymentQueryService.resolvePaymentActions(
+            row.id(), row.botId(), row.currentQuoteId()
+        );
+
+        if (quote != null) {
+            QuoteStatus quoteStatus = QuoteStatus.valueOf(quote.status());
+            Instant now = clock.instant();
+
+            if (QuoteActionPolicy.canAgree(
+                row.status(), quoteStatus, quote.expiresAt(), now
+            )) {
+                actions.add("AGREE_QUOTE");
+            }
+
+            if (QuoteActionPolicy.canCreatePaymentOrder(
+                row.status(), quoteStatus, quote.expiresAt(), now
+            ) && paymentActions.canCreateOrder()) {
+                actions.add("CREATE_PAYMENT_ORDER");
+            }
+        }
+
+        if (paymentActions.canContinuePayment()) {
+            actions.add("CONTINUE_PAYMENT");
+        }
+
+        if (paymentActions.canCheckPaymentResult()) {
+            actions.add("CHECK_PAYMENT_RESULT");
+        }
+
         return List.copyOf(actions);
     }
 

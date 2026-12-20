@@ -6,9 +6,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.ragdesk.platform.application.dto.PayableQuote;
+import com.ragdesk.platform.application.service.ProductionPaymentWorkSignalService;
 import com.ragdesk.platform.application.service.QuotePaymentAccessService;
 import com.ragdesk.platform.application.service.QuotePaymentAccessService.OrderSource;
 import com.ragdesk.platform.global.auth.LoginUser;
@@ -24,27 +26,45 @@ import org.junit.jupiter.api.Test;
 
 class PaymentOrderServiceTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-16T01:00:00Z");
+    private static final Instant NOW =
+        Instant.parse("2026-12-16T01:00:00Z");
 
-    private final QuotePaymentAccessService quoteAccess = mock(QuotePaymentAccessService.class);
-    private final ProductionPaymentQueryService paymentQuery = mock(ProductionPaymentQueryService.class);
-    private final PaymentOrderRepository orders = mock(PaymentOrderRepository.class);
+    private final QuotePaymentAccessService quoteAccess =
+        mock(QuotePaymentAccessService.class);
+
+    private final ProductionPaymentQueryService paymentQuery =
+        mock(ProductionPaymentQueryService.class);
+
+    private final PaymentOrderRepository orders =
+        mock(PaymentOrderRepository.class);
+
+    private final ProductionPaymentWorkSignalService workSignalService =
+        mock(ProductionPaymentWorkSignalService.class);
+
     private final LoginUser actor = mock(LoginUser.class);
 
     private final PaymentOrderService service = new PaymentOrderService(
-        quoteAccess, paymentQuery, orders, Clock.fixed(NOW, ZoneOffset.UTC)
+        quoteAccess,
+        paymentQuery,
+        orders,
+        Clock.fixed(NOW, ZoneOffset.UTC),
+        workSignalService
     );
 
     @BeforeEach
     void setUp() {
         when(quoteAccess.prepareQuoteOrder(actor, 20L)).thenReturn(
-            new OrderSource(10L, new PayableQuote(20L, 30L, 15000L, "KRW"))
+            new OrderSource(
+                10L,
+                new PayableQuote(20L, 30L, 15000L, "KRW")
+            )
         );
     }
 
     @Test
     void 검증된_견적을_기준으로_제작_주문을_저장한다() {
-        when(orders.save(any(PaymentOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(orders.save(any(PaymentOrder.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
 
         PaymentOrder order = service.createQuoteOrder(actor, 20L);
 
@@ -55,9 +75,11 @@ class PaymentOrderServiceTest {
         assertThat(order.getCurrency()).isEqualTo("KRW");
         assertThat(order.getPgPaymentId()).startsWith("pay-");
         assertThat(order.getPendingSlot()).isEqualTo(1);
-        assertThat(order.getExpiresAt()).isEqualTo(NOW.plusSeconds(1800));
+        assertThat(order.getExpiresAt())
+            .isEqualTo(NOW.plusSeconds(1800));
 
         verify(orders).expireUnstartedQuoteOrders(20L, NOW);
+        verify(workSignalService).appendPaymentChangedSignal(20L, 10L);
     }
 
     @Test
@@ -70,5 +92,6 @@ class PaymentOrderServiceTest {
 
         verify(orders).expireUnstartedQuoteOrders(20L, NOW);
         verify(orders, never()).save(any(PaymentOrder.class));
+        verifyNoInteractions(workSignalService);
     }
 }
