@@ -56,7 +56,7 @@ const PAYMENT_STATUS_LABELS: Record<string, string> = {
   FAILED: '결제 실패',
   CANCELED: '취소',
   REFUNDED: '환불 완료',
-  PARTIAL_REFUNDED: '일부 환불',
+  PARTIALLY_REFUNDED: '일부 환불',
 };
 
 export const kindLabel = (value: string) => KIND_LABELS[value] ?? value;
