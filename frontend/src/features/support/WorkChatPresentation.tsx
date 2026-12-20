@@ -195,6 +195,17 @@ export function WorkChatMessage({
           >
             {buttonLabel}
           </Link>
+        ) : action &&
+          !operator &&
+          action.available &&
+          (event.type === 'QUOTE_REGISTERED' ||
+            event.type === 'QUOTE_AGREED') ? (
+          <Link
+            className="button support-work-message-available"
+            to={generatePath(paths.C06, { jobId: event.jobId })}
+          >
+            {buttonLabel}
+          </Link>
         ) : (
           action && (
           <button
