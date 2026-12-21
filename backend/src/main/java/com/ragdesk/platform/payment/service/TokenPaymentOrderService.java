@@ -41,6 +41,7 @@ public class TokenPaymentOrderService {
             .orElseThrow(() -> new BusinessException(CommonErrorCode.VALIDATION_FAILED));
 
         Long workspaceId = accountService.requireWorkspace(actor);
+        accountService.requireNewWorkAllowed(actor); // 탈퇴 신청 후 충전 차단 (#70). 챗봇 잠금보다 먼저 (회원 → 챗봇)
         chatbotService.lockChargeableBot(botId, workspaceId);
 
         PaymentOrder order = PaymentOrder.create(

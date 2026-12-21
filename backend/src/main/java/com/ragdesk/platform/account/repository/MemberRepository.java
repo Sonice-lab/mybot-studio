@@ -26,4 +26,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Member m where m.id = :id")
     Optional<Member> findByIdForUpdate(@Param("id") Long id);
+
+    // SELECT ... FOR SHARE: 신규 업무 진입 확인 (#70). 탈퇴 신청(FOR UPDATE)과는 한 줄로 서고, 신규 업무끼리는 서로 막지 않음
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select m from Member m where m.id = :id")
+    Optional<Member> findByIdForShare(@Param("id") Long id);
 }

@@ -127,6 +127,37 @@ class AccountServiceImplTest {
             .isInstanceOf(IllegalTransactionStateException.class);
     }
 
+    @Test
+    void newWorkAllowedForActiveMember() {
+        Member client = activeClientWithWorkspace("new-1");
+
+        accountService.requireNewWorkAllowed(new LoginUser(client.getId(), Role.CLIENT)); // 예외 없음
+    }
+
+    @Test
+    void newWorkBlockedAfterWithdrawalRequest() {
+        Long requested = insertMember("new-2", Role.CLIENT, "WITHDRAWAL_REQUESTED");
+        Long withdrawn = insertMember("new-3", Role.CLIENT, "WITHDRAWN");
+
+        expectCode(() -> accountService.requireNewWorkAllowed(new LoginUser(requested, Role.CLIENT)),
+            AccountErrorCode.WITHDRAWAL_REQUESTED);
+        expectCode(() -> accountService.requireNewWorkAllowed(new LoginUser(withdrawn, Role.CLIENT)),
+            AccountErrorCode.WITHDRAWAL_REQUESTED);
+    }
+
+    @Test
+    void newWorkCheckForUnknownMemberIsUnauthenticated() {
+        expectCode(() -> accountService.requireNewWorkAllowed(new LoginUser(-1L, Role.CLIENT)),
+            CommonErrorCode.UNAUTHENTICATED);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED) // 이 테스트만 트랜잭션 없이 실행
+    void newWorkCheckOutsideTransactionFailsFast() {
+        assertThatThrownBy(() -> accountService.requireNewWorkAllowed(new LoginUser(1L, Role.CLIENT)))
+            .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
     private Member activeClientWithWorkspace(String subject) {
         Member member = Member.newClient(GOOGLE, subject, "c@example.com", T0);
         member.completeProfile("c@example.com", "테스트고객", "010-0000-0000", T0);
