@@ -65,6 +65,17 @@ class AccountServiceImpl implements AccountService {
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireNewWorkAllowed(LoginUser loginUser) {
+        Member member = memberRepository.findByIdForShare(loginUser.id())
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHENTICATED));
+        MemberStatus status = member.getStatus();
+        if (status == MemberStatus.WITHDRAWAL_REQUESTED || status == MemberStatus.WITHDRAWN) {
+            throw new BusinessException(AccountErrorCode.WITHDRAWAL_REQUESTED);
+        }
+    }
+
     // 계약의 공통 검사: 존재 → 역할 일치 → 필수정보 → 이용 가능 상태 순서
     private Member loadUsableMember(LoginUser loginUser) {
         Member member = memberRepository.findById(loginUser.id())

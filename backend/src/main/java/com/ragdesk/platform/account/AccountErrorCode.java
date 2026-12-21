@@ -9,7 +9,9 @@ public enum AccountErrorCode implements ErrorCode {
 
     // 고객이 필수정보를 아직 입력하지 않음. 프론트는 이 code를 보고 필수정보 입력 화면으로 보냄
     // 이 상태에서 허용되는 경로: GET /me, PUT /me/profile, 로그아웃 (docs/detailed-design.md 3장)
-    PROFILE_REQUIRED(HttpStatus.FORBIDDEN, "필수 정보를 먼저 입력해 주세요.");
+    PROFILE_REQUIRED(HttpStatus.FORBIDDEN, "필수 정보를 먼저 입력해 주세요."),
+    // 탈퇴 신청 후 신규 제작·교체·충전 차단 (#70, BR-ACC-02). 기존 업무·환불·조회는 계속 허용
+    WITHDRAWAL_REQUESTED(HttpStatus.CONFLICT, "탈퇴를 신청한 계정은 새 제작·교체·충전을 할 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;
