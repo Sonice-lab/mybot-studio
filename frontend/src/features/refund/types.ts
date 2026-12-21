@@ -40,7 +40,7 @@ export interface RefundView {
   estimatedAmount: number;
   finalAmount: number | null; // 완료 전 null
   pgStartedAt: string | null; // 환불 실행 시작 전 null
-  settlementHold: boolean; // P1 기능, 1차는 항상 false
+  settlementHold: boolean; // 승인된 최초 환불이 예약 중인 토큰 등으로 실행을 미루는 중 (#69)
   items: RefundItemView[];
   allowedActions: (RefundAction | (string & {}))[];
 }
@@ -49,4 +49,14 @@ export interface RefundView {
 export interface RefundPage {
   items: RefundView[];
   nextCursor: string | null;
+}
+
+// GET /payments/{id} (#39 PaymentView)에서 환불 신청 폼이 쓰는 값만
+export interface RefundTargetPayment {
+  id: string;
+  kind: 'PRODUCTION' | 'TOKEN';
+  productName: string;
+  amount: number;
+  refundEligible: boolean;
+  refundIneligibleReason: string | null;
 }

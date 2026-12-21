@@ -1,0 +1,214 @@
+.o06-page {
+  color: var(--color-text);
+}
+
+.o06-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.o06-header h1 {
+  margin: 0 0 16px;
+}
+
+.o06-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0 0 16px;
+}
+
+.o06-summary dt,
+.o06-facts dt,
+.o06-form__facts dt {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.o06-summary dd,
+.o06-facts dd,
+.o06-form__facts dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.o06-card {
+  margin: 0 0 20px;
+  padding: 20px 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.o06-card h2 {
+  margin: 0 0 12px;
+  color: var(--color-text);
+}
+
+.o06-facts,
+.o06-form__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px 24px;
+  margin: 0 0 16px;
+}
+
+.o06-facts__wide {
+  grid-column: 1 / -1;
+}
+
+.o06-reason {
+  white-space: pre-wrap;
+}
+
+.o06-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.o06-primary {
+  display: inline-block;
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-strong);
+  color: var(--color-surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.o06-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.o06-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.o06-note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.o06-success {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.o06-error {
+  margin: 0 0 8px;
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.o06-muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.o06-preview {
+  color: var(--color-text);
+}
+
+.o06-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.o06-form h2 {
+  margin: 0;
+}
+
+.o06-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o06-field label {
+  font-weight: 600;
+}
+
+.o06-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.o06-input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.o06-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.o06-confirm input {
+  margin-top: 4px;
+}
+
+.o06-table-wrap {
+  overflow-x: auto;
+}
+
+.o06-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.o06-table th,
+.o06-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.o06-table th {
+  color: var(--color-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* QuoteBlockedNotice는 o03- 클래스를 쓰지만 jobDetail.css를 가져오지 않으므로 여기서 보완 */
+.o06-blocked-wrap .o03-note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.o06-blocked-wrap .o03-plain-list {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}

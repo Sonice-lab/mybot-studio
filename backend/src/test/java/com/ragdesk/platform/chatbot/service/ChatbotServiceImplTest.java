@@ -130,18 +130,26 @@ class ChatbotServiceImplTest {
     }
 
     @Test
-    void 환불_완료하면_REVOKED가_되고_승인_전_챗봇은_종료할_수_없다() {
+    void 환불_완료하면_운영_중이든_승인_전이든_REVOKED가_된다() {
         Long issuedId = chatbotService.createCandidateBot(workspaceId);
         chatbotService.activateVersion(issuedId, null, null);
         Long candidateId = chatbotService.createCandidateBot(workspaceId);
 
         chatbotService.revoke(issuedId);
+        chatbotService.revoke(candidateId); // 제작 불가 환불 완료 (#69)
 
         assertThat(reload(issuedId).getLifecycle()).isEqualTo(BotLifecycle.REVOKED);
-        assertThatThrownBy(() -> chatbotService.revoke(candidateId))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).errorCode())
-                .isEqualTo(CommonErrorCode.INVALID_STATE);
+        assertThat(reload(candidateId).getLifecycle()).isEqualTo(BotLifecycle.REVOKED);
+    }
+
+    @Test
+    void 챗봇의_워크스페이스_ID를_돌려주고_없으면_RESOURCE_NOT_FOUND() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+
+        assertThat(chatbotService.findWorkspaceId(botId)).isEqualTo(workspaceId);
+        assertThatThrownBy(() -> chatbotService.findWorkspaceId(Long.MAX_VALUE))
+            .extracting(e -> ((BusinessException) e).errorCode())
+            .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
     }
 
     @Test
@@ -173,6 +181,89 @@ class ChatbotServiceImplTest {
         TestTransaction.end();
 
         assertThatThrownBy(() -> chatbotService.lockBot(Long.MAX_VALUE))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void 탈퇴하면_승인_전과_운영_중_챗봇은_WITHDRAWN이_되고_이미_종료된_챗봇은_그대로다() {
+        Long candidateId = chatbotService.createCandidateBot(workspaceId);
+        Long issuedId = chatbotService.createCandidateBot(workspaceId);
+        chatbotService.activateVersion(issuedId, null, null);
+        Long revokedId = chatbotService.createCandidateBot(workspaceId);
+        chatbotService.activateVersion(revokedId, null, null);
+        chatbotService.revoke(revokedId);
+
+        chatbotService.deactivateAllForWithdrawal(workspaceId);
+
+        assertThat(reload(candidateId).getLifecycle()).isEqualTo(BotLifecycle.WITHDRAWN);
+        assertThat(reload(issuedId).getLifecycle()).isEqualTo(BotLifecycle.WITHDRAWN);
+        assertThat(reload(revokedId).getLifecycle()).isEqualTo(BotLifecycle.REVOKED);
+    }
+
+    @Test
+    void 탈퇴한_챗봇은_위젯에서_서비스_불가가_되고_질문도_BOT_UNAVAILABLE이다() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        chatbotService.activateVersion(botId, null, null);
+        String publicId = reload(botId).getPublicId();
+
+        chatbotService.deactivateAllForWithdrawal(workspaceId);
+
+        assertThat(chatbotService.findWidgetBot(publicId).serviceAvailable()).isFalse();
+        assertThatThrownBy(() -> chatbotService.snapshotForQuestion(botId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(WidgetErrorCode.BOT_UNAVAILABLE));
+    }
+
+    @Test
+    void 탈퇴해도_다른_워크스페이스의_챗봇은_그대로다() {
+        jdbcTemplate.update(
+                "INSERT INTO members (issuer, subject, email, role, status) VALUES (?, ?, ?, 'CLIENT', 'ACTIVE')",
+                "https://accounts.google.com", UUID.randomUUID().toString(), "other@example.com");
+        Long otherMemberId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        jdbcTemplate.update("INSERT INTO workspaces (member_id) VALUES (?)", otherMemberId);
+        Long otherWorkspaceId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        Long otherBotId = chatbotService.createCandidateBot(otherWorkspaceId);
+        chatbotService.activateVersion(otherBotId, null, null);
+
+        chatbotService.deactivateAllForWithdrawal(workspaceId);
+
+        assertThat(reload(otherBotId).getLifecycle()).isEqualTo(BotLifecycle.ISSUED);
+    }
+
+    @Test
+    void 탈퇴_처리는_두_번_불러도_안전하고_챗봇이_없어도_안전하다() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        chatbotService.activateVersion(botId, null, null);
+
+        chatbotService.deactivateAllForWithdrawal(workspaceId);
+
+        assertThatCode(() -> chatbotService.deactivateAllForWithdrawal(workspaceId)).doesNotThrowAnyException();
+        assertThatCode(() -> chatbotService.deactivateAllForWithdrawal(Long.MAX_VALUE)).doesNotThrowAnyException();
+        assertThat(reload(botId).getLifecycle()).isEqualTo(BotLifecycle.WITHDRAWN);
+    }
+
+    @Test
+    void 탈퇴한_챗봇은_다시_승인하거나_켜거나_종료하거나_환불_제한을_바꿀_수_없다() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        chatbotService.activateVersion(botId, null, null);
+        chatbotService.deactivateAllForWithdrawal(workspaceId);
+        Bot withdrawn = reload(botId);
+
+        assertThatThrownBy(() -> chatbotService.activateVersion(botId, null, null))
+                .extracting(e -> ((BusinessException) e).errorCode()).isEqualTo(CommonErrorCode.INVALID_STATE);
+        assertThatThrownBy(() -> withdrawn.changeManualEnabled(true))
+                .extracting(e -> ((BusinessException) e).errorCode()).isEqualTo(CommonErrorCode.INVALID_STATE);
+        assertThatThrownBy(() -> chatbotService.revoke(botId))
+                .extracting(e -> ((BusinessException) e).errorCode()).isEqualTo(CommonErrorCode.INVALID_STATE);
+        assertThatThrownBy(() -> chatbotService.setRefundBlock(botId, true))
+                .extracting(e -> ((BusinessException) e).errorCode()).isEqualTo(CommonErrorCode.INVALID_STATE);
+    }
+
+    @Test
+    void 탈퇴_처리는_트랜잭션_없이_부르면_IllegalTransactionStateException() {
+        TestTransaction.end();
+
+        assertThatThrownBy(() -> chatbotService.deactivateAllForWithdrawal(Long.MAX_VALUE))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 

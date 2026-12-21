@@ -61,6 +61,27 @@ public class ChatbotServiceImpl implements ChatbotService {
         bot.revoke();
     }
 
+    @Override
+    public Long findWorkspaceId(Long botId) {
+        return botRepository.findWorkspaceIdById(botId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public void deactivateAllForWithdrawal(Long workspaceId) {
+        // 여러 챗봇을 항상 같은 순서(ID 오름차순)로 잠가야 다른 트랜잭션과 서로 기다리는 교착이 안 생김
+        List<Long> botIds = botRepository.findIdsByWorkspaceId(workspaceId).stream().sorted().toList();
+        for (Long botId : botIds) {
+            Bot bot = botRepository.findByIdForUpdate(botId)
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+            if (bot.getLifecycle() == BotLifecycle.REVOKED || bot.getLifecycle() == BotLifecycle.WITHDRAWN) {
+                continue;
+            }
+            bot.withdraw();
+        }
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     @Override
     public void lockBot(Long botId) {

@@ -341,3 +341,67 @@
   outline: 3px solid var(--color-primary-strong);
   outline-offset: 2px;
 }
+
+/* C15 표시 설정 (#83) */
+.bot-settings {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.bot-settings__field input[type='text'],
+.bot-settings__field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.bot-settings__field input[aria-invalid='true'],
+.bot-settings__field textarea[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.bot-settings__color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bot-settings__color input[type='color'] {
+  width: 56px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.bot-settings__count {
+  margin: 4px 0 0;
+  font-size: 0.85em;
+  text-align: right;
+}
+
+.bot-settings__contact {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.bot-settings__contact legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.bot-settings__actions {
+  display: flex;
+  gap: 8px;
+}

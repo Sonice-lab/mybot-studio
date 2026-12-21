@@ -2,18 +2,18 @@ package com.ragdesk.platform.application.service;
 
 import com.ragdesk.platform.account.service.AccountService;
 import com.ragdesk.platform.application.dto.JobDetail.QuoteView;
-import com.ragdesk.platform.application.entity.ProductionJob;
-import com.ragdesk.platform.application.entity.ProductionJobStatus;
-import com.ragdesk.platform.application.entity.Quote;
-import com.ragdesk.platform.application.entity.WorkEvent;
+import com.ragdesk.platform.application.dto.PayableQuote;
+import com.ragdesk.platform.application.entity.*;
 import com.ragdesk.platform.application.error.ApplicationErrorCode;
 import com.ragdesk.platform.application.repository.ProductionJobRepository;
 import com.ragdesk.platform.application.repository.QuoteRepository;
 import com.ragdesk.platform.application.repository.SubmissionRepository;
 import com.ragdesk.platform.application.repository.WorkEventRepository;
 import com.ragdesk.platform.global.auth.LoginUser;
+import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.knowledge.dto.TestQuestionView;
 import com.ragdesk.platform.knowledge.entity.TestQuestionKind;
 import com.ragdesk.platform.knowledge.service.TestQuestionService;
 import com.ragdesk.platform.notification.service.NotificationService;
@@ -24,20 +24,17 @@ import com.ragdesk.platform.payment.service.ProductionPaymentQueryService;
 import com.ragdesk.platform.support.service.RoomAssignmentService;
 import com.ragdesk.platform.support.service.SupportRoomService;
 import com.ragdesk.platform.support.service.WorkEventSignalService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
-import com.ragdesk.platform.application.dto.PayableQuote;
-import com.ragdesk.platform.application.entity.QuoteStatus;
-import com.ragdesk.platform.global.auth.Role;
-import org.springframework.transaction.annotation.Propagation;
 
 @Service
 @RequiredArgsConstructor
@@ -98,7 +95,7 @@ public class QuoteService {
         ProductionJob job = productionJobRepository.findByIdForUpdate(jobId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
 
-        if (job.getStatus() != ProductionJobStatus.REVIEWING
+        if (!QuoteActionPolicy.canRegister(job.getStatus())
             || !submissionId.equals(job.getCurrentSubmissionId())) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
@@ -115,13 +112,7 @@ public class QuoteService {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
 
-        boolean outsideQuestionHasExpectedPages = testQuestionService.findForTest(submissionId)
-            .stream()
-            .filter(question -> question.getKind() == TestQuestionKind.OUTSIDE)
-            .anyMatch(question -> question.getExpectedPages() != null
-                && !question.getExpectedPages().isEmpty());
-
-        if (outsideQuestionHasExpectedPages) {
+        if (hasInvalidOutsideQuestions(submissionId)) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
 
@@ -161,6 +152,28 @@ public class QuoteService {
         return toQuoteView(quote);
     }
 
+    /**
+     * 제작 작업 상세 조회에서 견적 등록 가능 여부를 판단한다.
+     * 실제 견적 등록 시에는 작업 잠금과 담당자 검증을 다시 수행한다.
+     */
+    @Transactional(readOnly = true)
+    public boolean canRegisterQuoteForDisplay(
+        Long jobId,
+        ProductionJobStatus jobStatus,
+        Long currentSubmissionId,
+        Long currentQuoteId
+    ) {
+        return QuoteActionPolicy.canRegister(jobStatus)
+            && currentSubmissionId != null
+            && currentQuoteId == null
+            && submissionRepository.existsByIdAndJobId(
+            currentSubmissionId, jobId
+        )
+            && !quoteRepository.existsByJobId(jobId)
+            && !productionPaymentQueryService.hasUnresolvedOrderForDisplay(jobId)
+            && hasValidTestQuestionsForDisplay(currentSubmissionId);
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public QuoteView agree(LoginUser actor, Long quoteId) {
         if (actor == null) {
@@ -190,7 +203,9 @@ public class QuoteService {
         if (quote.getStatus() == QuoteStatus.AGREED) {
             return toQuoteView(quote);
         }
-        if (quote.getStatus() != QuoteStatus.OFFERED) {
+        if (!QuoteActionPolicy.canAgree(
+            job.getStatus(), quote.getStatus(), quote.getExpiresAt(), now
+        )) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
 
@@ -212,10 +227,12 @@ public class QuoteService {
         ProductionJob job = locked.job();
         Quote quote = locked.quote();
 
-        requireCurrentUnexpiredQuote(job, quote, clock.instant());
+        Instant now = clock.instant();
+        requireCurrentUnexpiredQuote(job, quote, now);
 
-        if (job.getStatus() != ProductionJobStatus.QUOTED
-            || quote.getStatus() != QuoteStatus.AGREED) {
+        if (!QuoteActionPolicy.canCreatePaymentOrder(
+            job.getStatus(), quote.getStatus(), quote.getExpiresAt(), now
+        )) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
 
@@ -250,6 +267,45 @@ public class QuoteService {
         workEventSignalService.appendWorkEventSignal(job.getRoomId(), job.getId());
     }
 
+    private boolean hasInvalidOutsideQuestions(Long submissionId) {
+        return testQuestionService.findForTest(submissionId)
+            .stream()
+            .filter(question -> question.getKind() == TestQuestionKind.OUTSIDE)
+            .anyMatch(question -> question.getExpectedPages() != null
+                && !question.getExpectedPages().isEmpty());
+    }
+
+    private boolean hasValidTestQuestionsForDisplay(Long submissionId) {
+        List<TestQuestionView> questions =
+            testQuestionService.findSubmissionQuestions(submissionId)
+                .stream()
+                .filter(TestQuestionView::enabled)
+                .toList();
+
+        long customerCount = questions.stream()
+            .filter(question -> question.kind() == TestQuestionKind.CUSTOMER)
+            .count();
+
+        long outsideCount = questions.stream()
+            .filter(question -> question.kind() == TestQuestionKind.OUTSIDE)
+            .count();
+
+        boolean customerQuestionsValid = questions.stream()
+            .filter(question -> question.kind() == TestQuestionKind.CUSTOMER)
+            .allMatch(question -> question.expectedPages() != null
+                && !question.expectedPages().isEmpty());
+
+        boolean outsideQuestionsValid = questions.stream()
+            .filter(question -> question.kind() == TestQuestionKind.OUTSIDE)
+            .allMatch(question -> question.expectedPages() == null
+                || question.expectedPages().isEmpty());
+
+        return customerCount >= 5
+            && outsideCount == 2
+            && customerQuestionsValid
+            && outsideQuestionsValid;
+    }
+
     private Long requireJobIdByQuoteId(Long quoteId) {
         return quoteRepository.findJobIdByQuoteId(quoteId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
@@ -271,7 +327,9 @@ public class QuoteService {
             throw new BusinessException(ApplicationErrorCode.QUOTE_INVALIDATED);
         }
 
-        if (quote.getStatus() == QuoteStatus.EXPIRED || !now.isBefore(quote.getExpiresAt())) {
+        if (!QuoteActionPolicy.isUnexpired(
+            quote.getStatus(), quote.getExpiresAt(), now
+        )) {
             throw new BusinessException(ApplicationErrorCode.QUOTE_EXPIRED);
         }
     }

@@ -8,7 +8,7 @@ import java.util.List;
 
 // API 명세 14장 RefundView (1차 범위)
 // - estimatedAmount: 항목 금액 합계 / finalAmount: 완료 전 null
-// - settlementHold: P1 #69 기능이라 1차는 항상 false
+// - settlementHold: 승인된 최초 환불이 예약 중인 토큰 등으로 실행을 미루는 중 (#69)
 // - allowedActions: 보는 사람(고객·운영자)과 상태에 따라 지금 누를 수 있는 버튼 (APPROVE·REJECT·CANCEL)
 // BIGINT ID는 문자열 (conventions 6장)
 public record RefundView(

@@ -65,6 +65,14 @@ public class Bot {
         this.manualEnabled = true;
     }
 
+    //표시 설정 수정 (#83): 새 설정 revision을 활성 설정으로 교체. 운영 중인 챗봇만
+    public void changeActiveSetting(Long settingId) {
+        if (this.lifecycle != BotLifecycle.ISSUED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        this.activeSettingId = settingId;
+    }
+
     //챗봇 끄고 키는 상태값 변경 메서드
     public void changeManualEnabled(boolean on) {
         if (this.lifecycle != BotLifecycle.ISSUED) {
@@ -78,18 +86,26 @@ public class Bot {
 
     // 환불 접수시 true, 반려, 철회시 false
     public void changeRefundBlock(boolean on) {
-        if (this.lifecycle == BotLifecycle.REVOKED) {
+        if (this.lifecycle == BotLifecycle.REVOKED || this.lifecycle == BotLifecycle.WITHDRAWN) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
         this.refundBlock = on;
     }
 
-    //환불 완료
+    //최초 환불 완료 (#31) · 제작 불가 환불 완료 (#69, 승인 전 챗봇)
     public void revoke() {
-        if (this.lifecycle != BotLifecycle.ISSUED) {
+        if (this.lifecycle != BotLifecycle.ISSUED && this.lifecycle != BotLifecycle.PROVISIONING) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
         this.lifecycle = BotLifecycle.REVOKED;
+    }
+
+    //회원 탈퇴 완료 (#70). 승인 전·운영 중 챗봇만 종료. 이미 끝난 챗봇은 호출자가 걸러서 부름
+    public void withdraw() {
+        if (this.lifecycle != BotLifecycle.PROVISIONING && this.lifecycle != BotLifecycle.ISSUED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        this.lifecycle = BotLifecycle.WITHDRAWN;
     }
 
     public boolean isServiceAvailable() {

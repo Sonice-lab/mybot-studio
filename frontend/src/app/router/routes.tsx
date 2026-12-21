@@ -3,7 +3,7 @@
 //         새 하위 화면이 필요하면 이슈 댓글로 먼저 알리고 한 줄만 추가
 // 주소는 paths.ts, 접근 검사는 RouteGuard.tsx (가드 → 레이아웃 → 화면 순서로 감쌈)
 
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AdminLayout } from '../layouts/AdminLayout';
 import { ClientLayout } from '../layouts/ClientLayout';
 import { PublicLayout } from '../layouts/PublicLayout';
@@ -23,6 +23,7 @@ import { C04ConsultationRoomPage } from '../../pages/client/C04ConsultationRoomP
 import { C05SubmissionPage } from '../../pages/client/C05SubmissionPage';
 import { C06ProductionPaymentPage } from '../../pages/client/C06ProductionPaymentPage';
 import { C07BotManagePage } from '../../pages/client/C07BotManagePage';
+import { C15BotSettingsPage } from '../../pages/client/C15BotSettingsPage';
 import { C08InstallPage } from '../../pages/client/C08InstallPage';
 import { C09TokenPage } from '../../pages/client/C09TokenPage';
 import { C10TokenPurchasePage } from '../../pages/client/C10TokenPurchasePage';
@@ -74,6 +75,7 @@ const router = createBrowserRouter([
       {
         element: <ClientLayout />,
         children: [
+          { path: '/app', element: <Navigate to={paths.C01} replace /> }, // #294 /app만 입력하면 내 챗봇으로
           { path: paths.C01, element: <C01BotListPage /> },
           { path: paths.C02, element: <C02ProductionRequestPage /> },
           { path: paths.C03, element: <C03ConsultationListPage /> },
@@ -86,6 +88,7 @@ const router = createBrowserRouter([
           { path: paths.C10, element: <C10TokenPurchasePage /> },
           { path: paths.C11, element: <C11PaymentHistoryPage /> },
           { path: paths.C12, element: <C12RefundPage /> },
+          { path: paths.C15, element: <C15BotSettingsPage /> },
           { path: paths.C16, element: <C16MyPage /> },
           { path: paths.C18, element: <C18NoticeListPage /> }, // #227
           { path: paths.C18_DETAIL, element: <C18NoticeDetailPage /> }, // #227

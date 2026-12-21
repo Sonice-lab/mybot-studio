@@ -27,7 +27,11 @@ import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 class TokenRefreshServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-07T03:00:00Z");
@@ -74,43 +78,49 @@ class TokenRefreshServiceTest {
     }
 
     @Test
-    void unknownTokenIsUnauthenticated() {
+    void unknownTokenIsUnauthenticated(CapturedOutput output) {
         when(sessionRepository.findMemberIdByRefreshTokenHash(any())).thenReturn(Optional.empty());
 
         expectUnauthenticated();
+        assertThat(output).contains("reason=UNKNOWN_TOKEN");
+        assertThat(output).doesNotContain(REFRESH); // 토큰 원문은 남기지 않음
     }
 
     @Test
-    void tokenRotatedByAnotherRequestIsUnauthenticatedAndSessionIsKept() {
+    void tokenRotatedByAnotherRequestIsUnauthenticatedAndSessionIsKept(CapturedOutput output) {
         byte[] winnerHash = RefreshTokenCodec.hash("winner-token");
         givenSession(winnerHash, expiry); // 잠금을 기다리는 사이 다른 요청이 먼저 회전한 상태
 
         expectUnauthenticated();
         assertThat(session.hasRefreshTokenHash(winnerHash)).isTrue(); // 승자 세션은 건드리지 않음
         assertThat(session.getRevokedAt()).isNull();
+        assertThat(output).contains("reason=HASH_CHANGED");
     }
 
     @Test
-    void expiredSessionIsUnauthenticated() {
+    void expiredSessionIsUnauthenticated(CapturedOutput output) {
         givenSession(RefreshTokenCodec.hash(REFRESH), NOW);
 
         expectUnauthenticated();
         verify(issuer, never()).issue(anyLong(), any(), any(), any());
+        assertThat(output).contains("reason=SESSION_INACTIVE");
     }
 
     @Test
-    void disabledMemberIsUnauthenticated() {
+    void disabledMemberIsUnauthenticated(CapturedOutput output) {
         givenMember(MemberStatus.DISABLED);
 
         expectUnauthenticated();
+        assertThat(output).contains("reason=MEMBER_BLOCKED");
     }
 
     @Test
-    void lessThanOneSecondLeftIsUnauthenticatedAndDoesNotRotate() {
+    void lessThanOneSecondLeftIsUnauthenticatedAndDoesNotRotate(CapturedOutput output) {
         when(issuer.issue(anyLong(), any(), any(), any())).thenThrow(new IllegalStateException("too short"));
 
         expectUnauthenticated();
         assertThat(session.hasRefreshTokenHash(RefreshTokenCodec.hash(REFRESH))).isTrue();
+        assertThat(output).contains("reason=NEAR_EXPIRY");
     }
 
     private void expectUnauthenticated() {

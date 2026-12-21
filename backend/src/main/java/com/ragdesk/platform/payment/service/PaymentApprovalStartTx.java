@@ -1,6 +1,7 @@
 package com.ragdesk.platform.payment.service;
 
 import com.ragdesk.platform.account.service.AccountService;
+import com.ragdesk.platform.application.service.ProductionPaymentWorkSignalService;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
@@ -25,6 +26,7 @@ public class PaymentApprovalStartTx {
     private final AccountService accountService;
     private final ChatbotService chatbotService;
     private final Clock clock;
+    private final ProductionPaymentWorkSignalService productionPaymentWorkSignalService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApprovalPlan prepare(LoginUser actor, Long orderId, String paymentToken) {
@@ -44,19 +46,26 @@ public class PaymentApprovalStartTx {
             return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), false, true);
         }
 
-        if ("PENDING".equals(order.getStatus()) || "UNKNOWN".equals(order.getStatus())) {
-            return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), false, false);
+        if (PaymentOrderActionPolicy.canCheckResult(order.getStatus())) {
+            return new ApprovalPlan(
+                order.getPgPaymentId(), order.getAmount(), false, false
+            );
         }
 
         Instant now = clock.instant();
         if ("EXPIRED".equals(order.getStatus())
-            || ("CREATED".equals(order.getStatus()) && now.isAfter(order.getExpiresAt()))) {
+            || ("CREATED".equals(order.getStatus())
+            && PaymentOrderActionPolicy.isExpired(order.getExpiresAt(), now))) {
             throw new BusinessException(PaymentErrorCode.ORDER_EXPIRED);
         }
 
-        if (!"CREATED".equals(order.getStatus())
-            || order.getApprovalCommittedAt() != null
-            || !Integer.valueOf(1).equals(order.getPendingSlot())) {
+        if (!PaymentOrderActionPolicy.canContinue(
+            order.getStatus(),
+            order.getPendingSlot(),
+            order.getApprovalCommittedAt(),
+            order.getExpiresAt(),
+            now
+        )) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
 
@@ -65,6 +74,14 @@ public class PaymentApprovalStartTx {
         }
 
         order.startApproval(now.truncatedTo(ChronoUnit.MICROS));
+
+        if ("PRODUCTION".equals(order.getKind())) {
+            productionPaymentWorkSignalService.appendPaymentChangedSignal(
+                order.getQuoteId(),
+                order.getBotId()
+            );
+        }
+
         return new ApprovalPlan(order.getPgPaymentId(), order.getAmount(), true, false);
     }
 
