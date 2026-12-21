@@ -1,13 +1,22 @@
 // C10 토큰 결제 (#28, F-TOK-002, API-04-02·04-03·04-05)
-// 흐름: 챗봇·상품 선택 → 모의 충전 → 주문 생성 → 확정 → 성공하면 C09로 이동
-// shortcut: 1차는 "모의 충전"이라 PG 결제창 없이 가짜 결제 토큰으로 확정 (local·test의 Fake PG가 성공 처리)
-//           실제 포트원 결제창 연결은 #13
+// 흐름: 챗봇·상품 선택 → 주문 생성 → (포트원 결제창) → 확정 → 성공하면 C09로 이동
+// 주문 응답에 pgCheckout이 있으면 포트원 결제창으로 받은 결제 토큰으로 확정하고,
+// pgCheckout이 null이면(포트원 설정이 없는 local·test) 모의 토큰으로 확정 (Fake PG가 성공 처리)
 // 스타일: 최종 디자인 미확정이라 화면 전용 CSS 없이 공통(index.css)만 사용
 import { useEffect, useState } from 'react';
 import { generatePath, useNavigate, useSearchParams } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { chatbotApi } from '../../features/chatbot/chatbotApi';
 import type { BotView } from '../../features/chatbot/types';
+import {
+  EMPTY_TOKEN_CODE,
+  requestPgPayment,
+} from '../../features/payment/pgPayment';
+import {
+  PG_CANCELED_MESSAGE,
+  PG_FAILED_MESSAGE,
+  PG_NO_TOKEN_MESSAGE,
+} from '../../features/production/productionPaymentFormat';
 import { tokenApi } from '../../features/token/tokenApi';
 import type { TokenProduct } from '../../features/token/orderTypes';
 import { ApiError } from '../../shared/api/ApiError';
@@ -24,6 +33,7 @@ type Submit =
   | { status: 'idle' }
   | { status: 'busy' }
   | { status: 'pending' } // 결제는 요청했지만 아직 확인 중 (202)
+  | { status: 'canceled' } // 사용자가 결제창을 닫음
   | { status: 'error'; message: string };
 
 // 서버 코드별 안내. 서버 기본 문구가 충전 상황과 안 맞는 것(REFUND_BLOCKED 등)은 화면에서 바꿈
@@ -59,6 +69,8 @@ export function C10TokenPurchasePage() {
   const [botId, setBotId] = useState(searchParams.get('botId') ?? '');
   const [productCode, setProductCode] = useState('');
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' });
+  // 마지막 주문에서 포트원 설정이 없었는지 (주문을 만들어 봐야 알 수 있어 처음에는 false)
+  const [mockMode, setMockMode] = useState(false);
 
   // 챗봇 목록과 상품을 동시에 요청. C09에서 왔으면 그 챗봇을 미리 선택
   useEffect(() => {
@@ -99,10 +111,35 @@ export function C10TokenPurchasePage() {
     setSubmit({ status: 'busy' });
     try {
       const order = await tokenApi.createOrder(botId, productCode);
-      const confirmed = await tokenApi.confirmOrder(
-        order.id,
-        `mock-${order.pgPaymentId}`,
-      );
+      setMockMode(order.pgCheckout === null);
+      let paymentToken = `mock-${order.pgPaymentId}`;
+      if (order.pgCheckout !== null) {
+        const result = await requestPgPayment({
+          pgCheckout: order.pgCheckout,
+          paymentId: order.pgPaymentId,
+          orderName:
+            order.tokenQuantity === null
+              ? '토큰 충전'
+              : `토큰 ${order.tokenQuantity}개`,
+          amount: order.amount,
+        });
+        if (result.kind === 'canceled') {
+          setSubmit({ status: 'canceled' });
+          return;
+        }
+        if (result.kind === 'failed') {
+          setSubmit({
+            status: 'error',
+            message:
+              result.code === EMPTY_TOKEN_CODE
+                ? PG_NO_TOKEN_MESSAGE
+                : PG_FAILED_MESSAGE,
+          });
+          return;
+        }
+        paymentToken = result.paymentToken;
+      }
+      const confirmed = await tokenApi.confirmOrder(order.id, paymentToken);
       if (confirmed.status === 'PAID') {
         navigate(generatePath(paths.C09, { botId }));
         return;
@@ -188,7 +225,11 @@ export function C10TokenPurchasePage() {
               className="button button--primary"
               disabled={submit.status === 'busy' || blocked || !productCode}
             >
-              {submit.status === 'busy' ? '처리 중…' : '모의 충전'}
+              {submit.status === 'busy'
+                ? '처리 중…'
+                : mockMode
+                  ? '모의 충전'
+                  : '충전하기'}
             </button>
           </p>
 
@@ -197,6 +238,9 @@ export function C10TokenPurchasePage() {
               결제를 확인하고 있습니다. 잠시 후 토큰 관리 화면에서 잔액을 확인해
               주세요.
             </p>
+          )}
+          {submit.status === 'canceled' && (
+            <p role="status">{PG_CANCELED_MESSAGE}</p>
           )}
           {submit.status === 'error' && <p role="alert">{submit.message}</p>}
         </form>

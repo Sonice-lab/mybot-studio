@@ -513,3 +513,14 @@
     align-self: start;
   }
 }
+
+a.support-work-message-available {
+  display: block;
+  box-sizing: border-box;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
