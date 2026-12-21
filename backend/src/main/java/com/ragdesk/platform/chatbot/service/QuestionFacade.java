@@ -9,6 +9,7 @@ import com.ragdesk.platform.chatbot.widget.WidgetErrorCode;
 import com.ragdesk.platform.chatbot.widget.WidgetRateLimiter;
 import com.ragdesk.platform.chatbot.widget.WidgetTokenVerifier;
 import com.ragdesk.platform.chatbot.widget.WidgetTokenVerifier.WidgetSession;
+import com.ragdesk.platform.chatbot.widget.AiConcurrencyLimiter;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.knowledge.service.QuestionRewriter;
@@ -20,6 +21,7 @@ import com.ragdesk.platform.statistics.service.QuestionOutcomeService;
 import com.ragdesk.platform.token.service.TokenReservationService;
 import com.ragdesk.platform.token.service.TokenReservationService.ReserveResult;
 import com.ragdesk.platform.token.service.TokenReservationService.Settlement;
+import com.ragdesk.platform.token.service.TokenWalletQueryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 
 // 방문자 질문 (#49, API-06-14, 상세설계 9장). 트랜잭션 밖 오케스트레이터 — 이전 대화가 있으면 ③에서 질문을 먼저 재구성 (#81)
-//   ① 트랜잭션 밖: 토큰·도메인 → 입력 → 운영 상태 → 빈도 (여기서 거절되면 차감·기록 없음)
+//   ① 트랜잭션 밖: 토큰·도메인 → 입력 → 운영 상태 → 빈도 → 잔액 미리 확인 → 동시 슬롯 (#68) (여기서 거절되면 차감·기록 없음)
 //   ② TX1: 챗봇 잠금 → 활성 값 고정 → 재요청 확인 → 토큰 예약 (부족이면 INSUFFICIENT_TOKEN 기록하고 끝)
 //   ③ 트랜잭션 밖: 검색·AI 답변 (잠금을 잡은 채 AI를 기다리지 않음)
 //   ④ TX2: 첫 줄 챗봇 잠금 → 정산(정상 답변만 차감) → 결과 1건 기록
@@ -51,6 +53,8 @@ public class QuestionFacade {
     private final RagAnswerService ragAnswerService;
     private final QuestionRewriter questionRewriter;
     private final TransactionTemplate transaction;
+    private final TokenWalletQueryService tokenWalletQueryService;
+    private final AiConcurrencyLimiter aiConcurrencyLimiter;
 
     // TX1 결과. reservationId가 null이면 토큰 부족으로 이미 끝남
     private record Prepared(QuestionSnapshot snapshot, Long reservationId) {}
@@ -68,17 +72,29 @@ public class QuestionFacade {
         widgetRateLimiter.checkQuestion(session.tokenId(), clientIp);
 
         long botId = session.botId();
-        Prepared prepared = transaction.execute(status -> reserve(botId, requestKey));
-        QuestionSnapshot snapshot = prepared.snapshot();
-        if (prepared.reservationId() == null) {
-            return QuestionResponse.notAnswered(Outcome.INSUFFICIENT_TOKEN, snapshot);
+        // 부족 우선 검사: 쓸 토큰이 없으면 슬롯 없이 TX1로 → INSUFFICIENT_TOKEN 1건 기록 (부족한 방문자가 자리를 차지하지 않음)
+        // 잠그지 않은 값이라 그사이 충전되면 슬롯 없이 AI를 1건 부를 수 있음 → 드물어서 허용 (#68 합의)
+        boolean slotNeeded = tokenWalletQueryService.hasUsable(botId);
+        if (slotNeeded && !aiConcurrencyLimiter.tryAcquire()) {
+            throw new BusinessException(WidgetErrorCode.AI_CONCURRENCY_LIMIT);
         }
+        try {
+            Prepared prepared = transaction.execute(status -> reserve(botId, requestKey));
+            QuestionSnapshot snapshot = prepared.snapshot();
+            if (prepared.reservationId() == null) {
+                return QuestionResponse.notAnswered(Outcome.INSUFFICIENT_TOKEN, snapshot);
+            }
 
-        RagAnswer rag = answer(botId, snapshot, context, question);
-        Outcome outcome = transaction.execute(status -> settle(botId, requestKey, prepared, rag));
-        return outcome == Outcome.ANSWERED
-            ? QuestionResponse.answered(rag.answer())
-            : QuestionResponse.notAnswered(outcome, snapshot);
+            RagAnswer rag = answer(botId, snapshot, context, question);
+            Outcome outcome = transaction.execute(status -> settle(botId, requestKey, prepared, rag));
+            return outcome == Outcome.ANSWERED
+                ? QuestionResponse.answered(rag.answer())
+                : QuestionResponse.notAnswered(outcome, snapshot);
+        } finally {
+            if (slotNeeded) {
+                aiConcurrencyLimiter.release(); // 정산(TX2)까지 끝난 뒤, 중간 예외(재요청 409 등)에도 반드시 반납
+            }
+        }
     }
 
     private Prepared reserve(long botId, String requestKey) {
