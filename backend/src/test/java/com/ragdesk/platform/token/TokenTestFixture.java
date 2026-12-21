@@ -100,6 +100,7 @@ public final class TokenTestFixture {
         jdbc.update("DELETE FROM bot_settings WHERE bot_id = ?", botId);
         jdbc.update("DELETE FROM bots WHERE id = ?", botId);
         jdbc.update("DELETE FROM workspaces WHERE id = ?", workspaceId);
+        jdbc.update("DELETE FROM notifications WHERE member_id = ?", memberId); // #71 토큰 부족 알림
         jdbc.update("DELETE FROM members WHERE id = ?", memberId);
     }
 

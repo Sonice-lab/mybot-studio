@@ -13,6 +13,8 @@ export type NotificationType =
   | 'QUOTE_OFFERED'
   | 'PAYMENT_COMPLETED'
   | 'PRODUCTION_COMPLETED'
+  | 'TOKEN_LOW'
+  | 'TOKEN_EMPTY'
   | 'REFUND_RESULT';
 
 // 백엔드 notification/service/NotificationTargetType. P1 화면 이동(#84)에서 사용
