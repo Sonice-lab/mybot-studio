@@ -66,4 +66,9 @@ public class RefreshCookies {
             .findFirst();
     }
 
+    // 실패 이유 로그용 (#66 후속): 형식과 상관없이 rd_refresh 쿠키가 요청에 붙어 왔는지
+    public boolean isPresent(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        return cookies != null && Arrays.stream(cookies).anyMatch(c -> NAME.equals(c.getName()));
+    }
 }

@@ -26,6 +26,13 @@ public interface ChatbotService {
     // - ISSUED 아님 → INVALID_STATE (409)
     void revoke(Long botId);
 
+    // 회원 탈퇴 완료 (#70). 워크스페이스의 모든 챗봇을 ID 오름차순으로 잠그고 WITHDRAWN으로 바꿈 (다시 켤 수 없음)
+    // - 호출자 트랜잭션 안에서만 호출 (없으면 IllegalTransactionStateException)
+    // - 승인 전(PROVISIONING)·운영 중(ISSUED) → WITHDRAWN. 이미 REVOKED·WITHDRAWN이면 건너뜀 (두 번 불러도 안전)
+    // - 챗봇이 하나도 없으면 아무것도 안 함
+    // - 바뀐 뒤: findWidgetBot은 serviceAvailable=false, snapshotForQuestion은 BOT_UNAVAILABLE (설치 코드 차단)
+    void deactivateAllForWithdrawal(Long workspaceId);
+
     // 챗봇 행 잠금 (#38 결제 확정, #46 최초 승인). 잠금 순서 bot → wallet → lot
     // - 호출자 트랜잭션 안에서만 호출 (없으면 IllegalTransactionStateException)
     // - 챗봇 없음 → RESOURCE_NOT_FOUND (404)
