@@ -9,7 +9,11 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
 
+import com.ragdesk.platform.chatbot.widget.AiConcurrencyLimiter;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.ChatbotErrorCode;
 import com.ragdesk.platform.chatbot.dto.QuestionRequest;
@@ -67,6 +71,7 @@ class QuestionFacadeTest {
     @Autowired WidgetRateLimiter widgetRateLimiter;
     @MockitoBean RagAnswerService ragAnswerService;
     @MockitoBean QuestionRewriter questionRewriter;
+    @MockitoSpyBean AiConcurrencyLimiter aiConcurrencyLimiter;
 
     private static final List<Turn> CONTEXT = List.of(new Turn("반품 기간이 어떻게 되나요?", "7일 이내입니다."));
 
@@ -330,6 +335,39 @@ class QuestionFacadeTest {
     void 잔액이_없으면_맥락이_있어도_재구성하지_않는다() {
         assertThat(ask("key-1", "그럼 교환은요?", CONTEXT).outcome()).isEqualTo(Outcome.INSUFFICIENT_TOKEN);
         verifyNoInteractions(questionRewriter, ragAnswerService);
+    }
+
+    @Test
+    void 동시_처리_자리가_없으면_429이고_예약_기록_AI_호출이_없다() {
+        grantBasic();
+        doReturn(false).when(aiConcurrencyLimiter).tryAcquire();
+
+        assertError(() -> ask("key-1", "질문"), WidgetErrorCode.AI_CONCURRENCY_LIMIT);
+        assertThat(walletAvailable()).isEqualTo(100);
+        assertThat(outcomes()).isEmpty(); // 사전 제한은 집계 제외
+        verifyNoInteractions(ragAnswerService);
+        verify(aiConcurrencyLimiter, never()).release(); // 잡지 않은 자리는 돌려주지 않음
+    }
+
+    @Test
+    void 정산까지_끝나면_자리를_돌려주고_도중_예외에도_돌려준다() {
+        grantBasic();
+        answerWith(new RagAnswer(RagAnswerService.Outcome.ANSWERED, "답", List.of(), null));
+
+        ask("key-1", "질문");
+        assertError(() -> ask("key-1", "질문"), ChatbotErrorCode.QUESTION_ALREADY_PROCESSED); // TX1에서 예외
+
+        verify(aiConcurrencyLimiter, times(2)).tryAcquire();
+        verify(aiConcurrencyLimiter, times(2)).release();
+    }
+
+    @Test
+    void 잔액이_없으면_자리를_잡지_않고_INSUFFICIENT_TOKEN을_기록한다() {
+        doReturn(false).when(aiConcurrencyLimiter).tryAcquire(); // 꽉 차 있어도 부족 안내는 받음
+
+        assertThat(ask("key-1", "질문").outcome()).isEqualTo(Outcome.INSUFFICIENT_TOKEN);
+        assertThat(outcomes()).containsExactly("INSUFFICIENT_TOKEN");
+        verify(aiConcurrencyLimiter, never()).tryAcquire();
     }
 
     private QuestionResponse ask(String requestKey, String question) {

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -61,7 +62,8 @@ class BotControllerTest {
     }
 
     private static BotView sampleView() {
-        return new BotView("5", "쇼핑몰 도우미", "샵", BotLifecycle.ISSUED, true, false, true, null);
+        return new BotView("5", "쇼핑몰 도우미", "샵", BotLifecycle.ISSUED, true, false, true, null,
+                "안녕하세요", "#3366FF", "고객센터", "https://shop.com/contact");
     }
 
     @Test
@@ -149,5 +151,44 @@ class BotControllerTest {
                         .content("{\"active\":true}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("REFUND_BLOCKED"));
+    }
+
+    // --- API-06-08 표시 설정 수정 (#83) ---
+
+    @Test
+    void 표시_설정_수정은_보낸_항목만_서비스에_넘기고_BotView를_돌려준다() throws Exception {
+        given(botManagementService.updateSettings(eq(5L), eq(WORKSPACE_ID), any())).willReturn(sampleView());
+
+        mockMvc.perform(asClient(patch("/api/v1/bots/5/settings")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"botName\":\"새 이름\",\"color\":\"#112233\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value("5"))
+                .andExpect(jsonPath("$.data.welcome").value("안녕하세요"))
+                .andExpect(jsonPath("$.data.color").value("#3366FF"));
+        verify(botManagementService).updateSettings(eq(5L), eq(WORKSPACE_ID),
+                org.mockito.ArgumentMatchers.argThat(r -> "새 이름".equals(r.botName())
+                        && "#112233".equals(r.color()) && r.siteName() == null && r.welcome() == null));
+    }
+
+    @Test
+    void 표시_설정_길이가_컬럼_상한을_넘으면_400() throws Exception {
+        String tooLongName = "가".repeat(101);
+
+        mockMvc.perform(asClient(patch("/api/v1/bots/5/settings")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"botName\":\"" + tooLongName + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        verifyNoInteractions(botManagementService);
+    }
+
+    @Test
+    void 표시_설정_수정도_로그인이_필요하다() throws Exception {
+        mockMvc.perform(patch("/api/v1/bots/5/settings").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"botName\":\"이름\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(botManagementService);
     }
 }

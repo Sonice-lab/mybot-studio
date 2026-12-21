@@ -1,6 +1,6 @@
 // C07 챗봇 통합 관리 — 개요 탭 (#103, F-BOT-001·F-BOT-006, API-06-02·06-07·06-09)
 // 운영 상태·켜기/끄기·토큰 잔액. 설치·도메인(C08), 토큰(C09)은 탭과 버튼으로 이동
-// P1(기본정보·디자인 수정, PDF 교체)은 1차 범위가 아니라 없음
+// 기본정보·디자인 수정은 C15(표시 설정 탭), PDF 교체는 P1이라 아직 없음
 import { useCallback } from 'react';
 import { generatePath, Link, useParams } from 'react-router';
 import { paths } from '../../app/router/paths';

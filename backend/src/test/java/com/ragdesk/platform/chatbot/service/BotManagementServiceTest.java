@@ -6,15 +6,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.ChatbotErrorCode;
 import com.ragdesk.platform.chatbot.dto.ActivationRequest;
+import com.ragdesk.platform.chatbot.dto.BotSettingsRequest;
 import com.ragdesk.platform.chatbot.dto.BotView;
 import com.ragdesk.platform.chatbot.dto.InstallationView;
 import com.ragdesk.platform.chatbot.dto.OriginRequest;
 import com.ragdesk.platform.chatbot.dto.OriginView;
+import com.ragdesk.platform.chatbot.entity.BotSetting;
 import com.ragdesk.platform.chatbot.repository.BotRepository;
+import com.ragdesk.platform.chatbot.repository.BotSettingRepository;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.ErrorCode;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +46,9 @@ class BotManagementServiceTest {
 
     @Autowired
     private BotRepository botRepository;
+
+    @Autowired
+    private BotSettingRepository botSettingRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -237,5 +244,177 @@ class BotManagementServiceTest {
 
         assertError(() -> botManagementService.changeActivation(candidate, myWorkspaceId, new ActivationRequest(true)),
                 CommonErrorCode.INVALID_STATE);
+    }
+
+    // --- API-06-08 표시 설정 수정 (#83) ---
+
+    // 활성 설정(revision 1)이 있는 승인된 챗봇
+    private Long issuedBotWithSetting(Long workspaceId) {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+        BotSetting setting = botSettingRepository.save(new BotSetting(
+                botId, "상담봇", "테스트 쇼핑몰", "고객센터 1588-0000", "https://shop.com/contact",
+                "안녕하세요", "#3366FF", 1, "{}", Instant.now()));
+        chatbotService.activateVersion(botId, null, setting.getId());
+        return botId;
+    }
+
+    private static BotSettingsRequest only(String siteName, String contactText, String contactUrl,
+                                           String botName, String color, String welcome) {
+        return new BotSettingsRequest(siteName, contactText, contactUrl, botName, color, welcome);
+    }
+
+    private int settingCount(Long botId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM bot_settings WHERE bot_id = ?", Integer.class, botId);
+    }
+
+    @Test
+    void 상세에_표시_설정의_현재_값이_담긴다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        BotView view = botManagementService.findById(botId, myWorkspaceId);
+
+        assertThat(view.welcome()).isEqualTo("안녕하세요");
+        assertThat(view.color()).isEqualTo("#3366FF");
+        assertThat(view.contactText()).isEqualTo("고객센터 1588-0000");
+        assertThat(view.contactUrl()).isEqualTo("https://shop.com/contact");
+    }
+
+    @Test
+    void 설정을_고치면_새_revision이_활성이_되고_이전_설정은_남는다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+        Long oldSettingId = botRepository.findById(botId).orElseThrow().getActiveSettingId();
+
+        BotView view = botManagementService.updateSettings(botId, myWorkspaceId,
+                only(null, null, null, "새 이름", "#112233", "새 환영 문구"));
+        flushAndClear();
+
+        assertThat(view.botName()).isEqualTo("새 이름");
+        assertThat(view.color()).isEqualTo("#112233");
+        assertThat(view.welcome()).isEqualTo("새 환영 문구");
+        Long newSettingId = botRepository.findById(botId).orElseThrow().getActiveSettingId();
+        assertThat(newSettingId).isNotEqualTo(oldSettingId);
+        // 이전 설정은 그대로 남아 진행 중인 질문·테스트가 계속 가리킬 수 있다
+        assertThat(botSettingRepository.findById(oldSettingId).orElseThrow().getBotName()).isEqualTo("상담봇");
+        assertThat(botSettingRepository.findById(newSettingId).orElseThrow().getRevision()).isEqualTo(2);
+        assertThat(settingCount(botId)).isEqualTo(2);
+    }
+
+    @Test
+    void 보내지_않은_항목은_그대로_이어진다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        BotView view = botManagementService.updateSettings(botId, myWorkspaceId,
+                only("새 사이트", null, null, null, null, null));
+
+        assertThat(view.siteName()).isEqualTo("새 사이트");
+        assertThat(view.botName()).isEqualTo("상담봇");
+        assertThat(view.color()).isEqualTo("#3366FF");
+        assertThat(view.contactText()).isEqualTo("고객센터 1588-0000");
+        assertThat(view.contactUrl()).isEqualTo("https://shop.com/contact");
+    }
+
+    @Test
+    void 값이_그대로면_새_revision을_만들지_않는다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        botManagementService.updateSettings(botId, myWorkspaceId,
+                only("테스트 쇼핑몰", null, null, "상담봇", "#3366FF", "안녕하세요"));
+        flushAndClear();
+
+        assertThat(settingCount(botId)).isEqualTo(1);
+    }
+
+    @Test
+    void 문의처는_하나만_남겨도_되고_빈_문자열로_지운다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        BotView view = botManagementService.updateSettings(botId, myWorkspaceId,
+                only(null, null, "", null, null, null));
+
+        assertThat(view.contactUrl()).isNull();
+        assertThat(view.contactText()).isEqualTo("고객센터 1588-0000");
+    }
+
+    @Test
+    void 문의처를_둘_다_지우면_400() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        assertError(() -> botManagementService.updateSettings(botId, myWorkspaceId,
+                only(null, "", "", null, null, null)), CommonErrorCode.VALIDATION_FAILED);
+        flushAndClear();
+        assertThat(settingCount(botId)).isEqualTo(1);
+    }
+
+    @Test
+    void 문의처_URL은_절대_http_https만_허용한다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        for (String bad : new String[] {"javascript:alert(1)", "/contact", "ftp://shop.com", "https://", "not a url"}) {
+            assertError(() -> botManagementService.updateSettings(botId, myWorkspaceId,
+                    only(null, null, bad, null, null, null)), CommonErrorCode.VALIDATION_FAILED);
+        }
+        BotView view = botManagementService.updateSettings(botId, myWorkspaceId,
+                only(null, null, "http://shop.com/help", null, null, null));
+        assertThat(view.contactUrl()).isEqualTo("http://shop.com/help");
+    }
+
+    @Test
+    void 색상은_RRGGBB만_허용한다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        for (String bad : new String[] {"red", "#FFF", "3366FF", "#GGGGGG", "#3366FF00"}) {
+            assertError(() -> botManagementService.updateSettings(botId, myWorkspaceId,
+                    only(null, null, null, null, bad, null)), CommonErrorCode.VALIDATION_FAILED);
+        }
+    }
+
+    @Test
+    void 필수_항목을_공백으로_보내면_400() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        assertError(() -> botManagementService.updateSettings(botId, myWorkspaceId,
+                only(null, null, null, "   ", null, null)), CommonErrorCode.VALIDATION_FAILED);
+        assertError(() -> botManagementService.updateSettings(botId, myWorkspaceId,
+                only(" ", null, null, null, null, null)), CommonErrorCode.VALIDATION_FAILED);
+        assertError(() -> botManagementService.updateSettings(botId, myWorkspaceId,
+                only(null, null, null, null, null, "")), CommonErrorCode.VALIDATION_FAILED);
+    }
+
+    @Test
+    void 바꿀_항목이_하나도_없으면_400() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        assertError(() -> botManagementService.updateSettings(botId, myWorkspaceId,
+                only(null, null, null, null, null, null)), CommonErrorCode.VALIDATION_FAILED);
+    }
+
+    @Test
+    void 남의_챗봇_설정은_고칠_수_없다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+
+        assertError(() -> botManagementService.updateSettings(botId, otherWorkspaceId,
+                only(null, null, null, "탈취", null, null)), CommonErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    @Test
+    void 승인_전_챗봇은_설정을_고칠_수_없다() {
+        Long candidate = chatbotService.createCandidateBot(myWorkspaceId);
+
+        assertError(() -> botManagementService.updateSettings(candidate, myWorkspaceId,
+                only(null, null, null, "이름", null, null)), CommonErrorCode.INVALID_STATE);
+    }
+
+    @Test
+    void 꺼져_있거나_환불_차단_중이어도_설정은_고칠_수_있다() {
+        Long botId = issuedBotWithSetting(myWorkspaceId);
+        botManagementService.changeActivation(botId, myWorkspaceId, new ActivationRequest(false));
+        chatbotService.setRefundBlock(botId, true);
+
+        BotView view = botManagementService.updateSettings(botId, myWorkspaceId,
+                only(null, null, null, "수정된 이름", null, null));
+
+        assertThat(view.botName()).isEqualTo("수정된 이름");
+        assertThat(view.manualActive()).isFalse();
+        assertThat(view.refundBlocked()).isTrue();
     }
 }

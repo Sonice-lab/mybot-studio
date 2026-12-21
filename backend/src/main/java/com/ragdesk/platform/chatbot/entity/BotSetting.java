@@ -71,4 +71,12 @@ public class BotSetting {
         this.retrievalConfig = retrievalConfig;
         this.createdAt = now;
     }
+
+    // 표시 설정 수정 (#83): 설정은 불변이라 고치지 않고, 같은 챗봇의 다음 revision을 새로 만든다.
+    // 검색 설정(retrievalConfig)은 그대로 이어받음
+    public BotSetting nextRevision(String botName, String siteName, String contactText, String contactUrl,
+                                   String welcome, String color, int revision, Instant now) {
+        return new BotSetting(this.botId, botName, siteName, contactText, contactUrl,
+            welcome, color, revision, this.retrievalConfig, now);
+    }
 }

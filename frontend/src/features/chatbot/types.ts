@@ -14,6 +14,22 @@ export interface BotView {
   refundBlocked: boolean; // 최초 환불 접수로 막힘
   serviceAvailable: boolean; // 실제로 방문자에게 답할 수 있는 상태
   activeVersionId: string | null;
+  // 표시 설정의 현재 값 (API-06-08·C15가 입력칸을 채움). 승인 전에는 null
+  welcome: string | null;
+  color: string | null; // #RRGGBB
+  contactText: string | null;
+  contactUrl: string | null;
+}
+
+// API-06-08 요청. 보낸 항목만 바뀜(null/생략 = 그대로).
+// 문의처(contactText·contactUrl)만 빈 문자열("")로 지울 수 있고, 둘 다 지우면 400
+export interface BotSettingsRequest {
+  siteName?: string;
+  contactText?: string;
+  contactUrl?: string;
+  botName?: string;
+  color?: string;
+  welcome?: string;
 }
 
 // API-06-03

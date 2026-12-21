@@ -1,6 +1,7 @@
 // 챗봇 관리 API 호출 모음 (화면마다 주소를 따로 쓰지 않게)
 import { apiClient } from '../../shared/api/apiClient';
 import type {
+  BotSettingsRequest,
   BotView,
   InstallationView,
   JobSummary,
@@ -22,6 +23,11 @@ export const chatbotApi = {
   // API-06-07 켜기·끄기. 환불 진행 중에는 409
   setActive: (botId: string, active: boolean) =>
     apiClient.put<BotView>(`${botPath(botId)}/activation`, { active }),
+
+  // API-06-08 표시 설정 수정. 보낸 항목만 바뀌고 응답은 바뀐 BotView.
+  // 승인 전 챗봇은 409, 남의 챗봇은 404, 형식이 틀리면 400
+  updateSettings: (botId: string, request: BotSettingsRequest) =>
+    apiClient.patch<BotView>(`${botPath(botId)}/settings`, request),
 
   // API-06-03 공개 ID·설치 코드
   getInstallation: (botId: string) =>
