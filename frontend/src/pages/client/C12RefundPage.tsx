@@ -144,6 +144,19 @@ function RefundDetail({ refundId }: { refundId: string }) {
             </dd>
           </dl>
 
+          {state.refund.kind === 'INITIAL' &&
+            state.refund.pgStartedAt === null && (
+              <p>
+                충전 토큰 환불액은 환불을 실행하는 시점에 남은 토큰 수량으로
+                다시 계산되어, 예정 금액과 달라질 수 있습니다.
+              </p>
+            )}
+          {state.refund.settlementHold && (
+            <p role="status">
+              처리 중인 질문의 토큰이 정리되는 대로 환불을 진행합니다.
+            </p>
+          )}
+
           {hasAction(state.refund.allowedActions, 'CANCEL') && (
             <>
               <p>

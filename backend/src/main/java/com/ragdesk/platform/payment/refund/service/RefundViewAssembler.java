@@ -7,6 +7,8 @@ import com.ragdesk.platform.payment.refund.entity.RefundItem;
 import com.ragdesk.platform.payment.refund.entity.RefundRequest;
 import com.ragdesk.platform.payment.refund.entity.RefundStatus;
 import com.ragdesk.platform.payment.refund.repository.RefundItemRepository;
+import com.ragdesk.platform.payment.refund.entity.RefundKind;
+import com.ragdesk.platform.payment.refund.service.InitialSettlementEstimator.Estimate;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -21,14 +23,17 @@ public class RefundViewAssembler {
     public enum Viewer { CUSTOMER, ADMIN }
 
     private final RefundItemRepository itemRepository;
+    private final InitialSettlementEstimator estimator;
 
-    public RefundViewAssembler(RefundItemRepository itemRepository) {
+    public RefundViewAssembler(RefundItemRepository itemRepository, InitialSettlementEstimator estimator) {
         this.itemRepository = itemRepository;
+        this.estimator = estimator;
     }
 
-    // 상세용: 요청 1건 → 항목 조회 1번
+    // 상세용: 요청 1건 → 항목 조회 1번 (+ PG 실행 전 최초 환불이면 예상 계산 1번)
     public RefundView toView(RefundRequest request, Viewer viewer) {
-        return build(request, itemRepository.findByRefundIdOrderByIdAsc(request.getId()), viewer);
+        return build(request, itemRepository.findByRefundIdOrderByIdAsc(request.getId()),
+            estimate(List.of(request)), viewer);
     }
 
     // 목록용: 요청 N건의 항목을 한 번에 읽어 요청별로 나눔 → 항목 조회 1번 (N+1 방지)
@@ -39,13 +44,36 @@ public class RefundViewAssembler {
         List<Long> ids = requests.stream().map(RefundRequest::getId).toList();
         Map<Long, List<RefundItem>> itemsByRefund = itemRepository.findByRefundIdInOrderByIdAsc(ids).stream()
             .collect(Collectors.groupingBy(RefundItem::getRefundId));
+        Map<Long, Estimate> estimates = estimate(requests);
         return requests.stream()
-            .map(r -> build(r, itemsByRefund.getOrDefault(r.getId(), List.of()), viewer))
+            .map(r -> build(r, itemsByRefund.getOrDefault(r.getId(), List.of()), estimates, viewer))
             .toList();
     }
 
-    private RefundView build(RefundRequest request, List<RefundItem> items, Viewer viewer) {
-        long estimated = items.stream().mapToLong(RefundItem::getAmount).sum();
+    // 충전 몫이 아직 항목에 없는 요청의 챗봇만 모아 한 번에 계산
+    private Map<Long, Estimate> estimate(List<RefundRequest> requests) {
+        List<Long> botIds = requests.stream()
+            .filter(RefundViewAssembler::awaitsSettlement)
+            .map(RefundRequest::getBotId)
+            .distinct()
+            .toList();
+        return estimator.estimate(botIds);
+    }
+
+    // 최초 환불의 충전 항목은 PG 실행 시작 트랜잭션에서 추가됨 → 그 전(신청·승인)에는 제작비 항목만 있음
+    private static boolean awaitsSettlement(RefundRequest request) {
+        return request.getKind() == RefundKind.INITIAL && request.getPgStartedAt() == null
+            && (request.getStatus() == RefundStatus.REQUESTED || request.getStatus() == RefundStatus.APPROVED);
+    }
+
+    private RefundView build(RefundRequest request, List<RefundItem> items, Map<Long, Estimate> estimates,
+                             Viewer viewer) {
+        Estimate estimate = awaitsSettlement(request)
+            ? estimates.getOrDefault(request.getBotId(), Estimate.NONE)
+            : Estimate.NONE;
+        long estimated = items.stream().mapToLong(RefundItem::getAmount).sum() + estimate.paidTokenAmount();
+        // 승인됐지만 예약 중인 토큰 등으로 실행을 미루는 중 (실행은 승인 뒤에만 시도)
+        boolean settlementHold = request.getStatus() == RefundStatus.APPROVED && estimate.hold();
         Long finalAmount = request.getStatus() == RefundStatus.COMPLETED
             ? items.stream().filter(i -> i.getStatus() == RefundExecutionStatus.SUCCEEDED)
             .mapToLong(RefundItem::getAmount).sum()
@@ -61,7 +89,7 @@ public class RefundViewAssembler {
             estimated,
             finalAmount,
             request.getPgStartedAt(),
-            false,
+            settlementHold,
             items.stream().map(i -> new RefundItemView(String.valueOf(i.getId()), String.valueOf(i.getPaymentId()),
                 i.getAmount(), i.getStatus())).toList(),
             allowedActions(request, viewer));
