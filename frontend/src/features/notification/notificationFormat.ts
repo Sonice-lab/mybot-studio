@@ -13,6 +13,8 @@ const TITLES: Record<string, string> = {
   QUOTE_OFFERED: '견적 안내',
   PAYMENT_COMPLETED: '결제 완료',
   PRODUCTION_COMPLETED: '제작 완료',
+  TOKEN_LOW: '토큰 부족',
+  TOKEN_EMPTY: '토큰 소진',
   REFUND_RESULT: '환불 결과',
 };
 
