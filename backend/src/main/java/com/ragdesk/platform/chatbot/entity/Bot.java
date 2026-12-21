@@ -84,9 +84,9 @@ public class Bot {
         this.refundBlock = on;
     }
 
-    //환불 완료
+    //최초 환불 완료 (#31) · 제작 불가 환불 완료 (#69, 승인 전 챗봇)
     public void revoke() {
-        if (this.lifecycle != BotLifecycle.ISSUED) {
+        if (this.lifecycle != BotLifecycle.ISSUED && this.lifecycle != BotLifecycle.PROVISIONING) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
         this.lifecycle = BotLifecycle.REVOKED;
