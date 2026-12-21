@@ -25,6 +25,7 @@ export const paths = {
   C10: '/app/token-purchase', // 토큰 결제 (독립 메뉴)
   C11: '/app/payments', // 결제 및 환불 내역
   C12: '/app/refunds/:refundId', // 환불 신청·상세
+  C15: '/app/bots/:botId/settings', // 챗봇 표시 설정 (이름·색상·환영 문구·문의처)
   C16: '/app/me', // 회원정보 (1차는 수정만, 탈퇴는 P1)
   C18: '/app/notices', // 공지 목록 (#227)
   C18_DETAIL: '/app/notices/:postId', // 공지 상세·댓글

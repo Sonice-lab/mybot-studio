@@ -65,6 +65,14 @@ public class Bot {
         this.manualEnabled = true;
     }
 
+    //표시 설정 수정 (#83): 새 설정 revision을 활성 설정으로 교체. 운영 중인 챗봇만
+    public void changeActiveSetting(Long settingId) {
+        if (this.lifecycle != BotLifecycle.ISSUED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        this.activeSettingId = settingId;
+    }
+
     //챗봇 끄고 키는 상태값 변경 메서드
     public void changeManualEnabled(boolean on) {
         if (this.lifecycle != BotLifecycle.ISSUED) {

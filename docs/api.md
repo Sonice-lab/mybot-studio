@@ -74,7 +74,7 @@
 | API-06-05 | POST | `/bots/{botId}/origins` | C P0 | F-BOT-003 | ✅ |
 | API-06-06 | DELETE | `/bots/{botId}/origins/{originId}` | C P0 | F-BOT-003 | ✅ |
 | API-06-07 | PUT | `/bots/{botId}/activation` | C P0 | F-BOT-006 | ✅ |
-| API-06-08 | PATCH | `/bots/{botId}/settings` | C P1 | F-BOT-007 | ✗ |
+| API-06-08 | PATCH | `/bots/{botId}/settings` | C P1 | F-BOT-007 | ✅ |
 | API-06-09 | GET | `/bots/{botId}/wallet` | C P0 | F-TOK-005 | ✅ |
 | API-06-10 | GET | `/bots/{botId}/token-ledger` | C P0 | F-TOK-005 | ✅ |
 | API-06-11 | GET | `/widget/loader.js` (루트) | V P0 | F-BOT-010 | ✅ |
@@ -897,11 +897,14 @@
 | 항목 | 계약 |
 |---|---|
 | 접근 대상·우선순위 | C P1 |
-| 요청 | siteName,contactText,contactUrl,botName,color,welcomeMessage |
-| 응답 및 조건 | BotView |
+| 요청 | siteName,contactText,contactUrl,botName,color,welcome (보낸 항목만 변경, 생략·null은 그대로) |
+| 응답 및 조건 | BotView (변경 후 값) |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
 | 기능 | [F-BOT-007](./functional-spec.md#f-bot-007-기본정보디자인-수정-p1) |
 | 업무 규칙·완료 기준 | BR-BOT-07 · AC-25 |
+| 검증 | siteName 200자·botName 100자·welcome 500자·contactText 500자·contactUrl 2048자 이하. color `#RRGGBB`. contactUrl은 절대 http/https. 문의처는 contactText·contactUrl 중 하나 이상(빈 문자열 `""`로 한쪽을 지울 수 있고 둘 다 지우면 400). siteName·botName·welcome·color는 공백만 보내면 400. 바꿀 항목이 하나도 없으면 400 |
+| 오류 | 400 `VALIDATION_FAILED`, 남의 챗봇 404 `RESOURCE_NOT_FOUND`, 승인 전·활성 설정 없음 409 `INVALID_STATE`. 수동 비활성·환불 차단 중에도 수정 가능 |
+| 반영 방식 | 설정은 불변 스냅샷이라 새 revision을 만들어 `bots.active_setting_id`를 교체(챗봇 행 잠금). 진행 중인 질문은 시작 때 고정한 설정으로 끝까지 처리되고 다음 질문부터 새 설정 적용. 값이 그대로면 새 revision을 만들지 않음 |
 
 공통 인증·소유권·상태 오류는 2장 및 15장 적용. 도메인별 조건은 이 절의 공통 처리 계약 및 14장 DTO 참조.
 
@@ -1732,15 +1735,16 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 
 | API | 구현 위치 | 현재 동작·차이 |
 |---|---|---|
-| 06-01·02 | `BotController` → `BotManagementService` | **차이:** `BotView{id,botName,siteName,lifecycle,manualActive,refundBlocked,serviceAvailable,activeVersionId}` — 명세의 `displayStatus`·`wallet`·`ongoingJobId` 없음. 목록은 `CursorPage`(nextCursor 항상 null, 승인 전 PROVISIONING 챗봇은 목록에서 제외) |
+| 06-01·02 | `BotController` → `BotManagementService` | **차이:** `BotView{id,botName,siteName,lifecycle,manualActive,refundBlocked,serviceAvailable,activeVersionId,welcome,color,contactText,contactUrl}`(마지막 4개는 표시 설정 화면 C15용, #83) — 명세의 `displayStatus`·`wallet`·`ongoingJobId` 없음. 목록은 `CursorPage`(nextCursor 항상 null, 승인 전 PROVISIONING 챗봇은 목록에서 제외) |
 | 06-03 | `BotController` | `{publicId,scriptCode,origins[]}`. `scriptCode` = `<script src="{app.widget.base-url}/widget/loader.js" data-public-id="…" async></script>` (운영 값은 `WIDGET_BASE_URL`) |
 | 06-04~06 | `BotController` | 목록은 `CursorPage`(nextCursor 항상 null). 추가 201 `{id,origin}`, 삭제 204. 정규화 `OriginNormalizer`(http/https, 기본 포트 보충, 경로·쿼리·사용자 정보·와일드카드 거절 → 400 `INVALID_ORIGIN`) |
 | 06-07 `PUT …/activation` | `BotController` | 요청 `{active:boolean}`, 응답 `BotView`. 환불 차단 중 켜기 409 `REFUND_BLOCKED` |
+| 06-08 `PATCH …/settings` | `BotController` → `BotManagementService.updateSettings` | 요청 `{siteName?,contactText?,contactUrl?,botName?,color?,welcome?}`, 응답 `BotView`. 새 `bot_settings` revision 생성 + `active_setting_id` 교체(`Bot.changeActiveSetting`, ISSUED만). 문의처 둘 다 비면 400, 환영 문구 필드명은 `welcome`(명세 초안의 `welcomeMessage`에서 변경) |
 | 06-09·10 | `TokenWalletController` | 소유권 먼저(남의 챗봇 404). 지갑 없으면 모두 0. 원장 30건 고정 + `cursor` |
 | 06-11 `GET /widget/loader.js` | `WidgetFrameController` | `classpath:widget/loader.js`, 짧은 캐시(5분) |
 | 06-12 `GET /widget/{publicId}` | `WidgetFrameController`·`WidgetFramePage` | iframe HTML(`/widget-assets/widget-frame.js`·`.css` 참조) + 챗봇별 CSP `frame-ancestors`(허용 도메인 없으면 `'none'`). 오류도 HTML |
 | 06-13 `POST /widget/{publicId}/sessions` | `WidgetSessionController` → `WidgetSessionService` | 요청 `{parentOrigin}`, 응답 `{token,expiresAt,publicSettings}`. 순서: IP 발급 제한(10회/분) → 챗봇 조회 → 도메인(형식 오류도 403 `ORIGIN_NOT_ALLOWED`) → 운영 상태(409 `BOT_UNAVAILABLE`) → 10분 토큰(HS256, 관리 JWT와 다른 파생 키) |
-| 06-14, 06-08 | — | 미구현 (질문 #49, 설정 P1). 질문용 계약 `WidgetTokenVerifier`·`WidgetRateLimiter`(토큰 10/IP 30회/분)·`TokenReservationService`·`RagAnswerService`는 구현돼 있고 호출처만 없음 |
+| 06-14 | — | 미구현 (질문 #49). 질문용 계약 `WidgetTokenVerifier`·`WidgetRateLimiter`(토큰 10/IP 30회/분)·`TokenReservationService`·`RagAnswerService`는 구현돼 있고 호출처만 없음 |
 
 ### B.7 환불
 
