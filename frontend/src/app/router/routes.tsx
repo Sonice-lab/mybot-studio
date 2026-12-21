@@ -23,6 +23,7 @@ import { C04ConsultationRoomPage } from '../../pages/client/C04ConsultationRoomP
 import { C05SubmissionPage } from '../../pages/client/C05SubmissionPage';
 import { C06ProductionPaymentPage } from '../../pages/client/C06ProductionPaymentPage';
 import { C07BotManagePage } from '../../pages/client/C07BotManagePage';
+import { C15BotSettingsPage } from '../../pages/client/C15BotSettingsPage';
 import { C08InstallPage } from '../../pages/client/C08InstallPage';
 import { C09TokenPage } from '../../pages/client/C09TokenPage';
 import { C10TokenPurchasePage } from '../../pages/client/C10TokenPurchasePage';
@@ -87,6 +88,7 @@ const router = createBrowserRouter([
           { path: paths.C10, element: <C10TokenPurchasePage /> },
           { path: paths.C11, element: <C11PaymentHistoryPage /> },
           { path: paths.C12, element: <C12RefundPage /> },
+          { path: paths.C15, element: <C15BotSettingsPage /> },
           { path: paths.C16, element: <C16MyPage /> },
           { path: paths.C18, element: <C18NoticeListPage /> }, // #227
           { path: paths.C18_DETAIL, element: <C18NoticeDetailPage /> }, // #227

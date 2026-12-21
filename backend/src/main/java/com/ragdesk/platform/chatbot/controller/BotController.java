@@ -70,4 +70,12 @@ public class BotController {
         Long workspaceId = accountService.requireWorkspace(loginUser);
         return ApiResponse.of(botManagementService.changeActivation(botId, workspaceId, request));
     }
+
+    @PatchMapping("/bots/{botId}/settings")
+    public ApiResponse<BotView> updateSettings(@AuthenticationPrincipal LoginUser loginUser,
+                                               @PathVariable(name = "botId") Long botId,
+                                               @Valid @RequestBody BotSettingsRequest request){
+        Long workspaceId = accountService.requireWorkspace(loginUser);
+        return ApiResponse.of(botManagementService.updateSettings(botId, workspaceId, request));
+    }
 }
