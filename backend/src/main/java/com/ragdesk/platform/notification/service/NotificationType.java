@@ -1,4 +1,4 @@
-package com.ragdesk.platform.notification.service;
+        package com.ragdesk.platform.notification.service;
 
 // 알림 종류 — P0 핵심 알림 (docs/functional-spec.md F-NOT-001, docs/prd.md 3.10)
 // DB notifications.type 컬럼(VARCHAR 64)에 이름 그대로 저장됨 → 이미 저장된 값의 이름은 바꾸지 않음
@@ -18,6 +18,7 @@ public enum NotificationType {
     QUOTE_OFFERED,          // 견적 안내 (#37)
     PAYMENT_COMPLETED,      // 결제 완료 (#38)
     PRODUCTION_COMPLETED,   // 제작 완료 (#46)
+    TOKEN_LOW,              // 토큰 10개 이하 진입 (#71, BR-TOK-04)
+    TOKEN_EMPTY,            // 토큰 0개 도달 (#71, BR-TOK-04)
     REFUND_RESULT           // 환불 결과 (#31)
-
 }

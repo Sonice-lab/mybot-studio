@@ -38,18 +38,21 @@ class TokenReservationServiceImpl implements TokenReservationService {
     private final TokenReservationRepository reservationRepository;
     private final TokenLedgerRepository ledgerRepository;
     private final Clock clock;
+    private final LowBalanceNotifier lowBalanceNotifier;
 
     private final EntityManager entityManager;
 
     TokenReservationServiceImpl(TokenWalletRepository walletRepository, TokenLotRepository lotRepository,
                                 TokenReservationRepository reservationRepository,
-                                TokenLedgerRepository ledgerRepository, EntityManager entityManager, Clock clock) {
+                                TokenLedgerRepository ledgerRepository, EntityManager entityManager, Clock clock,
+                                LowBalanceNotifier lowBalanceNotifier) {
         this.walletRepository = walletRepository;
         this.lotRepository = lotRepository;
         this.reservationRepository = reservationRepository;
         this.ledgerRepository = ledgerRepository;
         this.entityManager = entityManager;
         this.clock = clock;
+        this.lowBalanceNotifier = lowBalanceNotifier;
     }
 
     @Override
@@ -121,6 +124,9 @@ class TokenReservationServiceImpl implements TokenReservationService {
             kind = TokenLedgerKind.RETURN;
         }
         ledgerRepository.save(TokenLedger.forReservation(wallet.getId(), lot.getId(), reservation.getId(), kind, now));
+        if (settlement == Settlement.CONFIRM) {
+            lowBalanceNotifier.afterUse(wallet, reservation.getId()); // 토큰 부족·소진 알림 (#71)
+        }
         return true;
     }
 }
