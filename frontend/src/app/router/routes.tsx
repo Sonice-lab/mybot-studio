@@ -3,7 +3,7 @@
 //         새 하위 화면이 필요하면 이슈 댓글로 먼저 알리고 한 줄만 추가
 // 주소는 paths.ts, 접근 검사는 RouteGuard.tsx (가드 → 레이아웃 → 화면 순서로 감쌈)
 
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AdminLayout } from '../layouts/AdminLayout';
 import { ClientLayout } from '../layouts/ClientLayout';
 import { PublicLayout } from '../layouts/PublicLayout';
@@ -74,6 +74,7 @@ const router = createBrowserRouter([
       {
         element: <ClientLayout />,
         children: [
+          { path: '/app', element: <Navigate to={paths.C01} replace /> }, // #294 /app만 입력하면 내 챗봇으로
           { path: paths.C01, element: <C01BotListPage /> },
           { path: paths.C02, element: <C02ProductionRequestPage /> },
           { path: paths.C03, element: <C03ConsultationListPage /> },
