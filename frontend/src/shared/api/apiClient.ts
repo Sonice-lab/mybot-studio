@@ -30,11 +30,16 @@ function readCookie(name: string): string | null {
   return found ? decodeURIComponent(found.substring(name.length + 1)) : null;
 }
 
-function buildHeaders(method: string, hasBody: boolean): Headers {
+function buildHeaders(
+  method: string,
+  hasBody: boolean,
+  withAuth: boolean,
+): Headers {
   const headers = new Headers({ Accept: 'application/json' });
   if (hasBody) headers.set('Content-Type', 'application/json');
 
-  const token = getAccessToken();
+  // refresh는 쿠키로만 인증: 만료된 Bearer를 붙이면 Spring Security 필터가 컨트롤러 전에 401을 냄
+  const token = withAuth ? getAccessToken() : null;
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   if (UNSAFE_METHODS.includes(method)) {
@@ -92,7 +97,7 @@ async function send(
   try {
     return await fetch(`${BASE_URL}${path}`, {
       method,
-      headers: buildHeaders(method, body !== undefined),
+      headers: buildHeaders(method, body !== undefined, path !== REFRESH_PATH),
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin', // Refresh·CSRF 쿠키 전송
     });
