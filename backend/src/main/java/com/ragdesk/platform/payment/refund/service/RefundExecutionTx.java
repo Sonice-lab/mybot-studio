@@ -171,7 +171,8 @@ public class RefundExecutionTx {
                 return Optional.empty(); // 진행 중인 일반 환불, 잠금 없이 읽은 뒤 생긴 충전 → 정리된 뒤 다시
             }
             RefundablePayment payment = payments.get(lot.paymentId());
-            long amount = Math.min(payment.amount() * lot.available() / lot.initialQty(), payment.refundableAmount());
+            long amount = PaidTokenSettlement.amount(payment.amount(), lot.available(), lot.initialQty(),
+                payment.refundableAmount());
             if (amount > 0) {
                 settlements.add(new Settlement(lot, payment, amount));
             }
