@@ -78,7 +78,7 @@ public class Bot {
 
     // 환불 접수시 true, 반려, 철회시 false
     public void changeRefundBlock(boolean on) {
-        if (this.lifecycle == BotLifecycle.REVOKED) {
+        if (this.lifecycle == BotLifecycle.REVOKED || this.lifecycle == BotLifecycle.WITHDRAWN) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
         this.refundBlock = on;
@@ -90,6 +90,14 @@ public class Bot {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
         this.lifecycle = BotLifecycle.REVOKED;
+    }
+
+    //회원 탈퇴 완료 (#70). 승인 전·운영 중 챗봇만 종료. 이미 끝난 챗봇은 호출자가 걸러서 부름
+    public void withdraw() {
+        if (this.lifecycle != BotLifecycle.PROVISIONING && this.lifecycle != BotLifecycle.ISSUED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        this.lifecycle = BotLifecycle.WITHDRAWN;
     }
 
     public boolean isServiceAvailable() {
