@@ -1,6 +1,10 @@
 package com.ragdesk.platform.payment.service;
 
 import java.util.Optional;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -85,6 +89,27 @@ public class PaymentRefundSupport {
                 """, amount, amount, paymentId, amount);
         if (updated != 1) {
             throw new IllegalStateException("환불 금액을 반영할 수 없는 결제: " + paymentId + ", " + amount);
+        }
+    }
+
+    /**
+     * 조회 화면용 (#69 최초 환불 예상 금액). 잠그지 않는다: 보여 주기만 하고, 실행 때는 계약 A로 잠가 다시 읽는다.
+     */
+    public Map<Long, PaymentAmount> findAmounts(Collection<Long> paymentIds) {
+        if (paymentIds.isEmpty()) {
+            return Map.of(); // 빈 IN ()은 SQL 오류
+        }
+        String placeholders = String.join(",", Collections.nCopies(paymentIds.size(), "?"));
+        return jdbc.query("SELECT id, amount, refunded_amount FROM payments WHERE id IN (" + placeholders + ")",
+                (rs, rowNum) -> new PaymentAmount(rs.getLong("id"), rs.getLong("amount"), rs.getLong("refunded_amount")),
+                paymentIds.toArray())
+            .stream()
+            .collect(Collectors.toMap(PaymentAmount::paymentId, amount -> amount));
+    }
+
+    public record PaymentAmount(long paymentId, long amount, long refundedAmount) {
+        public long refundableAmount() {
+            return amount - refundedAmount;
         }
     }
 
