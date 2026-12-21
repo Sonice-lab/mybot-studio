@@ -21,10 +21,14 @@ public interface ChatbotService {
     // - REVOKED   → INVALID_STATE (409)
     void setRefundBlock(Long botId, boolean on);
 
-    // 최초 환불 완료 (#31). REVOKED로 바꿈
-    // - 챗봇 없음   → RESOURCE_NOT_FOUND (404)
-    // - ISSUED 아님 → INVALID_STATE (409)
+    // 최초 환불 완료 (#31) · 제작 불가 환불 완료 (#69). REVOKED로 바꿈
+    // - 챗봇 없음 → RESOURCE_NOT_FOUND (404)
+    // - 운영 중(ISSUED)·승인 전(PROVISIONING)이 아님 → INVALID_STATE (409)
     void revoke(Long botId);
+
+    // 챗봇의 워크스페이스 ID (#69 자동 등록 환불 결과 알림, #71). 잠그지 않음 (바뀌지 않는 값)
+    // - 챗봇 없음 → RESOURCE_NOT_FOUND (404)
+    Long findWorkspaceId(Long botId);
 
     // 회원 탈퇴 완료 (#70). 워크스페이스의 모든 챗봇을 ID 오름차순으로 잠그고 WITHDRAWN으로 바꿈 (다시 켤 수 없음)
     // - 호출자 트랜잭션 안에서만 호출 (없으면 IllegalTransactionStateException)

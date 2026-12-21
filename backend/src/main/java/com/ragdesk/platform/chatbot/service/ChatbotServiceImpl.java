@@ -61,6 +61,12 @@ public class ChatbotServiceImpl implements ChatbotService {
         bot.revoke();
     }
 
+    @Override
+    public Long findWorkspaceId(Long botId) {
+        return botRepository.findWorkspaceIdById(botId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     @Override
     public void deactivateAllForWithdrawal(Long workspaceId) {

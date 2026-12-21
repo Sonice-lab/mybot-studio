@@ -3,16 +3,16 @@ package com.ragdesk.platform.payment.refund.service;
 import com.ragdesk.platform.global.external.payment.PaymentGateway;
 import com.ragdesk.platform.global.external.payment.PgRefund;
 import com.ragdesk.platform.payment.refund.entity.RefundExecutionStatus;
-import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.service.RefundExecutionTx.ExecutionPlan;
 import com.ragdesk.platform.payment.refund.service.RefundExecutionTx.ItemPlan;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 // 승인된 환불 1건의 PG 실행 (#31 4차): TX A(시작 기록) → PG 환불(트랜잭션 밖) → TX B(결과 반영)
 // PG 결과가 애매하면 실패로 단정하지 않고 UNKNOWN (돈이 나갔을 수 있음, 대조는 P1 #69)
@@ -38,13 +38,22 @@ public class RefundExecutionFacade {
             return;
         }
 
-        Optional<ExecutionPlan> started = executionTx.start(refundId);
+        Optional<ExecutionPlan> started;
+        try {
+            started = executionTx.start(refundId);
+        } catch (RefundExecutionTx.ExecutionSkipped e) {
+            return; // 작업 상태 변경까지 되돌림 → 다음 주기에 다시
+        }
         if (started.isEmpty()) {
             return;
         }
         ExecutionPlan plan = started.get();
         // 고객이 쓴 사유는 PG로 보내지 않음 (개인정보 최소화)
-        String pgReason = (plan.kind() == RefundKind.GENERAL_TOKEN ? "토큰 환불 #" : "최초 제작비 환불 #") + refundId;
+        String pgReason = switch (plan.kind()) {
+            case GENERAL_TOKEN -> "토큰 환불 #";
+            case LATE_PAYMENT -> "지연 결제 환불 #";
+            default -> "최초 제작비 환불 #";
+        } + refundId;
 
         // 항목마다 PG 호출 → 바로 결과 기록 (중간에 멈춰도 끝난 항목의 결과는 남음)
         for (ItemPlan item : plan.items()) {
