@@ -130,18 +130,26 @@ class ChatbotServiceImplTest {
     }
 
     @Test
-    void 환불_완료하면_REVOKED가_되고_승인_전_챗봇은_종료할_수_없다() {
+    void 환불_완료하면_운영_중이든_승인_전이든_REVOKED가_된다() {
         Long issuedId = chatbotService.createCandidateBot(workspaceId);
         chatbotService.activateVersion(issuedId, null, null);
         Long candidateId = chatbotService.createCandidateBot(workspaceId);
 
         chatbotService.revoke(issuedId);
+        chatbotService.revoke(candidateId); // 제작 불가 환불 완료 (#69)
 
         assertThat(reload(issuedId).getLifecycle()).isEqualTo(BotLifecycle.REVOKED);
-        assertThatThrownBy(() -> chatbotService.revoke(candidateId))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).errorCode())
-                .isEqualTo(CommonErrorCode.INVALID_STATE);
+        assertThat(reload(candidateId).getLifecycle()).isEqualTo(BotLifecycle.REVOKED);
+    }
+
+    @Test
+    void 챗봇의_워크스페이스_ID를_돌려주고_없으면_RESOURCE_NOT_FOUND() {
+        Long botId = chatbotService.createCandidateBot(workspaceId);
+
+        assertThat(chatbotService.findWorkspaceId(botId)).isEqualTo(workspaceId);
+        assertThatThrownBy(() -> chatbotService.findWorkspaceId(Long.MAX_VALUE))
+            .extracting(e -> ((BusinessException) e).errorCode())
+            .isEqualTo(CommonErrorCode.RESOURCE_NOT_FOUND);
     }
 
     @Test

@@ -35,4 +35,8 @@ public interface BotRepository extends JpaRepository<Bot, Long> {
     Optional<Bot> findByIdForUpdate(@Param("id") Long id);
 
     Optional<Bot> findByPublicId(String publicId);
+
+    // 챗봇 → 워크스페이스 (#69 자동 등록 환불 알림, #71). 값만 조회
+    @Query("select b.workspaceId from Bot b where b.id = :id")
+    Optional<Long> findWorkspaceIdById(@Param("id") Long id);
 }
