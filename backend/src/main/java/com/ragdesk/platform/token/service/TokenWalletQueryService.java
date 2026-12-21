@@ -50,6 +50,12 @@ public class TokenWalletQueryService {
         return walletRepository.findByBotId(botId).map(this::toView).orElse(WalletView.EMPTY);
     }
 
+    // 방문자 질문의 부족 우선 검사 (#68). 잠그지 않음 → 실제 판단은 예약 트랜잭션에서 다시 함
+    @Transactional(readOnly = true)
+    public boolean hasUsable(long botId) {
+        return getWallet(botId).available() > 0;
+    }
+
     // 최신순 30건. cursor 형식 오류 → VALIDATION_FAILED (400)
     @Transactional(readOnly = true)
     public CursorPage<LedgerView> getLedger(long botId, String cursor) {
