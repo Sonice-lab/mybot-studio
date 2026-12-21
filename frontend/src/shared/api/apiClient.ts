@@ -94,11 +94,22 @@ async function send(
   path: string,
   body?: unknown,
 ): Promise<Response> {
+  // FormData는 그대로 보냄 (JSON 변환·Content-Type 지정 없이 → 브라우저가 boundary를 붙임)
+  const isFormData = body instanceof FormData;
   try {
     return await fetch(`${BASE_URL}${path}`, {
       method,
-      headers: buildHeaders(method, body !== undefined, path !== REFRESH_PATH),
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: buildHeaders(
+        method,
+        body !== undefined && !isFormData,
+        path !== REFRESH_PATH,
+      ),
+      body:
+        body === undefined
+          ? undefined
+          : isFormData
+            ? body
+            : JSON.stringify(body),
       credentials: 'same-origin', // Refresh·CSRF 쿠키 전송
     });
   } catch {

@@ -1,5 +1,6 @@
 // C10 충전에서 쓰는 서버 응답 모양 (API-04-02 상품 목록, API-04-03·04-05 OrderView)
 // ID는 BIGINT라 문자열로 옴
+import type { PgCheckout } from '../production/productionPaymentApi';
 
 export interface TokenProduct {
   code: string;
@@ -24,4 +25,5 @@ export interface OrderView {
   expiresAt: string;
   tokenQuantity: number | null;
   paymentId: string | null;
+  pgCheckout: PgCheckout | null; // 포트원 설정이 없으면 null (모의 결제)
 }

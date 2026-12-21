@@ -1,0 +1,206 @@
+/* C11 결제 및 환불 내역 — 색·모서리·그림자는 index.css 토큰만 사용 */
+.c11-page {
+  display: grid;
+  gap: 16px;
+}
+
+.c11-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.c11-header h1 {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.c11-note {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.c11-empty-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.c11-link-button {
+  display: inline-block;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.c11-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.c11-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.c11-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.c11-table th,
+.c11-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.c11-table th {
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.c11-sub {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.875em;
+}
+
+.c11-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 0.875em;
+  white-space: nowrap;
+}
+
+.c11-badge--paid {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.c11-badge--partial {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.c11-badge--refunded {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.c11-refund {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.c11-refund-link {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-strong);
+  color: var(--color-surface);
+  text-decoration: none;
+}
+
+.c11-toggle {
+  padding: 4px 10px;
+  font-size: 0.875em;
+}
+
+.c11-detail-row td {
+  background: var(--color-bg);
+}
+
+.c11-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.c11-detail dt {
+  color: var(--color-text-muted);
+  font-size: 0.875em;
+}
+
+.c11-detail dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.c11-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.c11-more-error {
+  margin: 0;
+  color: var(--color-error);
+}
+
+/* 좁은 화면: 행을 카드로 */
+@media (max-width: 760px) {
+  .c11-table,
+  .c11-table tbody,
+  .c11-table tr,
+  .c11-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .c11-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .c11-row {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .c11-row td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .c11-row td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--color-text-muted);
+    text-align: left;
+  }
+
+  .c11-refund {
+    align-items: flex-end;
+  }
+}
