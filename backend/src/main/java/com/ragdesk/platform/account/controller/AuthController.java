@@ -11,6 +11,8 @@ import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.global.response.ApiResponse;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -22,6 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     private final TokenRefreshService tokenRefreshService;
     private final LoginSessionService loginSessionService;
@@ -37,8 +41,11 @@ public class AuthController {
     // API-02-10 + 회전(#66): 새 Access Token은 본문, 새 refresh 토큰은 Set-Cookie. 응답은 캐시 금지
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AccessTokenResponse>> refresh(HttpServletRequest request) {
-        String refreshToken = refreshCookies.read(request)
-            .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHENTICATED));
+        // 거절 이유만 남김 (토큰·쿠키 값은 절대 남기지 않음). 응답은 이유와 상관없이 공통 401
+        String refreshToken = refreshCookies.read(request).orElseThrow(() -> {
+            log.info("refresh rejected: reason={}", refreshCookies.isPresent(request) ? "BAD_FORMAT" : "NO_COOKIE");
+            return new BusinessException(CommonErrorCode.UNAUTHENTICATED);
+        });
         RefreshResult result = tokenRefreshService.refresh(refreshToken);
         ResponseCookie cookie = refreshCookies.create(
             result.session().refreshToken(), result.session().absoluteExpiry());
