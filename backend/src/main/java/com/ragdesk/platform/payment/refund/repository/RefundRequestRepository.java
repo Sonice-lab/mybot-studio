@@ -1,5 +1,6 @@
 package com.ragdesk.platform.payment.refund.repository;
 
+import com.ragdesk.platform.payment.refund.entity.RefundExecutionStatus;
 import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.entity.RefundRequest;
 import com.ragdesk.platform.payment.refund.entity.RefundStatus;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -68,6 +70,20 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
         order by r.id
         """)
     List<Long> findExecutableIds(@Param("status") RefundStatus status, Limit limit);
+
+    // 결과 계산이 빠진 요청 (#69 리뷰): 진행 중·불명인데 항목은 모두 확정(성공·실패)됐고 staleBefore 전부터 그대로인 건
+    // 항목 확정(TX B·대조)과 요청 결과 계산(TX C) 사이에서 멈춘 요청을 자동 대조가 정리
+    @Query("""
+        select r.id from RefundRequest r
+        where r.status in :statuses and r.updatedAt < :staleBefore
+          and not exists (
+            select i.id from RefundItem i
+            where i.refundId = r.id and i.status not in :settled)
+        order by r.id
+        """)
+    List<Long> findAwaitingResultIds(@Param("statuses") Collection<RefundStatus> statuses,
+                                     @Param("settled") Collection<RefundExecutionStatus> settled,
+                                     @Param("staleBefore") Instant staleBefore, Limit limit);
 
     // #39 결제 목록·상세용 읽기 전용 조회. 페이지 내 챗봇의 최초 환불 신청 차단 여부를 한 번에 확인한다.
     // 실제 신청 시에는 챗봇과 결제 행을 잠근 뒤 findOpenForUpdate()로 다시 확인한다. (일반 토큰 기준은 같음)
