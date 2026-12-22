@@ -77,4 +77,19 @@ public class RefundAttempt {
         this.completedAt = result == RefundExecutionStatus.UNKNOWN ? null : now;
         this.updatedAt = now;
     }
+
+    // 대조 결과 반영 (#69): 불명이거나 결과 없이 멈춘 시도를 성공·실패로 확정하고 완료 시각 기록
+    public void resolve(RefundExecutionStatus result, String errorCode, Instant now) {
+        if (result != RefundExecutionStatus.SUCCEEDED && result != RefundExecutionStatus.FAILED) {
+            throw new IllegalArgumentException("대조 결과가 아닌 상태: " + result);
+        }
+        if (status != RefundExecutionStatus.UNKNOWN && status != RefundExecutionStatus.PROCESSING) {
+            throw new IllegalStateException("대조할 수 없는 환불 시도: " + id + " " + status);
+        }
+        this.status = result;
+        this.errorCode = errorCode;
+        this.completedAt = now;
+        this.updatedAt = now;
+    }
+
 }

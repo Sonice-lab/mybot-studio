@@ -1,12 +1,15 @@
 package com.ragdesk.platform.payment.refund.repository;
 
+import com.ragdesk.platform.payment.refund.entity.RefundExecutionStatus;
 import com.ragdesk.platform.payment.refund.entity.RefundItem;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -34,4 +37,15 @@ public interface RefundItemRepository extends JpaRepository<RefundItem, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from RefundItem i where i.id = :id")
     Optional<RefundItem> findByIdForUpdate(@Param("id") Long id);
+
+    // 자동 대조 (#69): 불명 항목 + 결과 기록 없이 오래 멈춘 진행 중 항목, 오래된 순
+    @Query("""
+        select i.id from RefundItem i
+        where i.status = :unknown or (i.status = :processing and i.updatedAt < :staleBefore)
+        order by i.id
+        """)
+    List<Long> findReconcileTargetIds(@Param("unknown") RefundExecutionStatus unknown,
+                                      @Param("processing") RefundExecutionStatus processing,
+                                      @Param("staleBefore") Instant staleBefore, Limit limit);
+
 }

@@ -45,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 //   지연 결제(자동 등록): 그 결제 1건만 전액. 정산·작업·챗봇 변경 없음
 //   교체: 아직 지원하지 않음 (교체 기능 없음)
 // 재시도(#69): startRetry(확정 실패 항목 1건) → PG → finishItem → complete. 불명 항목은 대조로 정리 (재호출 금지)
+// 대조(#69): findReconcileTarget → PG 조회(Facade) → resolveItem → complete. PG를 다시 부르지 않음
 // 자동 등록 건의 결과 알림은 워크스페이스 주인에게
 @Component
 public class RefundExecutionTx {
@@ -302,6 +303,67 @@ public class RefundExecutionTx {
         }
     }
 
+    // 대조 대상 조회 (#69, API-07-07): 불명 항목 또는 staleBefore 전부터 멈춘 진행 중 항목. 아니면 비어 있음
+    // 결제 행만 잠깐 잠가 PG 결제 ID·환불액을 읽음 (다른 행을 쥐지 않아 교착 없음)
+    // 판단은 Facade가, 반영은 resolveItem이 잠근 뒤 다시 확인
+    @Transactional
+    public Optional<ReconcileTarget> findReconcileTarget(long itemId, Instant staleBefore) {
+        RefundItem item = itemRepository.findById(itemId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        boolean target = item.getStatus() == RefundExecutionStatus.UNKNOWN
+            || (item.getStatus() == RefundExecutionStatus.PROCESSING && item.getUpdatedAt().isBefore(staleBefore));
+        if (!target) {
+            return Optional.empty();
+        }
+        RefundRequest request = requestRepository.findById(item.getRefundId()).orElseThrow();
+        RefundAttempt attempt = attemptRepository.findFirstByItemIdOrderByAttemptDesc(itemId).orElseThrow();
+        RefundablePayment payment = paymentRefundSupport.findRefundablePayment(item.getPaymentId())
+            .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + item.getPaymentId()));
+
+        Long refundingJobId = isImpossibleRefund(request) ? request.getJobId() : null;
+        ItemPlan plan = new ItemPlan(item.getId(), attempt.getId(), item.getPaymentId(), payment.pgPaymentId(),
+            item.getAmount(), item.getLotId());
+        return Optional.of(new ReconcileTarget(
+            new ExecutionPlan(request.getId(), request.getBotId(), request.getRequesterId(), request.getKind(),
+                refundingJobId, List.of(plan)),
+            payment.refundedAmount(), attempt.getCreatedAt()));
+    }
+
+    // 대조 결과 반영 (#69): 불명·멈춘 항목을 PG 조회 결과로 확정
+    // 잠금 순서는 TX B와 같음: bot → production_job → payment → refund_request → item
+    // 판단에 쓴 값(항목 상태, 우리 쪽 결제 환불액)이 잠근 뒤 달라졌으면 ReconcileSkipped로 전체를 되돌림
+    @Transactional
+    public void resolveItem(ReconcileTarget target, RefundExecutionStatus result) {
+        if (result != RefundExecutionStatus.SUCCEEDED && result != RefundExecutionStatus.FAILED) {
+            throw new IllegalArgumentException("대조 결과가 아닌 상태: " + result);
+        }
+        ExecutionPlan plan = target.plan();
+        ItemPlan item = plan.items().getFirst();
+
+        chatbotService.lockBot(plan.botId());
+        if (result == RefundExecutionStatus.SUCCEEDED && plan.refundingJobId() != null && item.lotId() == null) {
+            productionJobRefundService.completeRefund(plan.botId(), plan.refundingJobId(), item.paymentId());
+        }
+        RefundablePayment payment = paymentRefundSupport.findRefundablePayment(item.paymentId())
+            .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + item.paymentId()));
+        lockSupport.lock(plan.refundId());
+        RefundItem row = itemRepository.findByIdForUpdate(item.itemId()).orElseThrow();
+        if (!row.isResolvable() || payment.refundedAmount() != target.refundedAmount()) {
+            throw new ReconcileSkipped(item.itemId()); // 다른 대조가 먼저 확정했거나 결제가 바뀜
+        }
+
+        Instant now = clock.instant();
+        RefundAttempt attempt = attemptRepository.findById(item.attemptId()).orElseThrow();
+        attempt.resolve(result, result == RefundExecutionStatus.FAILED ? "PG_NOT_CANCELLED" : null, now);
+        row.resolve(result, now);
+        if (result == RefundExecutionStatus.SUCCEEDED) {
+            paymentRefundSupport.applyRefund(item.paymentId(), item.amount());
+            if (item.lotId() != null) {
+                tokenLotRefundService.recoverLot(plan.botId(), item.lotId());
+            }
+        }
+    }
+
     // TX C: 항목 결과를 모아 요청 결과를 정하고 후속 처리
     @Transactional
     public void complete(ExecutionPlan plan) {
@@ -381,6 +443,17 @@ public class RefundExecutionTx {
     static final class ExecutionSkipped extends RuntimeException {
         ExecutionSkipped(long refundId) {
             super("환불 실행을 다음 주기로 미룸: refund " + refundId, null, false, false);
+        }
+    }
+
+    // 대조 대상: 실행 계획(항목 1건) + 판단에 쓸 우리 쪽 결제 환불액·마지막 시도 시작 시각
+    public record ReconcileTarget(ExecutionPlan plan, long refundedAmount, Instant attemptStartedAt) {
+    }
+
+    // 대조 반영을 되돌리고 건너뜀: 판단 뒤 상태가 바뀜 (Facade가 잡음)
+    static final class ReconcileSkipped extends RuntimeException {
+        ReconcileSkipped(long itemId) {
+            super("환불 대조를 건너뜀: refund item " + itemId, null, false, false);
         }
     }
 
