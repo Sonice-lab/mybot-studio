@@ -5,16 +5,10 @@
   min-width: 0;
 }
 
-/* Only consultation routes use a viewport-height content area. The footer
-   follows that area in the document's scrollable overflow. */
-.layout:has(> .layout__body > .layout__main > .support-viewport) {
-  position: relative;
+/* Consultation routes keep the content area at viewport height. */
+.layout__viewport:has(> .layout__body > .layout__main > .support-viewport) {
   height: 100dvh;
   min-height: 100dvh;
-}
-
-.layout:has(> .layout__body > .layout__main > .support-viewport) > .app-header {
-  flex-shrink: 0;
 }
 
 .layout__body:has(> .layout__main > .support-viewport) {
@@ -25,12 +19,6 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.layout:has(> .layout__body > .layout__main > .support-viewport) > .app-footer {
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline: 0;
 }
 
 .support-viewport {
@@ -265,6 +253,10 @@
   justify-content: flex-end;
   align-self: center;
   padding-block-end: 0.25rem;
+}
+
+.support-list-page .support-filters input[type='checkbox'] {
+  accent-color: var(--color-primary-strong);
 }
 
 .support-list-heading {

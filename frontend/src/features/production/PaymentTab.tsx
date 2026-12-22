@@ -1,6 +1,5 @@
 // O03 결제 탭: API-03-03의 pendingOrder·paymentSummary만 표시 (추가 호출 없음)
-import { Link } from 'react-router';
-import { paths } from '../../app/router/paths';
+import { JobDetailStatusBadge } from './JobDetailStatusBadge';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import type { AdminJobDetail } from './jobDetailApi';
 import {
@@ -17,12 +16,6 @@ export function PaymentTab({ job }: { job: AdminJobDetail }) {
 
   return (
     <div>
-      <p>
-        <Link className="button" to={paths.O08}>
-          환불 관리로 이동
-        </Link>
-      </p>
-
       {!order && !payment && (
         <EmptyView message="아직 결제 또는 진행 중인 주문 내역이 없습니다." />
       )}
@@ -30,7 +23,7 @@ export function PaymentTab({ job }: { job: AdminJobDetail }) {
       {order && (
         <>
           <h3>진행 중·미확정 주문</h3>
-          <dl className="o03-facts">
+          <dl className="o03-facts o03-payment-facts">
             <div>
               <dt>주문 ID</dt>
               <dd>{order.id}</dd>
@@ -41,14 +34,14 @@ export function PaymentTab({ job }: { job: AdminJobDetail }) {
             </div>
             <div>
               <dt>상태</dt>
-              <dd>{orderStatusLabel(order.status)}</dd>
+              <dd><JobDetailStatusBadge status={order.status}>{orderStatusLabel(order.status)}</JobDetailStatusBadge></dd>
             </div>
             <div>
               <dt>금액</dt>
               <dd>{formatAmount(order.amount, order.currency)}</dd>
             </div>
             <div>
-              <dt>만료일시</dt>
+              <dt>만료 일시</dt>
               <dd>{formatDateTime(order.expiresAt)}</dd>
             </div>
           </dl>
@@ -58,7 +51,7 @@ export function PaymentTab({ job }: { job: AdminJobDetail }) {
       {payment && (
         <>
           <h3>결제 요약</h3>
-          <dl className="o03-facts">
+          <dl className="o03-facts o03-payment-facts">
             <div>
               <dt>결제 ID</dt>
               <dd>{payment.id}</dd>
@@ -68,15 +61,15 @@ export function PaymentTab({ job }: { job: AdminJobDetail }) {
               <dd>{payment.orderId}</dd>
             </div>
             <div>
-              <dt>상태</dt>
-              <dd>{paymentStatusLabel(payment.status)}</dd>
-            </div>
-            <div>
               <dt>금액</dt>
               <dd>{formatAmount(payment.amount, payment.currency)}</dd>
             </div>
             <div>
-              <dt>결제일시</dt>
+              <dt>상태</dt>
+              <dd><JobDetailStatusBadge status={payment.status}>{paymentStatusLabel(payment.status)}</JobDetailStatusBadge></dd>
+            </div>
+            <div>
+              <dt>결제 일시</dt>
               <dd>{formatDateTime(payment.paidAt)}</dd>
             </div>
           </dl>
