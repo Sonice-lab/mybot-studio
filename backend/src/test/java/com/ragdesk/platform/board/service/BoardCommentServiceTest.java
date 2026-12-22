@@ -55,18 +55,18 @@ class BoardCommentServiceTest {
     @BeforeEach
     void setUp() {
         admin = new LoginUser(insertMember(Role.ADMIN, "운영자 A"), Role.ADMIN);
-        client = new LoginUser(insertMember(Role.CLIENT, "고객 A"), Role.CLIENT);
+        client = new LoginUser(insertMember(Role.CLIENT, "홍길동"), Role.CLIENT);
         otherClient = new LoginUser(insertMember(Role.CLIENT, null), Role.CLIENT);
         post = insertPost("PUBLISHED", true);
     }
 
     @Test
-    void createSavesVisibleCommentWithAuthorFromLoginAndShowsNameAndRole() {
+    void createSavesVisibleCommentWithAuthorFromLoginAndShowsMaskedNameAndRole() {
         BoardCommentView created = commentService.create(client, post, "<b>안녕하세요</b>");
         entityManager.flush();
 
         assertThat(created.postId()).isEqualTo(String.valueOf(post));
-        assertThat(created.authorName()).isEqualTo("고객 A");
+        assertThat(created.authorName()).isEqualTo("홍*동"); // 고객 이름은 가려서 내려준다
         assertThat(created.authorRole()).isEqualTo(Role.CLIENT);
         assertThat(created.mine()).isTrue();
         assertThat(created.content()).isEqualTo("<b>안녕하세요</b>"); // HTML을 해석하지 않고 그대로
@@ -82,7 +82,7 @@ class BoardCommentServiceTest {
         BoardCommentView created = commentService.create(admin, post, "운영자 댓글");
 
         assertThat(created.authorRole()).isEqualTo(Role.ADMIN);
-        assertThat(created.authorName()).isEqualTo("운영자 A");
+        assertThat(created.authorName()).isNull(); // 운영자는 이름 대신 역할("운영자")로 표시
     }
 
     @Test
@@ -134,6 +134,19 @@ class BoardCommentServiceTest {
         // 이름이 등록되지 않은 회원은 authorName이 null
         assertThat(asClient.get(1).authorName()).isNull();
         assertThat(asClient.get(1).authorRole()).isEqualTo(Role.CLIENT);
+        // 이름이 있는 고객은 목록에서도 가린 이름, 운영자는 이름이 나오지 않는다
+        assertThat(asClient.get(0).authorName()).isEqualTo("홍*동");
+    }
+
+    @Test
+    void listHidesAdminNameAndMasksClientNameInResponse() {
+        insertComment(post, admin.id(), "VISIBLE");
+        insertComment(post, client.id(), "VISIBLE");
+
+        List<BoardCommentView> items = commentService.list(otherClient, post, null).items();
+
+        assertThat(items).extracting(BoardCommentView::authorName).containsExactly(null, "홍*동");
+        assertThat(items).extracting(BoardCommentView::authorRole).containsExactly(Role.ADMIN, Role.CLIENT);
     }
 
     @Test

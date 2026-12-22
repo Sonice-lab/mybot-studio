@@ -18,17 +18,26 @@ export interface BoardPostDetail extends BoardPostSummary {
 export interface BoardComment {
   id: string;
   postId: string;
-  authorName: string | null; // 등록된 이름이 없으면 null
+  authorName: string | null; // 고객은 가린 이름(홍*동), 운영자·이름이 없는 회원은 null → 화면이 역할 라벨로 표시
   authorRole: string; // CLIENT · ADMIN
   mine: boolean; // 내가 쓴 댓글인지 (삭제 버튼 표시용, 권한은 서버가 따로 검증)
   content: string;
   createdAt: string;
 }
 
-// 목록 응답 공통 형식 (API 2장)
+// 댓글 목록 응답 (커서 방식, API 2장)
 export interface BoardPage<T> {
   items: T[];
   nextCursor: string | null;
+}
+
+// 공지 목록 응답 (번호 페이지 방식, API-10-01). page는 1부터, 글이 없으면 totalPages는 0
+export interface BoardPostPage {
+  items: BoardPostSummary[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 }
 
 // 작성·수정 입력 (제목 100자·본문 5,000자 이하)

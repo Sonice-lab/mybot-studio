@@ -1784,15 +1784,15 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 
 > 구현 전 설계다. 공지는 P0로 12/18 이전 구현·시연 범위이고 이벤트는 P2이다. 3장 구현 열은 구현하면서 ✅로 바꾼다. 경로는 다른 API처럼 `/api/v1` 아래이다.
 
-공통: 모든 ID는 JSON 문자열, 응답은 `{data}` 형식, 목록은 `cursor`(마지막 ID 기준, 큰 ID부터)와 `nextCursor`를 쓴다. 인증은 JWT이며 접근 대상 `M`은 로그인한 클라이언트·운영자, `O`는 활성 운영자이다. 권한은 로그인 정보로만 판단하고 요청 본문의 값은 쓰지 않는다. 비회원·위젯 경로로는 접근할 수 없다. 공통 인증·소유권·상태 오류는 2장 및 15장 적용.
+공통: 모든 ID는 JSON 문자열, 응답은 `{data}` 형식이다. 공지 목록(API-10-01)은 번호 페이지(`page`·`totalPages`), 댓글 목록(API-10-06)은 `cursor`(마지막 ID 기준)와 `nextCursor`를 쓴다. 인증은 JWT이며 접근 대상 `M`은 로그인한 클라이언트·운영자, `O`는 활성 운영자이다. 권한은 로그인 정보로만 판단하고 요청 본문의 값은 쓰지 않는다. 비회원·위젯 경로로는 접근할 수 없다. 공통 인증·소유권·상태 오류는 2장 및 15장 적용.
 
 ### API-10-01 — GET `/board/posts`
 
 | 항목 | 계약 |
 |---|---|
 | 접근 대상·우선순위 | M P0 |
-| 요청 | category(선택, 기본 `NOTICE`), cursor |
-| 응답 및 조건 | items:[BoardPostSummary], nextCursor. 게시 상태 글만, 최신순 |
+| 요청 | category(선택, 기본 `NOTICE`), page(선택, 1부터, 기본 1), keyword(선택, 제목 검색, 100자 이하) |
+| 응답 및 조건 | items:[BoardPostSummary], page, size(10 고정), totalElements, totalPages(글이 없으면 0). 게시 상태 글만, 최신순. keyword가 있으면 제목에 포함된 글만(대소문자 무시, 앞뒤 공백 제거, `%`·`_`는 글자 그대로). page가 마지막 페이지를 넘으면 빈 items. 숫자가 아니거나 1 미만·100,000 초과인 page, 100자를 넘는 keyword는 400 |
 | 성공 상태 | 200 |
 | 기능 | [F-BRD-001](./functional-spec.md#f-brd-001-공지-목록상세-조회-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-02 · AC-71 |
@@ -1847,7 +1847,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 |---|---|
 | 접근 대상·우선순위 | M P0 |
 | 요청 | cursor |
-| 응답 및 조건 | items:[BoardCommentView], nextCursor. 보이는 댓글만, 오래된 순. 댓글 비허용 글도 읽을 수 있다. 삭제되었거나 없는 글은 404 |
+| 응답 및 조건 | items:[BoardCommentView], nextCursor. 보이는 댓글만, 오래된 순. 댓글 비허용 글도 읽을 수 있다. 삭제되었거나 없는 글은 404. 작성자 이름은 고객은 가려서(홍길동 → 홍*동), 운영자는 null로 내려준다 |
 | 성공 상태 | 200 |
 | 기능 | [F-BRD-003](./functional-spec.md#f-brd-003-댓글-작성삭제-p0) |
 | 업무 규칙·완료 기준 | BR-BRD-03 · AC-73 · AC-74 |
@@ -1880,7 +1880,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 |---|---|
 | `BoardPostSummary` | id, category, title, commentCount(보이는 댓글 수), createdAt |
 | `BoardPostDetail` | BoardPostSummary 필드 + content, commentsEnabled, updatedAt |
-| `BoardCommentView` | id, postId, authorName(회원 이름, 없으면 null), authorRole(`CLIENT`·`ADMIN`), mine(요청자 본인 댓글 여부), content, createdAt |
+| `BoardCommentView` | id, postId, authorName(고객은 가린 이름 예 `홍*동`, 운영자·이름이 없는 회원은 null → 화면이 "운영자"·"고객"으로 표시), authorRole(`CLIENT`·`ADMIN`), mine(요청자 본인 댓글 여부), content, createdAt |
 
 ### C.2 오류
 
