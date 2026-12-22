@@ -365,10 +365,41 @@ public class RefundExecutionTx {
     }
 
     // TX C: 항목 결과를 모아 요청 결과를 정하고 후속 처리
+    // 이미 결과가 정해졌으면 아무것도 하지 않음 (결과 계산이 빠진 요청 정리가 먼저 끝낸 경우)
     @Transactional
     public void complete(ExecutionPlan plan) {
         chatbotService.lockBot(plan.botId());
         RefundRequest request = lockSupport.lock(plan.refundId());
+        if (!request.isAwaitingResult()) {
+            return;
+        }
+        finishRequest(plan, request);
+    }
+
+    // 결과 계산이 빠진 요청 정리 (#69 리뷰): 항목 확정(TX B·대조)은 커밋됐는데 TX C가 실패해 멈춘 요청
+    // 잠근 뒤 다시 확인: 진행 중·불명, staleBefore 전부터 그대로(막 시작한 재시도 제외), 항목이 모두 확정. 정리했으면 true
+    @Transactional
+    public boolean completeAwaiting(long refundId, Instant staleBefore) {
+        RefundRequest snapshot = requestRepository.findById(refundId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        ExecutionPlan plan = new ExecutionPlan(refundId, snapshot.getBotId(), snapshot.getRequesterId(),
+            snapshot.getKind(), isImpossibleRefund(snapshot) ? snapshot.getJobId() : null, List.of());
+
+        chatbotService.lockBot(plan.botId());
+        RefundRequest request = lockSupport.lock(refundId); // refresh로 최신 상태·수정 시각
+        boolean awaiting = request.isAwaitingResult() && request.getUpdatedAt().isBefore(staleBefore)
+            && itemRepository.findByRefundIdOrderByIdAsc(refundId).stream().allMatch(item ->
+            item.getStatus() == RefundExecutionStatus.SUCCEEDED
+                || item.getStatus() == RefundExecutionStatus.FAILED);
+        if (!awaiting) {
+            return false;
+        }
+        finishRequest(plan, request);
+        return true;
+    }
+
+    // 요청 결과 계산과 후속 처리 (알림은 recordOnce라 다시 실행해도 한 번만)
+    private void finishRequest(ExecutionPlan plan, RefundRequest request) {
         RefundStatus result = resultOf(itemRepository.findByRefundIdOrderByIdAsc(plan.refundId()));
         request.finishExecution(result, clock.instant());
 
@@ -398,10 +429,10 @@ public class RefundExecutionTx {
                     notifyCustomer(plan, "REFUND_FAILED", "환불 처리에 실패했습니다. 운영자가 확인한 뒤 안내드립니다.");
                 }
             }
-            case PARTIAL -> // 최초 환불에서만 생김 (항목이 여러 개). 차단 유지, 실패 항목 재시도는 #69 다음 단계
+            case PARTIAL -> // 최초 환불에서만 생김 (항목이 여러 개). 차단 유지, 실패 항목은 운영자 재시도(API-07-08)
                 notifyCustomer(plan, "REFUND_PARTIAL", "환불 일부가 처리되지 않았습니다. 운영자가 확인한 뒤 안내드립니다.");
             default -> {
-                // UNKNOWN: 돈이 나갔는지 모르는 항목이 있음 → 차단·묶음 잠금 유지, 대조(#69 다음 단계)
+                // UNKNOWN: 돈이 나갔는지 모르는 항목이 있음 → 차단·묶음 잠금 유지, 대조(API-07-07·5분 자동)로 확정
             }
         }
     }

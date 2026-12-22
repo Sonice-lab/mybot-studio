@@ -182,6 +182,11 @@ public class RefundRequest {
         this.updatedAt = now;
     }
 
+    // 요청 결과를 아직 정하지 않은 실행 상태 (#69): 진행 중, 또는 불명 항목이 있어 불명
+    public boolean isAwaitingResult() {
+        return status == RefundStatus.PROCESSING || status == RefundStatus.UNKNOWN;
+    }
+
     // 확정 실패 항목을 다시 보낼 수 있는 요청인지 (#69, API-07-08). 일반 토큰 환불은 새 신청으로 (BR-REF-04)
     public boolean isRetryable() {
         return kind != RefundKind.GENERAL_TOKEN
@@ -203,7 +208,7 @@ public class RefundRequest {
             && result != RefundStatus.FAILED && result != RefundStatus.UNKNOWN) {
             throw new IllegalArgumentException("실행 결과가 아닌 상태: " + result);
         }
-        if (status != RefundStatus.PROCESSING && status != RefundStatus.UNKNOWN) {
+        if (!isAwaitingResult()) {
             throw new IllegalStateException("환불 요청 " + id + "의 상태가 " + status + " (기대: PROCESSING 또는 UNKNOWN)");
         }
         this.status = result;
