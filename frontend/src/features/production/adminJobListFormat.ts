@@ -6,21 +6,28 @@ export interface FilterOption {
   label: string;
 }
 
-// 서버가 받는 18개 상태. 필터 선택지와 전송용으로만 씀
+export const QUOTE_STATUS_FILTERS = [
+  'QUOTE_CONFIRMATION',
+  'PAYMENT_WAITING',
+  'QUOTE_EXPIRED',
+] as const;
+
+// 작업 상태와 서버 표시 상태를 기준으로 구성하는 화면용 필터.
 export const JOB_STATUS_FILTER_OPTIONS: readonly FilterOption[] = [
   { value: 'CONSULTING', label: '상담 중' },
-  { value: 'SUBMISSION_REQUIRED', label: '자료 제출 필요' },
-  { value: 'REVIEWING', label: '자료 검토 중' },
-  { value: 'REVISION_REQUIRED', label: '자료 보완 필요' },
-  { value: 'QUOTED', label: '견적 확인·결제 대기' },
+  { value: 'SUBMISSION_REQUIRED', label: '제출 대기' },
+  { value: 'REVIEWING', label: '자료 검토' },
+  { value: 'REVISION_REQUIRED', label: '자료 보완' },
+  { value: 'PAID_REVISION_REVIEW', label: '자료 보완 (결제)' },
+  { value: 'QUOTE_CONFIRMATION', label: '견적 확인' },
+  { value: 'PAYMENT_WAITING', label: '결제 대기' },
   { value: 'QUOTE_EXPIRED', label: '견적 만료' },
-  { value: 'PAID', label: '결제 완료 (생성 대기)' },
-  { value: 'GENERATING', label: '챗봇 생성 중' },
-  { value: 'TESTING', label: '자동 테스트 중' },
-  { value: 'GENERATION_FAILED', label: '생성 실패 (제작 지연)' },
+  { value: 'PAID', label: '생성 대기' },
+  { value: 'GENERATING', label: '생성 중' },
+  { value: 'GENERATION_FAILED', label: '생성 실패' },
+  { value: 'TESTING', label: '테스트 중' },
   { value: 'TEST_FAILED', label: '테스트 실패' },
   { value: 'INSPECTION', label: '검수 대기' },
-  { value: 'PAID_REVISION_REVIEW', label: '결제 후 보완 검토' },
   { value: 'COMPLETED', label: '제작 완료' },
   { value: 'CANCELED', label: '신청 취소' },
   { value: 'IMPOSSIBLE', label: '제작 불가' },
@@ -39,17 +46,37 @@ export interface QuickStatusFilter {
   statuses: readonly string[];
 }
 
-// 대시보드 대기 업무 카드와 같은 묶음
+// 작업 단계별 탭. 대시보드에서 전달된 복수 상태도 별도로 유지한다.
 export const QUICK_STATUS_FILTERS: readonly QuickStatusFilter[] = [
   { key: 'all', label: '전체', statuses: [] },
-  { key: 'new', label: '신규 신청', statuses: ['CONSULTING'] },
-  { key: 'review', label: '자료 검토', statuses: ['REVIEWING'] },
+  { key: 'new', label: '상담', statuses: ['CONSULTING'] },
   {
-    key: 'failed',
-    label: '생성 실패',
-    statuses: ['GENERATION_FAILED', 'TEST_FAILED'],
+    key: 'review',
+    label: '자료',
+    statuses: [
+      'SUBMISSION_REQUIRED',
+      'REVIEWING',
+      'REVISION_REQUIRED',
+      'PAID_REVISION_REVIEW',
+    ],
   },
+  {
+    key: 'quote-payment',
+    label: '견적·결제',
+    statuses: QUOTE_STATUS_FILTERS,
+  },
+  {
+    key: 'generation',
+    label: '생성',
+    statuses: ['PAID', 'GENERATING', 'GENERATION_FAILED'],
+  },
+  { key: 'testing', label: '테스트', statuses: ['TESTING', 'TEST_FAILED'] },
   { key: 'inspection', label: '검수', statuses: ['INSPECTION'] },
+  {
+    key: 'closed',
+    label: '종료',
+    statuses: ['COMPLETED', 'CANCELED', 'IMPOSSIBLE', 'REFUNDING', 'REFUNDED'],
+  },
 ];
 
 export const MULTI_STATUS_VALUE = '__multi__';
@@ -66,6 +93,7 @@ export function statusFilterLabel(status: string): string {
 export interface JobListFilters {
   statuses: string[];
   kind: string | null;
+  tab: QuickStatusFilter;
   hasInvalid: boolean; // 알 수 없는 값이 있어 제외했는지
 }
 
@@ -76,6 +104,12 @@ export function parseJobListFilters(
   const statuses: string[] = [];
   let hasInvalid = false;
   for (const value of searchParams.getAll('status')) {
+    if (value === 'QUOTED') {
+      for (const status of QUOTE_STATUS_FILTERS) {
+        if (!statuses.includes(status)) statuses.push(status);
+      }
+      continue;
+    }
     if (!STATUS_LABELS.has(value)) hasInvalid = true;
     else if (!statuses.includes(value)) statuses.push(value);
   }
@@ -85,28 +119,37 @@ export function parseJobListFilters(
     if (KIND_VALUES.has(rawKind)) kind = rawKind;
     else hasInvalid = true;
   }
-  return { statuses, kind, hasInvalid };
+  const requestedTab = QUICK_STATUS_FILTERS.find(
+    (tab) => tab.key === searchParams.get('tab'),
+  );
+  const fitsTab = (tab: QuickStatusFilter) =>
+    tab.statuses.length === 0 ||
+    statuses.every((status) => tab.statuses.includes(status));
+  const inferredTab =
+    statuses.length > 0
+      ? QUICK_STATUS_FILTERS.find(
+          (tab) => tab.statuses.length > 0 && fitsTab(tab),
+        )
+      : undefined;
+  const tab =
+    requestedTab && fitsTab(requestedTab)
+      ? requestedTab
+      : (inferredTab ?? QUICK_STATUS_FILTERS[0]);
+  return { statuses, kind, tab, hasInvalid };
 }
 
 export function toFilterSearchParams(
   statuses: readonly string[],
   kind: string | null,
+  tab?: string,
+  mine = false,
 ): URLSearchParams {
   const params = new URLSearchParams();
   statuses.forEach((status) => params.append('status', status));
   if (kind) params.set('kind', kind);
+  if (tab) params.set('tab', tab);
+  if (mine) params.set('mine', 'true');
   return params;
-}
-
-// 빠른 필터가 눌린 상태인지 (순서와 상관없이 같은 상태 묶음이면 true)
-export function isQuickFilterActive(
-  quick: QuickStatusFilter,
-  statuses: readonly string[],
-): boolean {
-  return (
-    quick.statuses.length === statuses.length &&
-    quick.statuses.every((status) => statuses.includes(status))
-  );
 }
 
 export function multiStatusLabel(statuses: readonly string[]): string {

@@ -1,7 +1,5 @@
 // O03 검수 탭: 최신 자동 테스트 3기준 요약과 이력(API-05-03 첫 페이지, 읽기 전용). 상세는 O07
 import { useCallback } from 'react';
-import { generatePath, Link } from 'react-router';
-import { paths } from '../../app/router/paths';
 import { useLoad } from '../../shared/hooks/useLoad';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
@@ -14,7 +12,7 @@ import {
   runStatusLabel,
   runStatusTone,
 } from '../knowledge/knowledgeFormat';
-import { StatusTag } from '../knowledge/StatusTag';
+import { JobDetailStatusBadge } from './JobDetailStatusBadge';
 import type { TestRun } from '../knowledge/types';
 import { formatDateTime } from './jobDetailFormat';
 
@@ -40,13 +38,17 @@ function CriteriaSummary({ run }: { run: TestRun }) {
   const result = verdict(run);
   return (
     <>
-      <h3>최신 자동 테스트</h3>
-      <p>
-        <StatusTag tone={result.tone}>{result.label}</StatusTag>{' '}
-        <span className="o03-muted">
-          버전 #{run.versionId} · {formatDateTime(run.createdAt)}
-        </span>
-      </p>
+      <h3 className="o03-test-heading">최신 자동 테스트 <JobDetailStatusBadge tone={result.tone}>{result.label}</JobDetailStatusBadge></h3>
+      <dl className="o03-facts">
+        <div>
+          <dt>버전</dt>
+          <dd>v{run.versionId}</dd>
+        </div>
+        <div>
+          <dt>실행 일시</dt>
+          <dd>{formatDateTime(run.createdAt)}</dd>
+        </div>
+      </dl>
       <dl className="o03-facts">
         <div>
           <dt>고객 질문 검색 통과율</dt>
@@ -85,19 +87,6 @@ export function InspectionTab({ jobId }: { jobId: string }) {
 
   return (
     <div>
-      <p>
-        실제 검수 채팅, 최종 승인, 재테스트는 생성·자동 테스트·검수 화면에서
-        진행합니다.
-      </p>
-      <p>
-        <Link
-          className="button"
-          to={generatePath(paths.O07, { jobId })}
-        >
-          생성·자동 테스트·검수(O07)로 이동
-        </Link>
-      </p>
-
       {state.status === 'loading' && <LoadingView />}
       {state.status === 'error' && (
         <ErrorView message={state.message} onRetry={reload} />
@@ -114,12 +103,12 @@ export function InspectionTab({ jobId }: { jobId: string }) {
               <thead>
                 <tr>
                   <th scope="col">버전</th>
-                  <th scope="col">상태</th>
+                  <th scope="col">실행 상태</th>
                   <th scope="col">종합 판정</th>
                   <th scope="col">검색 통과율</th>
                   <th scope="col">범위 밖</th>
                   <th scope="col">추출 실패율</th>
-                  <th scope="col">실행일시</th>
+                  <th scope="col">실행 일시</th>
                 </tr>
               </thead>
               <tbody>
@@ -127,10 +116,14 @@ export function InspectionTab({ jobId }: { jobId: string }) {
                   const result = verdict(run);
                   return (
                     <tr key={run.id}>
-                      <td>#{run.versionId}</td>
-                      <td>{runStatusLabel(run.status)}</td>
+                      <td>v{run.versionId}</td>
                       <td>
-                        <StatusTag tone={result.tone}>{result.label}</StatusTag>
+                        {run.status === 'SUCCEEDED'
+                          ? '실행 완료'
+                          : runStatusLabel(run.status)}
+                      </td>
+                      <td>
+                        <JobDetailStatusBadge tone={result.tone}>{result.label}</JobDetailStatusBadge>
                       </td>
                       <td>{percent(run.searchPassRate)}</td>
                       <td>{outsideText(run.outOfScopePassed)}</td>
