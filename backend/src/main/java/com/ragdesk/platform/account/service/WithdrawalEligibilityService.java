@@ -3,11 +3,11 @@ package com.ragdesk.platform.account.service;
 import com.ragdesk.platform.account.dto.WithdrawalEligibilityView;
 import com.ragdesk.platform.account.dto.WithdrawalEligibilityView.Blocker;
 import com.ragdesk.platform.account.dto.WithdrawalEligibilityView.ForfeitSummary;
+import com.ragdesk.platform.application.service.ProductionJobQueryService;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
 import com.ragdesk.platform.global.auth.LoginUser;
-import com.ragdesk.platform.application.service.ProductionJobQueryService;
-import com.ragdesk.platform.payment.service.PaymentOrderQueryService;
 import com.ragdesk.platform.payment.refund.service.RefundEligibilityService;
+import com.ragdesk.platform.payment.service.PaymentOrderQueryService;
 import com.ragdesk.platform.token.entity.TokenLotKind;
 import com.ragdesk.platform.token.service.LotSummary;
 import com.ragdesk.platform.token.service.TokenWalletQueryService;
@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 // 탈퇴 조건 확인 (#70, API-02-08, BR-ACC-02). 잠그지 않는 조회: 실제 탈퇴(API-02-09)에서 잠근 뒤 다시 확인
@@ -44,10 +45,16 @@ public class WithdrawalEligibilityService {
         this.tokenWalletQueryService = tokenWalletQueryService;
     }
 
-    // 고객만 (운영자는 requireWorkspace가 403). 탈퇴 신청 상태도 조회 가능
+    // API-02-08. 고객만 (운영자는 requireWorkspace가 403). 탈퇴 신청 상태도 조회 가능
     @Transactional(readOnly = true)
     public WithdrawalEligibilityView check(LoginUser loginUser) {
-        Long workspaceId = accountService.requireWorkspace(loginUser);
+        return evaluate(accountService.requireWorkspace(loginUser));
+    }
+
+    // 조건 판단 본체. 탈퇴 API(WithdrawalTx)가 워크스페이스·회원·챗봇을 잠근 뒤 같은 트랜잭션에서도 부름
+    // 호출자 트랜잭션 안에서만 (check()의 트랜잭션 또는 WithdrawalTx의 트랜잭션)
+    @Transactional(propagation = Propagation.MANDATORY)
+    public WithdrawalEligibilityView evaluate(Long workspaceId) {
         List<Long> botIds = chatbotService.findOwnedBotIds(workspaceId);
 
         List<Blocker> blockers = new ArrayList<>();
