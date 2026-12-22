@@ -13,7 +13,12 @@ import {
   formatNotificationTime,
   notificationTitle,
 } from './notificationFormat';
-import { notificationPath } from './notificationRoute';
+import { submissionApi } from '../production/submissionApi';
+import {
+  consultationRoomPath,
+  notificationPath,
+  roomLookupJobId,
+} from './notificationRoute';
 import type { NotificationView } from './types';
 import {
   UNREAD_ID_ATTRIBUTE,
@@ -73,6 +78,25 @@ export function NotificationPanel({
   const items = state.status === 'ready' ? state.items : null;
 
   useAcknowledgeVisible(listRef, items, onAcknowledged);
+
+  // 알림을 누르면 이동. 자료 제출·보완 요청 알림은 작업의 상담방으로 (조회에 실패하면 기본 화면으로)
+  const open = useCallback(
+    async (item: NotificationView, fallback: string) => {
+      let destination = fallback;
+      const jobId = me ? roomLookupJobId(me.role, item) : null;
+      if (jobId) {
+        try {
+          const job = await submissionApi.getJob(jobId);
+          destination = consultationRoomPath(job.roomId);
+        } catch {
+          // 상담방 번호를 얻지 못하면 기본 화면(자료 제출)으로 이동
+        }
+      }
+      onNavigate();
+      void navigate(destination);
+    },
+    [me, navigate, onNavigate],
+  );
 
   useEffect(() => {
     let ignore = false; // 닫힌 뒤 늦게 온 응답은 무시
@@ -175,10 +199,7 @@ export function NotificationPanel({
                     <button
                       type="button"
                       className="notification-item__link"
-                      onClick={() => {
-                        onNavigate();
-                        void navigate(target);
-                      }}
+                      onClick={() => void open(item, target)}
                     >
                       {content}
                     </button>

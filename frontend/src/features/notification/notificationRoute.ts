@@ -70,3 +70,19 @@ export function notificationPath(
   }
   return resolve(item.resourceId);
 }
+
+// 고객의 자료 제출 요청·보완 요청 알림은 해당 상담방(C04)으로 이동 (대상은 작업 번호라 상담방 번호는 작업 조회로 얻음)
+const CLIENT_ROOM_TYPES = new Set(['SUBMISSION_REQUESTED', 'REVISION_REQUESTED']);
+
+export function roomLookupJobId(
+  role: Role,
+  item: Pick<NotificationView, 'type' | 'resourceType' | 'resourceId'>,
+): string | null {
+  if (role === 'ADMIN') return null;
+  if (!CLIENT_ROOM_TYPES.has(item.type)) return null;
+  return item.resourceType === 'PRODUCTION_JOB' ? item.resourceId : null;
+}
+
+export function consultationRoomPath(roomId: string): string {
+  return generatePath(paths.C04, { roomId });
+}
