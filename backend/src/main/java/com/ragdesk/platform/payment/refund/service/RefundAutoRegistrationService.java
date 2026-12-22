@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 다른 모듈이 환불 요청을 자동 등록·철회하는 계약 (#69). 제작 불가 판정 #80, 지연 결제 #75에서 호출한다.
  *
  * <p>모두 호출자 트랜잭션 안에서만 쓴다 (MANDATORY). 호출자가 bot을 먼저 잠근 뒤 호출한다
- * (팀 잠금 순서: bot → production_job → refund_request → payment).
+ * (팀 잠금 순서: bot → production_job → payment → refund_request).
  * 자동 등록 건은 REQUESTED·신청자 없음으로 만들고, 고객 취소·운영자 반려는 할 수 없다. PG 실행은 운영자 승인 후.
  * 알림은 보내지 않는다: 등록 안내는 호출자(#80 상담방 안내, #75 운영자 알림), 환불 결과 알림은 실행 쪽이 맡는다.
  */
@@ -59,13 +59,14 @@ public class RefundAutoRegistrationService {
      * @throws BusinessException REFUND_NOT_ELIGIBLE: 그 작업의 제작 결제가 아니거나, PAID가 아니거나, 이미 환불됨
      */
     public long registerImpossible(long botId, long jobId, int round, long paymentId, String reason) {
+        RefundablePayment payment = lockPayment(paymentId); // 결제 행을 요청 행보다 먼저 (상세설계 16장)
         String requestKey = impossibleKey(jobId, round);
         Optional<RefundRequest> existing = requestRepository.findByRequestKeyForUpdate(requestKey);
         if (existing.isPresent()) {
-            return existing.get().getId();
+            return existing.get().getId(); // 이미 등록: 그 뒤 환불이 끝났어도 기존 ID
         }
 
-        RefundablePayment payment = lockUnrefundedPayment(botId, paymentId);
+        requireUnrefunded(botId, payment);
         if (!"PRODUCTION".equals(payment.orderKind()) || payment.jobId() == null || payment.jobId() != jobId) {
             throw new BusinessException(RefundErrorCode.REFUND_NOT_ELIGIBLE);
         }
@@ -110,23 +111,27 @@ public class RefundAutoRegistrationService {
      * @throws BusinessException REFUND_NOT_ELIGIBLE: 다른 챗봇의 결제이거나, PAID가 아니거나, 이미 환불됨
      */
     public long registerLatePayment(long botId, Long jobId, long paymentId) {
+        RefundablePayment payment = lockPayment(paymentId); // 결제 행을 요청 행보다 먼저 (상세설계 16장)
         String requestKey = "AUTO:LATE:payment:" + paymentId;
         Optional<RefundRequest> existing = requestRepository.findByRequestKeyForUpdate(requestKey);
         if (existing.isPresent()) {
             return existing.get().getId();
         }
-        RefundablePayment payment = lockUnrefundedPayment(botId, paymentId);
+        requireUnrefunded(botId, payment);
         return save(botId, jobId, RefundKind.LATE_PAYMENT, LATE_PAYMENT_REASON, requestKey, payment);
     }
 
-    // 계약 A로 결제 행을 잠그고 최신 값 확인: 같은 챗봇, PAID, 아직 한 푼도 환불 안 됨
-    private RefundablePayment lockUnrefundedPayment(long botId, long paymentId) {
-        RefundablePayment payment = paymentRefundSupport.findRefundablePayment(paymentId)
+    // 계약 A로 결제 행을 잠금 (요청 행보다 먼저). 없는 결제면 등록 대상 아님
+    private RefundablePayment lockPayment(long paymentId) {
+        return paymentRefundSupport.findRefundablePayment(paymentId)
             .orElseThrow(() -> new BusinessException(RefundErrorCode.REFUND_NOT_ELIGIBLE));
+    }
+
+    // 잠근 결제의 최신 값 확인: 같은 챗봇, PAID, 아직 한 푼도 환불 안 됨
+    private static void requireUnrefunded(long botId, RefundablePayment payment) {
         if (payment.botId() != botId || !"PAID".equals(payment.status()) || payment.refundedAmount() != 0) {
             throw new BusinessException(RefundErrorCode.REFUND_NOT_ELIGIBLE);
         }
-        return payment;
     }
 
     private long save(long botId, Long jobId, RefundKind kind, String reason, String requestKey,

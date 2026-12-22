@@ -32,12 +32,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 // 환불 PG 실행의 트랜잭션들 (#31 4차, #69 최초 환불 정산·자동 등록 실행). PG 호출은 이 사이, 트랜잭션 밖에서 (RefundExecutionFacade)
 // TX A start(시작 + 최초 환불 정산 항목 확정) → 항목마다 PG → TX B finishItem(항목 결과) → TX C complete(요청 결과)
-// 잠금 순서: bot → production_job → refund_request → payment(결제 ID 순) → wallet → lot
+// 잠금 순서: bot → production_job → payment(결제 ID 순) → refund_request → wallet → lot (상세설계 16장)
 // 유형별:
 //   최초(고객 신청, 작업 COMPLETED): 정산 포함, 작업은 제작 이력으로 유지, 완료 시 챗봇 종료
 //   최초(제작 불가 자동 등록, 작업 IMPOSSIBLE): 계약 B로 작업 REFUNDING → 제작비 성공 시 REFUNDED, 완료 시 챗봇 종료
@@ -101,26 +102,35 @@ public class RefundExecutionTx {
         // 제작 불가로 자동 등록된 최초 환불: 작업이 끝나지 않았으므로 작업도 환불 상태로 바꿈 (계약 B)
         Long refundingJobId = isImpossibleRefund(snapshot) ? snapshot.getJobId() : null;
 
-        // ② 챗봇 → (작업) → 요청 행 잠금 후 재확인: 동시에 다른 실행이 먼저 시작했으면 빠짐 → PG 두 번 호출 방지
+        // ② 챗봇 → (작업) 잠금. 결제 ID는 바뀌지 않는 값이라 잠금 없이 ID만 먼저 읽음
         chatbotService.lockBot(botId);
+        long appliedPaymentId = singleAppliedPaymentId(refundId);
         if (refundingJobId != null) {
-            // 계약 B는 요청·결제 행 잠금 전에 호출. 결제 ID는 신청 때 정해진 뒤 바뀌지 않는 값이라 잠금 없이 읽음
-            long paidPaymentId = itemRepository.findByRefundIdOrderByIdAsc(refundId).getFirst().getPaymentId();
-            productionJobRefundService.startRefund(botId, refundingJobId, paidPaymentId);
+            productionJobRefundService.startRefund(botId, refundingJobId, appliedPaymentId); // 계약 B: 결제·요청 행보다 먼저
         }
+
+        // ③ 결제 행을 ID 순으로 한 번에 잠금 (계약 A): 신청 결제 + 최초 환불이면 정산 대상 충전 결제
+        TreeSet<Long> paymentIds = new TreeSet<>();
+        paymentIds.add(appliedPaymentId);
+        if (snapshot.getKind() == RefundKind.INITIAL) {
+            paymentIds.addAll(paidLotPaymentIds(botId));
+        }
+        Map<Long, RefundablePayment> payments = new HashMap<>();
+        for (long paymentId : paymentIds) {
+            payments.put(paymentId, paymentRefundSupport.findRefundablePayment(paymentId)
+                .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + paymentId)));
+        }
+
+        // ④ 요청 행 잠금 후 재확인: 동시에 다른 실행이 먼저 시작했으면 빠짐 → PG 두 번 호출 방지
         RefundRequest request = lockSupport.lock(refundId);
         if (!request.isExecutable()) {
             return skip(refundId, refundingJobId);
         }
 
-        // ③ 신청 때 만든 항목(결제 1건) 재확인 — 계약 A로 결제 행 잠금
+        // ⑤ 신청 때 만든 항목(결제 1건) 재확인 — 결제 행은 ③에서 잠근 최신 값
         List<RefundItem> applied = itemRepository.findByRefundIdOrderByIdAsc(refundId);
-        if (applied.size() != 1) {
-            throw new IllegalStateException("신청 항목은 결제 1건: refund " + refundId);
-        }
         RefundItem appliedItem = applied.getFirst();
-        RefundablePayment appliedPayment = paymentRefundSupport.findRefundablePayment(appliedItem.getPaymentId())
-            .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + appliedItem.getPaymentId()));
+        RefundablePayment appliedPayment = payments.get(appliedItem.getPaymentId());
         if (appliedPayment.refundableAmount() != appliedItem.getAmount()) {
             throw new IllegalStateException("실행 조건과 다른 결제 금액: refund " + refundId);
         }
@@ -135,8 +145,8 @@ public class RefundExecutionTx {
                 if (refundingJobId == null && !"COMPLETED".equals(appliedPayment.jobStatus())) {
                     throw new IllegalStateException("실행 조건과 다른 제작 결제: refund " + refundId);
                 }
-                // ④ 최초 환불 정산: 남은 유료 토큰을 충전 건마다 비례 환불 (예약이 남아 있으면 다음에 다시)
-                Optional<List<Settlement>> settled = settlePaidTokens(botId);
+                // 최초 환불 정산: 남은 유료 토큰을 충전 건마다 비례 환불 (예약이 남아 있으면 다음에 다시)
+                Optional<List<Settlement>> settled = settlePaidTokens(botId, payments);
                 if (settled.isEmpty()) {
                     return skip(refundId, refundingJobId);
                 }
@@ -147,7 +157,7 @@ public class RefundExecutionTx {
             }
         }
 
-        // ⑤ 여기부터 쓰기: 정산 항목 추가·묶음 잠금 → 모든 항목 시작 기록 후 커밋 → 그 뒤에 PG 호출
+        // ⑥ 여기부터 쓰기: 정산 항목 추가·묶음 잠금 → 모든 항목 시작 기록 후 커밋 → 그 뒤에 PG 호출
         Instant now = clock.instant();
         List<RefundItem> items = new ArrayList<>(applied);
         for (Settlement settlement : settlements) {
@@ -172,22 +182,24 @@ public class RefundExecutionTx {
     }
 
     // 재시도 시작 (#69, API-07-08): 확정 실패한 항목 1건만 다시 PG에 보냄. 시도 번호 +1
-    // 잠금 순서는 TX A와 같음: bot → refund_request → (항목) → payment
+    // 잠금 순서는 TX A와 같음: bot → payment → refund_request → (항목)
     // 성공·불명 항목, 일반 토큰 환불, 진행 중인 요청은 409 (불명은 대조 먼저: 돈이 두 번 나갈 수 있음)
     @Transactional
     public ExecutionPlan startRetry(long itemId) {
+        // 바뀌지 않는 값(요청 ID·결제 ID·bot ID)만 잠금 없이 읽음
         long refundId = itemRepository.findRefundIdById(itemId)
             .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        long paymentId = itemRepository.findPaymentIdById(itemId).orElseThrow();
         long botId = requestRepository.findById(refundId).orElseThrow().getBotId();
 
         chatbotService.lockBot(botId);
+        RefundablePayment payment = paymentRefundSupport.findRefundablePayment(paymentId)
+            .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + paymentId));
         RefundRequest request = lockSupport.lock(refundId);
         RefundItem item = itemRepository.findByIdForUpdate(itemId).orElseThrow();
         if (!request.isRetryable() || item.getStatus() != RefundExecutionStatus.FAILED) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE);
         }
-        RefundablePayment payment = paymentRefundSupport.findRefundablePayment(item.getPaymentId())
-            .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + item.getPaymentId()));
         if (payment.refundableAmount() < item.getAmount()) {
             throw new BusinessException(CommonErrorCode.INVALID_STATE); // 그사이 다른 경로로 환불됨 → 운영자 확인
         }
@@ -217,21 +229,28 @@ public class RefundExecutionTx {
         return request.getKind() == RefundKind.INITIAL && request.isAutoCreated();
     }
 
-    // 최초 환불 정산 금액 (BR-REF-02): 충전 건마다 내림(실결제액 × 남은 수량 ÷ 처음 수량), 미환불액이 상한
-    // 비어 있음 = 아직 정산할 수 없음 (예약 중인 토큰, 진행 중인 일반 환불, 방금 생긴 충전)
-    private Optional<List<Settlement>> settlePaidTokens(long botId) {
-        // 묶음의 결제 ID는 바뀌지 않는 값 → 잠금 없이 읽고, 결제 행을 ID 순으로 먼저 잠금 (payment → wallet → lot)
-        List<Long> paymentIds = tokenWalletQueryService.findLotSummaries(List.of(botId)).stream()
+    // 신청 항목은 결제 1건 (정산 항목은 실행 시작 때 추가됨)
+    private long singleAppliedPaymentId(long refundId) {
+        List<Long> paymentIds = itemRepository.findPaymentIdsByRefundId(refundId);
+        if (paymentIds.size() != 1) {
+            throw new IllegalStateException("신청 항목은 결제 1건: refund " + refundId);
+        }
+        return paymentIds.getFirst();
+    }
+
+    // 정산 대상 충전 결제 ID: 묶음의 결제 ID는 바뀌지 않는 값 → 잠금 없이 읽음
+    // 읽은 뒤 생긴 충전은 settlePaidTokens가 걸러서 다음 주기에 다시
+    private List<Long> paidLotPaymentIds(long botId) {
+        return tokenWalletQueryService.findLotSummaries(List.of(botId)).stream()
             .filter(lot -> lot.kind() == TokenLotKind.PAID && lot.paymentId() != null)
             .map(LotSummary::paymentId)
-            .sorted()
             .toList();
-        Map<Long, RefundablePayment> payments = new HashMap<>();
-        for (long paymentId : paymentIds) {
-            payments.put(paymentId, paymentRefundSupport.findRefundablePayment(paymentId)
-                .orElseThrow(() -> new IllegalStateException("묶음의 결제가 없음: " + paymentId)));
-        }
+    }
 
+    // 최초 환불 정산 금액 (BR-REF-02): 충전 건마다 내림(실결제액 × 남은 수량 ÷ 처음 수량), 미환불액이 상한
+    // 비어 있음 = 아직 정산할 수 없음 (예약 중인 토큰, 진행 중인 일반 환불, 방금 생긴 충전)
+    // payments: start()가 요청 행보다 먼저 ID 순으로 잠근 결제 (payment → refund_request → wallet → lot)
+    private Optional<List<Settlement>> settlePaidTokens(long botId, Map<Long, RefundablePayment> payments) {
         List<Settlement> settlements = new ArrayList<>();
         for (PaidLot lot : tokenLotRefundService.findPaidLots(botId)) { // 지갑 → 묶음 잠금 읽기 (최신 값)
             if (lot.reserved() > 0) {
@@ -261,6 +280,11 @@ public class RefundExecutionTx {
         if (result == RefundExecutionStatus.SUCCEEDED && plan.refundingJobId() != null && item.lotId() == null) {
             // 제작비 환불 성공 → 작업 REFUNDED (계약 B, 요청·결제 행 잠금 전에)
             productionJobRefundService.completeRefund(plan.botId(), plan.refundingJobId(), item.paymentId());
+        }
+        if (result == RefundExecutionStatus.SUCCEEDED) {
+            // 성공이면 결제 환불액을 바꾸므로 결제 행을 요청 행보다 먼저 잠금 (계약 A, payment → refund_request)
+            paymentRefundSupport.findRefundablePayment(item.paymentId())
+                .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + item.paymentId()));
         }
         lockSupport.lock(plan.refundId()); // 같은 요청을 다루는 다른 트랜잭션과 한 줄로
         RefundItem row = itemRepository.findById(item.itemId()).orElseThrow();

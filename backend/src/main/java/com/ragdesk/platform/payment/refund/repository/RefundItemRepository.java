@@ -22,6 +22,14 @@ public interface RefundItemRepository extends JpaRepository<RefundItem, Long> {
     @Query("select i.refundId from RefundItem i where i.id = :id")
     Optional<Long> findRefundIdById(@Param("id") Long id);
 
+    // TX A (#69 잠금 순서): 신청 항목의 결제 ID만. 결제 행을 요청 행보다 먼저 잠그려고 잠금 없이 먼저 읽음
+    @Query("select i.paymentId from RefundItem i where i.refundId = :refundId order by i.id")
+    List<Long> findPaymentIdsByRefundId(@Param("refundId") Long refundId);
+
+    // 재시도 (#69 잠금 순서): 항목의 결제 ID만 (결제 → 요청 → 항목 순으로 잠그려고)
+    @Query("select i.paymentId from RefundItem i where i.id = :id")
+    Optional<Long> findPaymentIdById(@Param("id") Long id);
+
     // 요청 행을 잠근 뒤 항목을 잠그며 읽음 (같은 항목을 두 번 재시도하지 않게)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from RefundItem i where i.id = :id")
