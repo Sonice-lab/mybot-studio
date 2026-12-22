@@ -6,6 +6,10 @@ import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
+import com.ragdesk.platform.notification.service.NotificationService;
+import com.ragdesk.platform.notification.service.NotificationTarget;
+import com.ragdesk.platform.notification.service.NotificationTargetType;
+import com.ragdesk.platform.notification.service.NotificationType;
 import com.ragdesk.platform.payment.refund.RefundErrorCode;
 import com.ragdesk.platform.payment.refund.dto.RefundView;
 import com.ragdesk.platform.payment.refund.entity.RefundItem;
@@ -41,12 +45,14 @@ public class RefundApplyService {
     private final RefundViewAssembler assembler;
     private final Clock clock;
     private final GeneralTokenLotSupport generalTokenLots;
+    private final NotificationService notificationService;
 
     public RefundApplyService(AccountService accountService, ChatbotService chatbotService,
                               PaymentRefundSupport paymentRefundSupport,
                               RefundEligibilityService refundEligibilityService,
                               RefundRequestRepository requestRepository,
-                              RefundItemRepository itemRepository, RefundViewAssembler assembler, Clock clock, GeneralTokenLotSupport generalTokenLots) {
+                              RefundItemRepository itemRepository, RefundViewAssembler assembler, Clock clock, GeneralTokenLotSupport generalTokenLots,
+                              NotificationService notificationService) {
         this.accountService = accountService;
         this.chatbotService = chatbotService;
         this.paymentRefundSupport = paymentRefundSupport;
@@ -56,6 +62,7 @@ public class RefundApplyService {
         this.assembler = assembler;
         this.clock = clock;
         this.generalTokenLots = generalTokenLots;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -101,6 +108,7 @@ public class RefundApplyService {
         itemRepository.save(RefundItem.create(request.getId(), paymentId, payment.refundableAmount(),
             "refund:" + request.getId() + ":payment:" + paymentId, now));
         chatbotService.setRefundBlock(botId, true);
+        notifyAdmins(request);
         return assembler.toView(request, Viewer.CUSTOMER);
     }
 
@@ -127,6 +135,17 @@ public class RefundApplyService {
         itemRepository.save(RefundItem.createForLot(request.getId(), payment.paymentId(), lot.lotId(),
             payment.amount(), lot.initialQty(), "refund:" + request.getId() + ":payment:" + payment.paymentId(), now));
         generalTokenLots.lock(botId, lot.lotId());
+        notifyAdmins(request);
         return assembler.toView(request, Viewer.CUSTOMER);
+    }
+
+    // 운영자 전원에게 새 환불 신청 알림 (신청마다 1건). 같은 트랜잭션이라 신청이 롤백되면 알림도 남지 않음
+    private void notifyAdmins(RefundRequest request) {
+        notificationService.recordOnceForActiveAdmins(
+            "REFUND_REQUESTED:refund:" + request.getId(),
+            NotificationType.REFUND_REQUESTED,
+            new NotificationTarget(NotificationTargetType.REFUND_REQUEST, request.getId()),
+            "새 환불 신청이 접수되었습니다. (환불 #" + request.getId() + ")"
+        );
     }
 }

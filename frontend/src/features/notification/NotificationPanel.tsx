@@ -1,6 +1,9 @@
 // 알림 목록 드롭다운 내용 (N01). 열릴 때 목록을 불러오고, 화면에 보인 미확인 알림만 확인 처리
-// 1차 범위 밖(P1, #84): 개별·전체 읽음 버튼, 알림 클릭 시 화면 이동, 전체 알림 페이지
+// 알림을 누르면 해당 화면으로 이동 (#84). 이동할 곳을 모르는 알림은 누를 수 없음
+// 1차 범위 밖(P1): 개별·전체 읽음 버튼, 전체 알림 페이지
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useAuth } from '../../app/providers/useAuth';
 import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
@@ -10,6 +13,7 @@ import {
   formatNotificationTime,
   notificationTitle,
 } from './notificationFormat';
+import { notificationPath } from './notificationRoute';
 import type { NotificationView } from './types';
 import {
   UNREAD_ID_ATTRIBUTE,
@@ -54,12 +58,16 @@ async function fetchFirstPage(): Promise<PanelState> {
 interface NotificationPanelProps {
   id: string;
   onAcknowledged: () => void; // 확인 처리 성공 → 배지 숫자 다시 조회
+  onNavigate: () => void; // 알림을 눌러 화면을 옮길 때 → 목록 닫기
 }
 
 export function NotificationPanel({
   id,
   onAcknowledged,
+  onNavigate,
 }: NotificationPanelProps) {
+  const navigate = useNavigate();
+  const { me } = useAuth();
   const [state, setState] = useState<PanelState>({ status: 'loading' });
   const listRef = useRef<HTMLUListElement>(null);
   const items = state.status === 'ready' ? state.items : null;
@@ -133,16 +141,9 @@ export function NotificationPanel({
           >
             {state.items.map((item) => {
               const unread = item.readAt === null;
-              return (
-                <li
-                  key={item.id}
-                  className={
-                    unread
-                      ? 'notification-item notification-item--unread'
-                      : 'notification-item'
-                  }
-                  {...(unread ? { [UNREAD_ID_ATTRIBUTE]: item.id } : {})}
-                >
+              const target = me ? notificationPath(me.role, item) : null;
+              const content = (
+                <>
                   <div className="notification-item__head">
                     <span className="notification-item__title">
                       {notificationTitle(item.type)}
@@ -158,6 +159,32 @@ export function NotificationPanel({
                   >
                     {formatNotificationTime(item.createdAt)}
                   </time>
+                </>
+              );
+              return (
+                <li
+                  key={item.id}
+                  className={
+                    unread
+                      ? 'notification-item notification-item--unread'
+                      : 'notification-item'
+                  }
+                  {...(unread ? { [UNREAD_ID_ATTRIBUTE]: item.id } : {})}
+                >
+                  {target ? (
+                    <button
+                      type="button"
+                      className="notification-item__link"
+                      onClick={() => {
+                        onNavigate();
+                        void navigate(target);
+                      }}
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    content
+                  )}
                 </li>
               );
             })}

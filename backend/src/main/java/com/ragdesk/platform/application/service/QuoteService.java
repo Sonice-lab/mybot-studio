@@ -143,7 +143,7 @@ public class QuoteService {
             customerId,
             event.getEventKey(),
             NotificationType.QUOTE_OFFERED,
-            new NotificationTarget(NotificationTargetType.QUOTE, quote.getId()),
+            new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, jobId),
             "제작 견적이 등록되었습니다."
         );
 

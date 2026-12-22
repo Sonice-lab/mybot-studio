@@ -7,6 +7,8 @@ const TITLES: Record<string, string> = {
   GENERATION_FAILED: '지식 생성 실패',
   AUTO_TEST_FAILED: '자동 테스트 미통과',
   REFUND_REQUESTED: '새 환불 신청',
+  PAYMENT_RECEIVED: '결제 완료',
+  INSPECTION_READY: '검수 대기',
   // 고객 대상
   SUBMISSION_REQUESTED: '자료 제출 요청',
   REVISION_REQUESTED: '자료 보완 요청',

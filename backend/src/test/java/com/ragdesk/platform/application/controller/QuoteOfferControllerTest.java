@@ -161,8 +161,8 @@ class QuoteOfferControllerTest {
         assertThat(count("""
             SELECT COUNT(*) FROM notifications
             WHERE member_id = ? AND type = 'QUOTE_OFFERED'
-              AND target_type = 'QUOTE' AND target_id = ?
-            """, customerId, quoteId)).isEqualTo(1);
+              AND target_type = 'PRODUCTION_JOB' AND target_id = ?
+            """, customerId, jobId)).isEqualTo(1);
 
         offer(submissionId, "150000")
             .andExpect(status().isConflict())

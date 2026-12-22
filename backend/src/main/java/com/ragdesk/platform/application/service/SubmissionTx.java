@@ -36,6 +36,7 @@ public class SubmissionTx {
     private final TestQuestionService testQuestionService;
     private final SupportRoomService supportRoomService;
     private final NotificationService notificationService;
+    private final JobNotificationLabeler jobNotificationLabeler;
     private final WorkEventSignalService workEventSignalService;
 
     @Transactional
@@ -112,9 +113,10 @@ public class SubmissionTx {
         Long assignedAdminId = supportRoomService.findAssignedAdminId(job.getRoomId());
         NotificationTarget target =
             new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, job.getId());
-        String summary = fromStatus == ProductionJobStatus.REVISION_REQUIRED
+        String summary = (fromStatus == ProductionJobStatus.REVISION_REQUIRED
             ? "고객이 보완 자료를 다시 제출했습니다."
-            : "고객이 제작 자료를 제출했습니다.";
+            : "고객이 제작 자료를 제출했습니다.")
+            + " (" + jobNotificationLabeler.label(job.getId(), job.getBotId()) + ")";
 
         if (assignedAdminId == null) {
             notificationService.recordOnceForActiveAdmins(
