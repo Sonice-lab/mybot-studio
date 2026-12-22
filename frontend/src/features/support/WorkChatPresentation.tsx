@@ -1,6 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { generatePath, Link } from 'react-router';
 import { paths } from '../../app/router/paths';
+import { jobDetailApi } from '../production/jobDetailApi';
+import { ApiError } from '../../shared/api/ApiError';
+import { errorMessage } from '../../shared/hooks/useLoad';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import type { LoadState } from '../../shared/hooks/useLoad';
@@ -8,40 +11,39 @@ import { formatActivity } from './supportApi';
 import type { WorkCardJob, WorkEvent, WorkMessageDetails } from './workCardApi';
 import {
   getWorkMessageAction,
+  workCardTitle,
   workEventLabel,
   workStatusLabel,
 } from './workCardFormat';
 
 const requestCards: Record<
   string,
-  { title: string; text: string; operatorText?: string }
+  { text: string; operatorText?: string }
 > = {
   SUBMISSION_REQUESTED: {
-    title: '자료 제출 요청',
     text: '제작에 필요한 자료를 제출해 주세요.',
     operatorText: '고객에게 제작 자료 제출을 요청했습니다.',
   },
   REVISION_REQUESTED: {
-    title: '자료 보완 요청',
     text: '제출 자료를 보완한 뒤 다시 제출해 주세요.',
     operatorText: '고객에게 제출 자료의 보완을 요청했습니다.',
   },
+  JOB_CANCELED: {
+    text: '제작 신청이 취소되었습니다. 기존 상담방에서 계속 문의할 수 있습니다.',
+    operatorText: '고객이 제작 신청을 취소했습니다. 제작 절차가 종료되었습니다.',
+  },
   QUOTE_REGISTERED: {
-    title: '제작 견적 안내',
     text: '제작 견적이 등록되었습니다.',
     operatorText: '고객에게 제작 견적을 안내했습니다.',
   },
   QUOTE_AGREED: {
-    title: '결제 안내',
     text: '견적에 동의했습니다. 결제를 진행해 주세요.',
     operatorText: '고객이 결제를 진행 중입니다.',
   },
   QUOTE_EXPIRED: {
-    title: '견적 만료',
     text: '견적 유효기간이 만료되었습니다.',
   },
   PAYMENT_CONFIRMED: {
-    title: '결제 완료',
     text: '결제가 완료되었습니다. 챗봇 제작이 진행됩니다.',
   },
 };
@@ -129,7 +131,7 @@ export function WorkChatMessage({
       <article
         className={`support-work-message-card${operator ? ' support-work-message-card--operator' : ''}${event.type === 'PAYMENT_CONFIRMED' ? ' support-work-message-card--payment-confirmed' : ''}`}
       >
-        <strong>{card?.title ?? workEventLabel(event.type)}</strong>
+        <strong>{workCardTitle(event.type)}</strong>
         {card ? (
           <p>{messageText}</p>
         ) : event.type === 'SUBMISSION_RECEIVED' ? (
@@ -192,6 +194,7 @@ export function WorkChatMessage({
           <Link
             className="button support-work-message-available"
             to={generatePath(paths.C05, { jobId: event.jobId })}
+            state={{ submissionEventId: event.id, roomId: job?.roomId }}
           >
             {buttonLabel}
           </Link>
@@ -282,9 +285,13 @@ export function ProductionGuide({
                 '표시할 현재 업무가 없습니다.'}
             </strong>
           )}
+          {job?.pendingOrder && !job.allowedActions.includes('CANCEL_JOB') && (
+            <p role="status">결제 결과가 확인될 때까지 신청을 취소할 수 없습니다.</p>
+          )}
         </section>
         <section className="production-guide-progress">
           <h3>제작 진행 절차</h3>
+          {job?.status === 'CANCELED' && <p role="status">제작 신청이 취소되어 절차가 종료되었습니다.</p>}
           <ol className="production-guide-stages">
             {stages.map((stage, index) => {
               const completed =
@@ -320,15 +327,57 @@ export function ProductionGuide({
   );
 }
 
-export function CancelJobPreview({ allowed }: { allowed: boolean }) {
+export function CancelJobButton({
+  job,
+  onChanged,
+}: {
+  job: WorkCardJob | null;
+  onChanged: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const inFlight = useRef(false);
+  const [reason, setReason] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const allowed = job?.allowedActions.includes('CANCEL_JOB') === true;
+
+  async function cancel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!job || !allowed || inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      await jobDetailApi.cancel(job.id, reason.trim());
+      dialog.current?.close();
+      setReason('');
+      onChanged();
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'PAYMENT_PENDING') {
+        setError('결제 결과가 확인될 때까지 신청을 취소할 수 없습니다.');
+        onChanged();
+      } else if (cause instanceof ApiError && cause.code === 'INVALID_STATE') {
+        setError('현재 작업 상태가 바뀌어 신청을 취소할 수 없습니다.');
+        onChanged();
+      } else {
+        setError(errorMessage(cause, '신청 취소에 실패했습니다. 다시 시도해 주세요.'));
+      }
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
   return (
     <>
       <button
         type="button"
         className="button support-cancel-job"
         disabled={!allowed}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          setError(null);
+          setReason('');
+          dialog.current?.showModal();
+        }}
       >
         신청 취소
       </button>
@@ -336,27 +385,39 @@ export function CancelJobPreview({ allowed }: { allowed: boolean }) {
         ref={dialog}
         className="support-cancel-dialog"
         aria-labelledby="cancel-job-title"
+        onCancel={(event) => {
+          if (pending) event.preventDefault();
+        }}
       >
-        <form method="dialog">
+        <form onSubmit={(event) => void cancel(event)}>
           <h2 id="cancel-job-title">제작 신청을 취소하시겠습니까?</h2>
           <p>취소하면 현재 제작 절차가 종료됩니다.</p>
           <label>
             취소 사유 (선택)
-            <textarea rows={3} />
+            <textarea
+              rows={3}
+              value={reason}
+              disabled={pending}
+              onChange={(event) => setReason(event.target.value)}
+            />
           </label>
-          <p className="support-cancel-preview-note">
-            신청 취소 처리는 후속 기능에서 연결됩니다.
-          </p>
+          {error && <p className="support-error" role="alert">{error}</p>}
           <div className="support-cancel-dialog-actions">
-            <button className="button" value="cancel" autoFocus>
+            <button
+              type="button"
+              className="button"
+              disabled={pending}
+              onClick={() => dialog.current?.close()}
+              autoFocus
+            >
               돌아가기
             </button>
             <button
-              type="button"
+              type="submit"
               className="button support-cancel-job"
-              disabled
+              disabled={!allowed || pending}
             >
-              신청 취소
+              {pending ? '취소 중…' : '신청 취소'}
             </button>
           </div>
         </form>

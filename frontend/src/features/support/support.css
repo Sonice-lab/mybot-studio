@@ -3,6 +3,7 @@
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
+  font-family: var(--font-sans);
 }
 
 /* Consultation routes keep the content area at viewport height. */
@@ -762,4 +763,12 @@ small.support-message-status {
   .support-room-summary p {
     flex-basis: 100%;
   }
+}
+
+.support-rooms--paged a {
+  row-gap: 0.625rem;
+}
+
+.support-rooms--paged .support-room-heading > strong {
+  font-size: 1.1875rem;
 }

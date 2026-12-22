@@ -14,53 +14,67 @@ import {
 const MSG_POPUP_BLOCKED =
   '브라우저에서 새 탭 열기가 차단되어 PDF를 다운로드했습니다.';
 
+export interface PdfMessage {
+  type: 'error' | 'notice';
+  text: string;
+}
+
 export function SubmissionPdfButton({
   submissionId,
   fileName,
   label = 'PDF 열람',
+  guide,
+  onMessageChange,
 }: {
   submissionId: string;
   fileName: string;
   label?: string;
+  guide?: string;
+  onMessageChange?: (message: PdfMessage | null) => void;
 }) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [message, setMessage] = useState<PdfMessage | null>(null);
+  const reportMessage = onMessageChange ?? setMessage;
 
   const open = async () => {
     if (pending) return;
     setPending(true);
-    setError(null);
-    setNotice(null);
+    reportMessage(null);
     try {
       const result = await openSubmissionPdf(submissionId, fileName);
-      if (result === 'downloaded') setNotice(MSG_POPUP_BLOCKED);
+      if (result === 'downloaded') {
+        reportMessage({ type: 'notice', text: MSG_POPUP_BLOCKED });
+      }
     } catch (caught) {
-      setError(caught instanceof PdfOpenError ? caught.message : PDF_MSG_FAILED);
+      reportMessage({
+        type: 'error',
+        text: caught instanceof PdfOpenError ? caught.message : PDF_MSG_FAILED,
+      });
     } finally {
       setPending(false);
     }
   };
 
   return (
-    <span className="o05-pdf">
+    <span className={guide ? 'o05-pdf o05-pdf-actions' : 'o05-pdf'}>
       <SubmitButton
         type="button"
         className="button"
         pending={pending}
-        pendingText="열람 준비 중…"
+        pendingText={onMessageChange ? label : '열람 준비 중…'}
         onClick={() => void open()}
       >
         {label}
       </SubmitButton>
-      {error && (
+      {guide && <span className="o05-muted">{guide}</span>}
+      {message?.type === 'error' && (
         <span className="o05-error o05-pdf__message" role="alert">
-          {error}
+          {message.text}
         </span>
       )}
-      {notice && (
+      {message?.type === 'notice' && (
         <span className="o05-muted o05-pdf__message" role="status">
-          {notice}
+          {message.text}
         </span>
       )}
     </span>
@@ -74,14 +88,14 @@ export function SubmissionDetailCard({
 }) {
   return (
     <section className="o05-card" aria-labelledby="o05-current-title">
-      <h2 id="o05-current-title">현재 제출 자료</h2>
+      <h2 id="o05-current-title">현재 제출본</h2>
       {!submission && <EmptyView message="아직 제출된 자료가 없습니다." />}
       {submission && (
         <>
           <dl className="o05-facts">
             <div>
               <dt>제출 버전</dt>
-              <dd>{submission.version}차</dd>
+              <dd>v{submission.version}</dd>
             </div>
             <div>
               <dt>파일명</dt>
@@ -92,36 +106,31 @@ export function SubmissionDetailCard({
               <dd>{formatBytes(submission.sizeBytes)}</dd>
             </div>
             <div>
-              <dt>쪽수</dt>
-              <dd>{submission.pageCount}쪽</dd>
+              <dt>총 페이지 수</dt>
+              <dd>{submission.pageCount} 페이지</dd>
             </div>
             <div>
-              <dt>사이트 이름</dt>
+              <dt>사이트명</dt>
               <dd>{submission.siteName}</dd>
             </div>
             <div>
-              <dt>공식 문의처 안내</dt>
+              <dt>사이트 문의처</dt>
               <dd>{textOrDash(submission.contactText)}</dd>
             </div>
             <div>
-              <dt>공식 문의처 주소</dt>
+              <dt>사이트 문의처 URL</dt>
               <dd>{textOrDash(submission.contactUrl)}</dd>
             </div>
             <div>
-              <dt>제출일시</dt>
+              <dt>제출 일시</dt>
               <dd>{formatDateTime(submission.createdAt)}</dd>
             </div>
           </dl>
-          <p>
-            <SubmissionPdfButton
-              submissionId={submission.id}
-              fileName={submission.fileName}
-            />
-          </p>
-          <p className="o05-muted">
-            PDF 본문은 이 화면에서 수정할 수 없습니다. 열람 링크는 발급 후 5분간
-            유효하며, 만료되면 열람 버튼을 다시 눌러 주세요.
-          </p>
+          <SubmissionPdfButton
+            submissionId={submission.id}
+            fileName={submission.fileName}
+            guide="PDF 본문은 이 화면에서 수정할 수 없습니다. 열람 링크는 발급 후 5분간 유효하며, 만료되면 열람 버튼을 다시 눌러 주세요."
+          />
         </>
       )}
     </section>

@@ -1,18 +1,19 @@
 // O05 자료 보완 요청 폼 (API-03-09)
-// 성공하면 이 화면에 머물며 안내와 상담방 링크를 보여 주고, 부모가 작업 상세(API-03-03)를 다시 조회
-import { useState, type FormEvent } from 'react';
+// 성공하면 부모가 상담방으로 이동하고, 충돌 시 작업 상태를 갱신한다.
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { jobDetailApi } from './jobDetailApi';
+import { ReviewConfirmDialog } from './ReviewConfirmDialog';
 
 const REASON_MAX = 1000;
 const MSG_EMPTY = '보완 요청 사유를 입력해 주세요.';
 const MSG_REASSIGNED =
-  '다른 운영자가 담당 중인 작업입니다. 최신 상태를 다시 불러왔습니다.';
+  '다른 운영자가 담당 중인 작업입니다. 최신 상태를 확인해 주세요.';
 const MSG_STATE_CHANGED =
-  '현재 작업 상태가 바뀌어 처리할 수 없습니다. 최신 상태를 다시 불러왔습니다.';
+  '현재 작업 상태가 바뀌어 처리할 수 없습니다. 최신 상태를 확인해 주세요.';
 const MSG_NOT_FOUND = '제작 작업을 찾을 수 없습니다.';
 const MSG_FORBIDDEN = '이 작업을 처리할 권한이 없습니다.';
 const MSG_FAILED = '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
@@ -55,18 +56,21 @@ export function RevisionRequestForm({
   jobId,
   onSucceeded,
   onConflict,
+  quoteAction,
 }: {
   jobId: string;
   onSucceeded: () => void;
-  onConflict: () => void;
+  onConflict: (message: string) => void;
+  quoteAction?: ReactNode;
 }) {
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const confirmDialog = useRef<HTMLDialogElement>(null);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const confirm = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     setError(null);
@@ -78,10 +82,14 @@ export function RevisionRequestForm({
       setReasonError(MSG_EMPTY);
       return;
     }
+    confirmDialog.current?.showModal();
+  };
 
+  const submit = async () => {
+    if (pending) return;
     setPending(true);
     try {
-      await jobDetailApi.requestRevision(jobId, trimmed);
+      await jobDetailApi.requestRevision(jobId, reason.trim());
       setReason('');
       onSucceeded();
     } catch (caught) {
@@ -89,22 +97,23 @@ export function RevisionRequestForm({
       if (failure.message) setError(failure.message);
       setReasonError(failure.reasonError);
       setNotFound(failure.notFound);
-      if (failure.refetch) onConflict();
+      if (failure.refetch) onConflict(failure.message);
     } finally {
       setPending(false);
     }
   };
 
   return (
-    <form className="o05-form" onSubmit={(event) => void submit(event)} noValidate>
+    <form className="o05-form" onSubmit={confirm} noValidate>
       <label htmlFor="o05-reason">
-        보완 사유 (고객에게 안내됩니다, 최대 {REASON_MAX}자)
+        보완 사유 (고객에게 안내됩니다. 최대 {REASON_MAX}자)
       </label>
       <textarea
         id="o05-reason"
         className="o05-input"
         rows={4}
         maxLength={REASON_MAX}
+        placeholder="예: 제출 자료에 서비스 이용 안내가 누락되어 있습니다."
         value={reason}
         disabled={pending}
         aria-invalid={reasonError !== null}
@@ -121,15 +130,23 @@ export function RevisionRequestForm({
           {error} {notFound && <Link to={paths.O02}>제작 목록으로 이동</Link>}
         </p>
       )}
-      <p>
+      <div className="o05-decision-actions">
         <SubmitButton
-          className="button o05-primary"
+          className="button"
           pending={pending}
           pendingText="요청 중…"
         >
           자료 보완 요청
         </SubmitButton>
-      </p>
+        {quoteAction}
+      </div>
+      <ReviewConfirmDialog
+        dialog={confirmDialog}
+        title="자료 보완을 요청하시겠습니까?"
+        message={`보완 사유 : ${reason.trim()}`}
+        confirmLabel="자료 보완 요청"
+        onConfirm={() => void submit()}
+      />
     </form>
   );
 }
