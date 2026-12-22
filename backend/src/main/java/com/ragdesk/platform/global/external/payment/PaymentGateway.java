@@ -1,6 +1,7 @@
 package com.ragdesk.platform.global.external.payment;
 
 import java.util.Map;
+import java.util.OptionalLong;
 
 // 결제사(PG, 포트원 V2) 호출 약속. 키: PORTONE_STORE_ID, PORTONE_API_SECRET, PORTONE_WEBHOOK_SECRET
 // 금액은 원 단위 정수(long). 브라우저 결제 성공 화면·웹훅만 믿지 않고 getPayment로 서버에서 다시 확인함
@@ -19,5 +20,8 @@ public interface PaymentGateway {
 
     // 웹훅 원문과 헤더로 서명 검증. false면 웹훅을 처리하지 않음
     boolean verifyWebhook(String rawBody, Map<String, String> headers);
+    // 환불 대조 (#69, 계약: 이수현): PG에 기록된 이 결제의 성공한 취소(환불) 누적 금액
+    // 취소 내역이 없으면 0, 조회 실패·결과가 애매하면(진행 중인 취소 등) 비어 있음 → 호출하는 쪽은 판단을 미룸
+    OptionalLong getCancelledAmount(String paymentId);
 
 }

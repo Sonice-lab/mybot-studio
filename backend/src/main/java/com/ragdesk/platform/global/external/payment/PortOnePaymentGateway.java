@@ -3,6 +3,7 @@ package com.ragdesk.platform.global.external.payment;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
+import java.util.OptionalLong;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -163,6 +164,55 @@ public class PortOnePaymentGateway implements PaymentGateway {
         } catch (RestClientException exception) {
             // #13 HTTP 오류나 응답 유실만으로 취소 결과를 확정할 수 없다.
             return new PgRefund(paymentId, PgStatus.PENDING, 0);
+        }
+    }
+
+    /**
+     * #69 환불 대조: 결제 조회 응답의 취소 내역에서 성공한 취소 금액만 더한다.
+     * 진행 중(REQUESTED)이거나 금액을 알 수 없는 취소가 있거나, 응답이 애매하면 비어 있다 (실패로 단정하지 않음).
+     */
+    @Override
+    public OptionalLong getCancelledAmount(String paymentId) {
+        try {
+            JsonNode payment = lookupPayment(paymentId);
+            if (!isTestPayment(paymentId, payment)) {
+                return OptionalLong.empty();
+            }
+            String status = text(payment.path("status"));
+            boolean paid = "PAID".equals(status);
+            if (!paid && !"PARTIAL_CANCELLED".equals(status) && !"CANCELLED".equals(status)) {
+                return OptionalLong.empty();
+            }
+            long succeeded = 0;
+            JsonNode cancellations = payment.path("cancellations");
+            if (!cancellations.isMissingNode() && !cancellations.isNull()) {
+                if (!cancellations.isArray()) {
+                    return OptionalLong.empty();
+                }
+                for (JsonNode cancellation : cancellations) {
+                    String cancellationStatus = text(cancellation.path("status"));
+                    if ("FAILED".equals(cancellationStatus)) {
+                        continue;
+                    }
+                    JsonNode amount = cancellation.path("totalAmount");
+                    if (!"SUCCEEDED".equals(cancellationStatus) || !amount.isIntegralNumber()
+                        || !amount.canConvertToLong() || amount.asLong() <= 0) {
+                        return OptionalLong.empty(); // 진행 중이거나 금액을 알 수 없는 취소
+                    }
+                    succeeded += amount.asLong();
+                }
+            }
+            if (!paid && succeeded == 0) {
+                return OptionalLong.empty(); // 취소 상태인데 성공한 취소 내역이 없음
+            }
+            // 결제 금액에 기록된 취소 누적액이 있으면 내역 합계와 같아야 함
+            JsonNode recorded = payment.path("amount").path("cancelled");
+            if (recorded.isIntegralNumber() && recorded.asLong() != succeeded) {
+                return OptionalLong.empty();
+            }
+            return OptionalLong.of(succeeded);
+        } catch (RestClientException exception) {
+            return OptionalLong.empty();
         }
     }
 
