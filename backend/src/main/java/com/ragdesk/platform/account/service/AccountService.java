@@ -37,7 +37,8 @@ public interface AccountService {
 
     // 탈퇴 신청 후 신규 제작·교체·충전 차단 (#70, BR-ACC-02)
     // - 회원 행을 공유 잠금으로 읽음 → 탈퇴 신청과 동시에 와도 새 업무가 끼어들지 않음
-    // - 호출자 트랜잭션 안에서, 워크스페이스·챗봇 등 다른 행을 잠그기 전에 호출 (잠금 순서: 회원 → 워크스페이스 → 챗봇)
+    // - 호출자 트랜잭션 안에서, 챗봇 등 다른 행을 잠그기 전에 호출
+    //   (공통 잠금 순서: workspace → member → bot …. 워크스페이스를 잠그는 흐름이면 그 다음에)
     // - 회원 없음 → UNAUTHENTICATED (401)
     // - 탈퇴 신청·완료 → WITHDRAWAL_REQUESTED (409)
     // - 트랜잭션 없이 부르면 IllegalTransactionStateException
