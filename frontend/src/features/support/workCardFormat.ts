@@ -187,6 +187,12 @@ export function workEventLabel(type: string): string {
   return eventLabels[type] ?? type;
 }
 
+export function workCardTitle(type: string): string {
+  if (type === 'QUOTE_REGISTERED') return '제작 견적 안내';
+  if (type === 'QUOTE_AGREED') return '결제 안내';
+  return workEventLabel(type);
+}
+
 export function workStatusLabel(status: string | null): string | null {
   return status ? (statusLabels[status] ?? status) : null;
 }

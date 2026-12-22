@@ -75,6 +75,16 @@ class RefundAutoRegistrationServiceTest {
     }
 
     @Test
+    void 이미_등록된_판정은_환불이_끝난_뒤_다시_와도_기존_ID를_돌려준다() {
+        long first = service.registerImpossible(customer.botId, jobId, 1, paymentId, "자료 손상");
+        jdbc.update("UPDATE payments SET status = 'REFUNDED', refunded_amount = amount WHERE id = ?", paymentId);
+
+        long second = service.registerImpossible(customer.botId, jobId, 1, paymentId, "자료 손상");
+
+        assertThat(second).isEqualTo(first);
+    }
+
+    @Test
     void 다른_작업의_결제면_등록하지_않는다() {
         assertThatThrownBy(() -> service.registerImpossible(customer.botId, jobId + 999, 1, paymentId, "자료 손상"))
             .isInstanceOf(BusinessException.class)

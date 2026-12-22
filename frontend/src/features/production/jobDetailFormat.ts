@@ -72,10 +72,15 @@ export function formatAmount(amount: number, currency: string): string {
   return currency === 'KRW' ? `${value}원` : `${value} ${currency}`;
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('ko-KR', {
+const DATE_TIME = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Seoul',
-  dateStyle: 'short',
-  timeStyle: 'medium',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
 });
 
 // 서버는 UTC → 한국 시간으로 표시. 값이 없으면 "-"
@@ -99,7 +104,7 @@ export function assigneeText(
   meId: string | undefined,
 ): string {
   if (assignedAdminId === null) return '미배정';
-  if (assignedAdminId === meId) return `본인 담당 (#${assignedAdminId})`;
+  if (assignedAdminId === meId) return `본인 (#${assignedAdminId})`;
   return `타 운영자 담당 (#${assignedAdminId})`;
 }
 

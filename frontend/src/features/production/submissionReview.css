@@ -1,11 +1,47 @@
-.o05-page {
+.bot-page.o05-page {
+  inline-size: 100%;
+  max-width: 72rem;
+  min-width: 0;
   color: var(--color-text);
+}
+
+.o05-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.o05-header h1 {
+  margin: 0;
 }
 
 .o05-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.o05-page .o05-links .button {
+  padding: 8px 16px;
+  border-color: var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.o05-page .o05-links .button--primary {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-strong);
+  color: var(--color-surface);
+  font-weight: 600;
 }
 
 .o05-summary {
@@ -13,6 +49,7 @@
   flex-wrap: wrap;
   gap: 12px 32px;
   margin: 0 0 16px;
+  padding-inline: 12px;
 }
 
 .o05-summary dt,
@@ -59,8 +96,68 @@
   font-weight: 600;
 }
 
-.o05-badge--current {
-  margin-left: 6px;
+.o05-tabs-card {
+  padding-top: 0;
+}
+
+.o05-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  min-block-size: 62px;
+  gap: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.o05-tabs > button {
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.o05-tabs > button[aria-selected='true'] {
+  border-bottom-color: var(--color-primary-strong);
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
+.o05-tab-panel {
+  padding-top: 16px;
+}
+
+.o05-decision-empty {
+  margin: 4px 0 0;
+  text-align: center;
+}
+
+.o05-question-submission {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 0 16px;
+}
+
+.o05-question-saved {
+  margin: 0;
+  text-align: center;
+}
+
+.o05-question-submission,
+.o05-question-saved {
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.o05-submission-separator {
+  color: var(--color-text-muted);
 }
 
 .o05-primary {
@@ -105,11 +202,48 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 .o05-form label {
   font-weight: 600;
+}
+
+.o05-form .o05-input::placeholder {
+  font-style: italic;
+}
+
+.o05-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.o05-form .o05-decision-actions {
+  margin-top: 6px;
+}
+
+.o05-confirm-dialog {
+  width: min(28rem, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+}
+
+.o05-confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.o05-confirm-dialog > p {
+  margin-bottom: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .o05-input {
@@ -139,6 +273,18 @@
   gap: 4px;
 }
 
+.o05-pdf-actions {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.o05-pdf-actions > .o05-pdf__message {
+  grid-column: 1 / -1;
+  padding-inline-start: 8px;
+}
+
 .o05-pdf__message {
   margin: 0;
 }
@@ -147,8 +293,14 @@
   overflow-x: auto;
 }
 
+.o05-history-pdf-message {
+  text-align: right;
+}
+
 .o05-table {
   width: 100%;
+  min-width: 62rem;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.9rem;
 }
@@ -158,11 +310,28 @@
   padding: 8px 10px;
   border-bottom: 1px solid var(--color-border);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .o05-table th {
   color: var(--color-text-muted);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.o05-table th:nth-child(1) { width: 9%; }
+.o05-table th:nth-child(2) { width: 22%; }
+.o05-table th:nth-child(3) { width: 10%; }
+.o05-table th:nth-child(4) { width: 11%; }
+.o05-table th:nth-child(5) { width: 15%; }
+.o05-table th:nth-child(6) { width: 21%; }
+.o05-table th:nth-child(7) { width: 12%; }
+
+.o05-table :is(th, td):is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(7)) {
+  text-align: center;
+}
+
+.o05-table .button {
   white-space: nowrap;
 }

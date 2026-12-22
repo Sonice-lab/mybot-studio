@@ -110,4 +110,22 @@ public class RefundItem {
         this.status = RefundExecutionStatus.PROCESSING;
         this.updatedAt = now;
     }
+
+    // 대조로 확정할 수 있는 항목 (#69): 불명, 또는 결과 기록 없이 멈춘 진행 중
+    public boolean isResolvable() {
+        return status == RefundExecutionStatus.UNKNOWN || status == RefundExecutionStatus.PROCESSING;
+    }
+
+    // 대조 결과 반영 (#69): PG 조회로 확인한 성공·실패만
+    public void resolve(RefundExecutionStatus result, Instant now) {
+        if (result != RefundExecutionStatus.SUCCEEDED && result != RefundExecutionStatus.FAILED) {
+            throw new IllegalArgumentException("대조 결과가 아닌 상태: " + result);
+        }
+        if (!isResolvable()) {
+            throw new IllegalStateException("대조할 수 없는 환불 항목: " + id + " " + status);
+        }
+        this.status = result;
+        this.updatedAt = now;
+    }
+
 }

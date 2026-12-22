@@ -3,6 +3,7 @@ package com.ragdesk.platform.global.external.payment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 class FakePaymentGatewayTest {
@@ -40,5 +41,17 @@ class FakePaymentGatewayTest {
         )).isTrue();
         assertThat(gateway.verifyWebhook("{}", Map.of("webhook-signature", "wrong"))).isFalse();
         assertThat(gateway.verifyWebhook("{}", Map.of())).isFalse();
+    }
+
+    @Test
+    void partialRefundsAccumulateInCancelledAmount() {
+        assertThat(gateway.getCancelledAmount("fake-pay-1")).isEqualTo(OptionalLong.of(0));
+
+        gateway.refund("fake-pay-1", 300, "부분 환불");
+        gateway.refund("fake-pay-1", 200, "부분 환불");
+
+        assertThat(gateway.getCancelledAmount("fake-pay-1")).isEqualTo(OptionalLong.of(500));
+        gateway.failCancelledLookup("fake-pay-1");
+        assertThat(gateway.getCancelledAmount("fake-pay-1")).isEmpty();
     }
 }

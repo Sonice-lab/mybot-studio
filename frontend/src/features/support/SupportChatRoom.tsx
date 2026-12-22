@@ -10,7 +10,7 @@ import { formatActivity, getProductionCustomerName } from './supportApi';
 import { useChatRoom } from './useChatRoom';
 import { WorkCardPanel } from './WorkCardPanel';
 import {
-  CancelJobPreview,
+  CancelJobButton,
   ProductionGuide,
   WorkChatMessage,
 } from './WorkChatPresentation';
@@ -200,11 +200,7 @@ function ChatContent({
         )}
         <div className="support-chat-top-actions">
           {!operator && chat.room && (
-            <CancelJobPreview
-              allowed={
-                currentJob?.allowedActions.includes('CANCEL_JOB') === true
-              }
-            />
+            <CancelJobButton job={currentJob} onChanged={chat.refreshWork} />
           )}
           <Link className="button support-back" to={listLink}>
             목록으로
@@ -401,6 +397,8 @@ function ChatContent({
                 workRevision={chat.workRevision}
                 jobState={jobState}
                 reloadJob={job.reload}
+                onChanged={chat.refreshWork}
+                canOperate={!assignedToOther}
                 customer={
                   participantId || participantName
                     ? { id: participantId, name: participantName ?? '고객' }

@@ -135,6 +135,18 @@
   list-style: none;
 }
 
+.kn-question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.kn-question-save {
+  margin-inline-start: auto;
+}
+
 .kn-qrow {
   margin-bottom: 12px;
   padding: 12px;
@@ -149,6 +161,10 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
+}
+
+.kn-question-remove {
+  margin-inline-start: auto;
 }
 
 .kn-qlabel {
@@ -174,4 +190,62 @@
 
 .kn-qrow .kn-textarea {
   width: 100%;
+}
+
+.kn-question-divider {
+  margin: 12px 12px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.kn-question-content {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-inline: 10px;
+}
+
+.kn-qrow > .bot-error {
+  padding-inline: 10px;
+}
+
+.kn-question-content .kn-qlabel {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.kn-question-content > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kn-question-content .kn-textarea {
+  flex: 1;
+}
+
+.kn-expected-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-inline: 10px;
+}
+
+.kn-expected-pages .kn-qlabel {
+  margin: 0;
+  font-weight: 600;
+}
+
+.kn-expected-pages .kn-qpages {
+  width: min(100%, 200px);
+  box-sizing: border-box;
+}
+
+.kn-outside-note {
+  font-style: italic;
+  padding-inline: 10px;
+}
+
+.kn-question-edit-notice {
+  font-style: italic;
 }
