@@ -5,7 +5,7 @@ import type {
   BoardPage,
   BoardPostDetail,
   BoardPostInput,
-  BoardPostSummary,
+  BoardPostPage,
 } from './types';
 
 function postPath(postId: string): string {
@@ -17,11 +17,13 @@ function withCursor(path: string, cursor?: string | null): string {
 }
 
 export const boardApi = {
-  // API-10-01. 공지 목록, 최신순 30건 (cursor 없으면 첫 페이지)
-  listPosts: (cursor?: string | null) =>
-    apiClient.get<BoardPage<BoardPostSummary>>(
-      withCursor('/board/posts', cursor),
-    ),
+  // API-10-01. 공지 목록, 최신순 10건씩. page는 1부터, keyword(제목 검색)는 비어 있으면 보내지 않음
+  listPosts: (page: number, keyword?: string) => {
+    const params = new URLSearchParams({ page: String(page) });
+    const trimmed = keyword?.trim();
+    if (trimmed) params.set('keyword', trimmed);
+    return apiClient.get<BoardPostPage>(`/board/posts?${params.toString()}`);
+  },
 
   // API-10-02. 삭제된 글은 404
   getPost: (postId: string) => apiClient.get<BoardPostDetail>(postPath(postId)),

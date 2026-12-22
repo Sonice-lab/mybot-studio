@@ -20,6 +20,7 @@ export function SupportRoomList({ operator = false }: { operator?: boolean }) {
     <RoomList
       key={JSON.stringify([me?.id, search, version])}
       operator={operator}
+      operatorId={operator ? me?.id : undefined}
       cacheKey={JSON.stringify([me?.id, search])}
       refresh={() => setVersion((value) => value + 1)}
     />
@@ -28,10 +29,12 @@ export function SupportRoomList({ operator = false }: { operator?: boolean }) {
 
 function RoomList({
   operator,
+  operatorId,
   cacheKey,
   refresh,
 }: {
   operator: boolean;
+  operatorId?: string;
   cacheKey: string;
   refresh: () => void;
 }) {
@@ -72,6 +75,7 @@ function RoomList({
           cursor,
           status,
           unassigned,
+          operatorId,
           limit: operator ? 5 : undefined,
         });
         if (disposed) return;
@@ -112,7 +116,7 @@ function RoomList({
       disposed = true;
       window.clearInterval(poll);
     };
-  }, [cacheKey, cursor, operator, preservePage, status, unassigned]);
+  }, [cacheKey, cursor, operator, operatorId, preservePage, status, unassigned]);
 
   function firstPage(filter?: { name: string; value: string }) {
     const next = new URLSearchParams(params);
@@ -278,7 +282,9 @@ function RoomList({
                       </div>
                       <div className="support-room-summary">
                         <p>
-                          {room.lastMessage?.text ?? '아직 메시지가 없습니다.'}
+                          {room.previewText ??
+                            room.lastMessage?.text ??
+                            '아직 메시지가 없습니다.'}
                         </p>
                         <time dateTime={room.lastActivityAt}>
                           {formatActivity(room.lastActivityAt)}

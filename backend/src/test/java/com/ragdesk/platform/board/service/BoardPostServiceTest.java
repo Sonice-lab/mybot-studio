@@ -13,7 +13,7 @@ import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.global.error.ErrorCode;
-import com.ragdesk.platform.global.response.CursorPage;
+import com.ragdesk.platform.global.response.PageResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -27,7 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-// 조회 규칙을 실제 DB로 확인 (게시 상태만·최신순·커서·보이는 댓글 수·삭제 글 404). 데이터는 SQL로 넣고 테스트가 끝나면 롤백
+// 조회 규칙을 실제 DB로 확인 (게시 상태만·최신순·번호 페이지·제목 검색·보이는 댓글 수·삭제 글 404). 데이터는 SQL로 넣고 테스트가 끝나면 롤백
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
@@ -64,48 +64,147 @@ class BoardPostServiceTest {
         insertComment(second, "VISIBLE");
         insertComment(second, "DELETED"); // 삭제된 댓글은 세지 않는다
 
-        CursorPage<BoardPostSummary> page = postService.list(client, null, null);
+        PageResult<BoardPostSummary> page = postService.list(client, null, 1, null);
 
         assertThat(page.items()).extracting(BoardPostSummary::id)
             .containsExactly(String.valueOf(second), String.valueOf(first));
         assertThat(page.items()).extracting(BoardPostSummary::commentCount).containsExactly(2L, 0L);
         assertThat(page.items()).extracting(BoardPostSummary::category).containsOnly(BoardPostCategory.NOTICE);
-        assertThat(page.nextCursor()).isNull();
+        assertThat(page.page()).isEqualTo(1);
+        assertThat(page.size()).isEqualTo(BoardPostService.PAGE_SIZE);
+        assertThat(page.totalElements()).isEqualTo(2);
+        assertThat(page.totalPages()).isEqualTo(1);
     }
 
     @Test
     void listCanAlsoBeReadByAdmin() {
         long id = insertPost("NOTICE", "공지", "PUBLISHED", true);
 
-        assertThat(postService.list(admin, null, null).items()).extracting(BoardPostSummary::id)
+        assertThat(postService.list(admin, null, 1, null).items()).extracting(BoardPostSummary::id)
             .containsExactly(String.valueOf(id));
     }
 
     @Test
-    void listFollowsCursorWithoutOverlapAndEndsWithNullCursor() {
+    void listIsSplitIntoPagesOfTenWithTotals() {
         List<Long> created = new ArrayList<>();
-        for (int i = 1; i <= BoardPostService.PAGE_SIZE + 5; i++) {
+        for (int i = 1; i <= BoardPostService.PAGE_SIZE * 2 + 5; i++) {
             created.add(insertPost("NOTICE", "공지 " + i, "PUBLISHED", true));
         }
 
-        CursorPage<BoardPostSummary> firstPage = postService.list(client, null, null);
-        assertThat(firstPage.items()).hasSize(BoardPostService.PAGE_SIZE);
-        assertThat(firstPage.nextCursor()).isNotNull();
+        PageResult<BoardPostSummary> first = postService.list(client, null, 1, null);
+        PageResult<BoardPostSummary> second = postService.list(client, null, 2, null);
+        PageResult<BoardPostSummary> third = postService.list(client, null, 3, null);
 
-        CursorPage<BoardPostSummary> secondPage = postService.list(client, null, firstPage.nextCursor());
-        assertThat(secondPage.items()).hasSize(5);
-        assertThat(secondPage.nextCursor()).isNull();
-
-        List<String> all = new ArrayList<>(firstPage.items().stream().map(BoardPostSummary::id).toList());
-        all.addAll(secondPage.items().stream().map(BoardPostSummary::id).toList());
+        assertThat(first.items()).hasSize(10);
+        assertThat(second.items()).hasSize(10);
+        assertThat(third.items()).hasSize(5);
+        assertThat(first.totalElements()).isEqualTo(25);
+        assertThat(first.totalPages()).isEqualTo(3);
+        assertThat(third.page()).isEqualTo(3);
+        List<String> all = new ArrayList<>();
+        for (PageResult<BoardPostSummary> p : List.of(first, second, third)) {
+            all.addAll(p.items().stream().map(BoardPostSummary::id).toList());
+        }
         // 겹침이 없고, 만든 글 전체가 최신순으로 나온다
         assertThat(all).doesNotHaveDuplicates()
             .containsExactlyElementsOf(created.reversed().stream().map(String::valueOf).toList());
     }
 
     @Test
-    void malformedCursorIs400() {
-        expectCode(() -> postService.list(client, null, "!!bad!!"), CommonErrorCode.VALIDATION_FAILED);
+    void pageBeyondTheLastIsEmptyButKeepsTotals() {
+        insertPost("NOTICE", "공지", "PUBLISHED", true);
+
+        PageResult<BoardPostSummary> page = postService.list(client, null, 5, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.page()).isEqualTo(5);
+        assertThat(page.totalElements()).isEqualTo(1);
+        assertThat(page.totalPages()).isEqualTo(1);
+    }
+
+    @Test
+    void noPostsGivesZeroTotalPages() {
+        PageResult<BoardPostSummary> page = postService.list(client, null, 1, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.totalElements()).isZero();
+        assertThat(page.totalPages()).isZero();
+    }
+
+    @Test
+    void invalidPageIs400() {
+        expectCode(() -> postService.list(client, null, 0, null), CommonErrorCode.VALIDATION_FAILED);
+        expectCode(() -> postService.list(client, null, -3, null), CommonErrorCode.VALIDATION_FAILED);
+        expectCode(() -> postService.list(client, null, BoardPostService.MAX_PAGE + 1, null),
+            CommonErrorCode.VALIDATION_FAILED);
+    }
+
+    @Test
+    void keywordMatchesTitleOnlyIgnoringCaseAndSurroundingSpaces() {
+        long hit = insertPost("NOTICE", "Payment 점검 안내", "PUBLISHED", true);
+        insertPost("NOTICE", "토큰 안내", "PUBLISHED", true);
+        insertPostWithContent("NOTICE", "다른 제목", "본문에 점검이 있음");
+
+        PageResult<BoardPostSummary> byKorean = postService.list(client, null, 1, "  점검 ");
+        PageResult<BoardPostSummary> byEnglish = postService.list(client, null, 1, "payment");
+
+        assertThat(byKorean.items()).extracting(BoardPostSummary::id).containsExactly(String.valueOf(hit));
+        assertThat(byKorean.totalElements()).isEqualTo(1);
+        assertThat(byEnglish.items()).extracting(BoardPostSummary::id).containsExactly(String.valueOf(hit));
+    }
+
+    @Test
+    void keywordSearchIsPagedAndExcludesDeletedPosts() {
+        for (int i = 1; i <= 12; i++) {
+            insertPost("NOTICE", "점검 공지 " + i, "PUBLISHED", true);
+        }
+        insertPost("NOTICE", "점검 삭제됨", "DELETED", true);
+        insertPost("NOTICE", "다른 글", "PUBLISHED", true);
+
+        PageResult<BoardPostSummary> first = postService.list(client, null, 1, "점검");
+        PageResult<BoardPostSummary> second = postService.list(client, null, 2, "점검");
+
+        assertThat(first.items()).hasSize(10);
+        assertThat(second.items()).hasSize(2);
+        assertThat(first.totalElements()).isEqualTo(12);
+        assertThat(first.totalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void wildcardCharactersInKeywordAreSearchedAsPlainText() {
+        long percent = insertPost("NOTICE", "100% 할인", "PUBLISHED", true);
+        insertPost("NOTICE", "100 할인", "PUBLISHED", true);
+        long underscore = insertPost("NOTICE", "a_b 안내", "PUBLISHED", true);
+        insertPost("NOTICE", "axb 안내", "PUBLISHED", true);
+        long bang = insertPost("NOTICE", "긴급! 점검", "PUBLISHED", true);
+
+        assertThat(postService.list(client, null, 1, "100%").items()).extracting(BoardPostSummary::id)
+            .containsExactly(String.valueOf(percent));
+        assertThat(postService.list(client, null, 1, "a_b").items()).extracting(BoardPostSummary::id)
+            .containsExactly(String.valueOf(underscore));
+        assertThat(postService.list(client, null, 1, "!").items()).extracting(BoardPostSummary::id)
+            .containsExactly(String.valueOf(bang));
+        // '%' 하나만 넣어도 모든 글이 나오지 않고 '%'가 들어간 제목만 나온다
+        assertThat(postService.list(client, null, 1, "%").items()).extracting(BoardPostSummary::id)
+            .containsExactly(String.valueOf(percent));
+    }
+
+    @Test
+    void blankKeywordMeansNoSearchAndTooLongKeywordIs400() {
+        insertPost("NOTICE", "공지", "PUBLISHED", true);
+
+        assertThat(postService.list(client, null, 1, "   ").items()).hasSize(1);
+        assertThat(postService.list(client, null, 1, "").items()).hasSize(1);
+        expectCode(() -> postService.list(client, null, 1, "가".repeat(BoardPostService.MAX_KEYWORD_LENGTH + 1)),
+            CommonErrorCode.VALIDATION_FAILED);
+    }
+
+    @Test
+    void titlePatternEscapesSpecialCharacters() {
+        assertThat(BoardPostService.titlePattern(null)).isNull();
+        assertThat(BoardPostService.titlePattern("  ")).isNull();
+        assertThat(BoardPostService.titlePattern(" 점검 ")).isEqualTo("%점검%");
+        assertThat(BoardPostService.titlePattern("50%_!")).isEqualTo("%50!%!_!!%");
     }
 
     @Test
@@ -136,13 +235,13 @@ class BoardPostServiceTest {
         long memberId = insertMember(Role.CLIENT, "PROFILE_REQUIRED");
         LoginUser noProfile = new LoginUser(memberId, Role.CLIENT);
 
-        expectCode(() -> postService.list(noProfile, null, null), AccountErrorCode.PROFILE_REQUIRED);
+        expectCode(() -> postService.list(noProfile, null, 1, null), AccountErrorCode.PROFILE_REQUIRED);
         expectCode(() -> postService.get(noProfile, 1L), AccountErrorCode.PROFILE_REQUIRED);
     }
 
     @Test
     void unknownMemberIsUnauthenticated() {
-        expectCode(() -> postService.list(new LoginUser(-1L, Role.CLIENT), null, null),
+        expectCode(() -> postService.list(new LoginUser(-1L, Role.CLIENT), null, 1, null),
             CommonErrorCode.UNAUTHENTICATED);
     }
 
@@ -159,6 +258,14 @@ class BoardPostServiceTest {
                 INSERT INTO board_posts (category, title, content, comments_enabled, status, author_id)
                 VALUES (?, ?, '본문 <b>그대로</b>', ?, ?, ?)
                 """, category, title, commentsEnabled, status, adminId);
+        return lastId();
+    }
+
+    private long insertPostWithContent(String category, String title, String content) {
+        jdbc.update("""
+                INSERT INTO board_posts (category, title, content, comments_enabled, status, author_id)
+                VALUES (?, ?, ?, TRUE, 'PUBLISHED', ?)
+                """, category, title, content, adminId);
         return lastId();
     }
 

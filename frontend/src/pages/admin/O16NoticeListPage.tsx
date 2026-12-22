@@ -14,14 +14,17 @@ export function O16NoticeListPage() {
     () => (location.state as { notice?: string } | null)?.notice,
   );
   useEffect(() => {
-    if (notice) navigate(location.pathname, { replace: true, state: null });
-  }, [notice, navigate, location.pathname]);
+    // 목록 주소의 ?page=, ?q=는 그대로 둠
+    if (notice) {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+  }, [notice, navigate, location.pathname, location.search]);
   return (
     <section className="board-page">
       <header className="board-page__header">
         <h1>공지</h1>
-        <Link className="button button--primary" to={paths.O17_NEW}>
-          새 공지
+        <Link className="board-page__create" to={paths.O17_NEW}>
+          + 새 공지 작성
         </Link>
       </header>
       <PostListView detailPath={paths.O16_DETAIL} isAdmin notice={notice} />

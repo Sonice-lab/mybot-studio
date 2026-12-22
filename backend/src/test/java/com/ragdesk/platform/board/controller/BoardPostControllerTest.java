@@ -1,7 +1,9 @@
 package com.ragdesk.platform.board.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -18,7 +20,7 @@ import com.ragdesk.platform.board.service.BoardPostService;
 import com.ragdesk.platform.global.config.SecurityConfig;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
-import com.ragdesk.platform.global.response.CursorPage;
+import com.ragdesk.platform.global.response.PageResult;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -45,9 +47,10 @@ class BoardPostControllerTest {
     private BoardPostService postService;
 
     @Test
-    void listReturnsPageAndDefaultsToNoCategoryAndNoCursor() throws Exception {
+    void listReturnsPageAndDefaultsToNoCategoryFirstPageAndNoKeyword() throws Exception {
         BoardPostSummary item = new BoardPostSummary("31", BoardPostCategory.NOTICE, "점검 안내", 2, T);
-        given(postService.list(any(), any(), any())).willReturn(new CursorPage<>(List.of(item), "next"));
+        given(postService.list(any(), any(), anyInt(), any()))
+            .willReturn(new PageResult<>(List.of(item), 1, 10, 25, 3));
 
         mockMvc.perform(asClient(get("/api/v1/board/posts")))
             .andExpect(status().isOk())
@@ -55,22 +58,35 @@ class BoardPostControllerTest {
             .andExpect(jsonPath("$.data.items[0].category").value("NOTICE"))
             .andExpect(jsonPath("$.data.items[0].title").value("점검 안내"))
             .andExpect(jsonPath("$.data.items[0].commentCount").value(2))
-            .andExpect(jsonPath("$.data.nextCursor").value("next"));
+            .andExpect(jsonPath("$.data.page").value(1))
+            .andExpect(jsonPath("$.data.size").value(10))
+            .andExpect(jsonPath("$.data.totalElements").value(25))
+            .andExpect(jsonPath("$.data.totalPages").value(3));
 
-        verify(postService).list(any(), isNull(), isNull());
+        verify(postService).list(any(), isNull(), eq(1), isNull());
     }
 
     @Test
-    void listPassesCategoryAndCursor() throws Exception {
-        given(postService.list(any(), any(), any())).willReturn(new CursorPage<>(List.of(), null));
+    void listPassesCategoryPageAndKeyword() throws Exception {
+        given(postService.list(any(), any(), anyInt(), any()))
+            .willReturn(new PageResult<>(List.of(), 2, 10, 0, 0));
 
-        mockMvc.perform(asAdmin(get("/api/v1/board/posts").param("category", "EVENT").param("cursor", "abc")))
+        mockMvc.perform(asAdmin(get("/api/v1/board/posts")
+                .param("category", "EVENT").param("page", "2").param("keyword", "점검")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.items").isEmpty())
-            .andExpect(jsonPath("$.data.nextCursor").doesNotExist());
+            .andExpect(jsonPath("$.data.page").value(2))
+            .andExpect(jsonPath("$.data.totalPages").value(0));
 
-        verify(postService).list(any(), org.mockito.ArgumentMatchers.eq(BoardPostCategory.EVENT),
-            org.mockito.ArgumentMatchers.eq("abc"));
+        verify(postService).list(any(), eq(BoardPostCategory.EVENT), eq(2), eq("점검"));
+    }
+
+    @Test
+    void nonNumericPageIs400() throws Exception {
+        mockMvc.perform(asClient(get("/api/v1/board/posts").param("page", "abc")))
+            .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(postService);
     }
 
     @Test

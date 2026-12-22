@@ -96,6 +96,11 @@ const INSPECTION_REASONS: Record<string, string> = {
   INSUFFICIENT_EVIDENCE: '자료에서 충분한 근거를 찾지 못했습니다.',
   SEARCH_ERROR: '검색 중 오류가 났습니다.',
   LLM_ERROR: 'AI 답변을 만들지 못했습니다.',
+  // 아래 4개는 CitationValidator가 믿을 수 없는 답을 걸러 낸 사유
+  INVALID_OUTPUT: 'AI 답변 형식이 올바르지 않아 보내지 않았습니다.',
+  EMPTY_ANSWER: 'AI가 자료에서 답을 찾지 못해 답변이 비었습니다.',
+  NO_CITATION: 'AI 답변에 근거 출처가 없어 보내지 않았습니다.',
+  INVALID_CITATION: 'AI 답변이 제공되지 않은 근거를 인용해 보내지 않았습니다.',
 };
 
 export function inspectionReasonLabel(reason: string | null): string {

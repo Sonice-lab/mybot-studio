@@ -3,6 +3,8 @@ package com.ragdesk.platform.payment.repository;
 import com.ragdesk.platform.payment.entity.PaymentOrder;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import jakarta.persistence.LockModeType;
@@ -46,4 +48,22 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, Long
 
         Long getQuoteId();
     }
+
+    // #70 탈퇴 조건: 결과가 확정되지 않은 충전 주문 (PENDING·UNKNOWN), 주문 ID 오름차순. 잠그지 않음
+    // 만료 시각이 지나도 PG 결과가 확정되지 않았으면 포함
+    @Query("""
+        select o.id as orderId, o.botId as botId
+        from PaymentOrder o
+        where o.botId in :botIds
+          and o.kind = 'TOKEN'
+          and o.status in ('PENDING', 'UNKNOWN')
+        order by o.id
+        """)
+    List<UnsettledOrder> findUnsettledTokenOrders(@Param("botIds") Collection<Long> botIds);
+
+    interface UnsettledOrder {
+        Long getOrderId();
+        Long getBotId();
+    }
+
 }

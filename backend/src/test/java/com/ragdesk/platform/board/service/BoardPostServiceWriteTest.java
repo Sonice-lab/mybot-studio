@@ -136,7 +136,7 @@ class BoardPostServiceWriteTest {
         assertThat(row.get("status")).isEqualTo("DELETED"); // 행은 남아 있다
         assertThat(row.get("deleted_at")).isNotNull();
         expectCode(() -> postService.get(client, post), CommonErrorCode.RESOURCE_NOT_FOUND);
-        assertThat(postService.list(client, null, null).items()).extracting(item -> item.id())
+        assertThat(postService.list(client, null, 1, null).items()).extracting(item -> item.id())
             .doesNotContain(String.valueOf(post));
     }
 

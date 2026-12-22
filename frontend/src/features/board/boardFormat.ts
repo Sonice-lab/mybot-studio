@@ -57,3 +57,23 @@ export function boardErrorMessage(error: unknown, fallback: string): string {
       return error.message || fallback;
   }
 }
+
+// 주소의 ?page= 값을 페이지 번호로. 숫자가 아니거나 1보다 작으면 1
+export function parsePage(value: string | null): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+export const PAGE_BUTTON_COUNT = 5;
+
+// 번호 버튼은 5개씩 한 묶음: 1~5, 6~10, 11~15 …  현재 페이지가 속한 묶음의 첫 번호
+export function blockStart(page: number): number {
+  return Math.floor((page - 1) / PAGE_BUTTON_COUNT) * PAGE_BUTTON_COUNT + 1;
+}
+
+// 현재 묶음의 번호 버튼 목록 (마지막 묶음은 totalPages까지만)
+export function pageNumbers(page: number, totalPages: number): number[] {
+  const start = blockStart(page);
+  const end = Math.min(start + PAGE_BUTTON_COUNT - 1, totalPages);
+  return end < start ? [] : Array.from({ length: end - start + 1 }, (_, index) => start + index);
+}
