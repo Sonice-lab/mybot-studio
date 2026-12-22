@@ -1,13 +1,112 @@
 .o03-page {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 16px;
+  inline-size: 100%;
+  max-inline-size: 72rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   color: var(--color-text);
 }
 
 .o03-header h1 {
-  margin: 0 0 16px;
+  margin: 0;
   color: var(--color-text);
+}
+
+.o03-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.o03-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.o03-header-actions .button {
+  text-decoration: none;
+}
+
+.o03-dialog {
+  box-sizing: border-box;
+  inline-size: min(72rem, calc(100% - 32px));
+  block-size: min(42rem, calc(100dvh - 48px));
+  max-block-size: calc(100dvh - 48px);
+  max-inline-size: none;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.o03-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.o03-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.o03-dialog .o03-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  max-inline-size: none;
+  margin: 0;
+  padding: 0;
+}
+
+.o03-dialog .o03-header {
+  flex: none;
+  background: var(--bg);
+  padding: 24px 24px 16px;
+  margin: 0;
+  border-bottom: 1px solid transparent;
+}
+
+.o03-dialog .o03-header[data-scrolled='true'] {
+  border-bottom-color: var(--border);
+}
+
+.o03-dialog .o03-header h1 {
+  margin: 0;
+}
+
+.o03-dialog .o03-detail-body {
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 0 24px 24px;
+}
+
+.o03-dialog-footer {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.o03-dialog-footer .button {
+  min-width: 160px;
+  text-align: center;
+  text-decoration: none;
 }
 
 .o03-card {
@@ -37,6 +136,28 @@
   margin: 0 0 16px;
 }
 
+.o03-summary-facts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+
+.o03-payment-facts {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+@media (min-width: 769px) {
+  .o03-payment-facts > :nth-child(4) {
+    grid-column-start: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .o03-summary-facts,
+  .o03-payment-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .o03-facts dt {
   color: var(--color-text-muted);
   font-size: 0.875rem;
@@ -58,13 +179,23 @@
   font-weight: 600;
 }
 
-.o03-links {
+.o03-badge--positive {
+  border-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+  color: var(--color-success);
+}
+.o03-badge--negative {
+  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+  color: var(--color-error);
+}
+.o03-test-heading {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
-.o03-links .button,
 .o03-card a.button {
   display: inline-block;
   text-decoration: none;
@@ -126,8 +257,33 @@
 .o03-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-self: flex-end;
+  gap: 12px;
+}
+
+.o03-tabs-card {
+  padding-block-start: 0;
+}
+
+.o03-tab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px 16px;
   border-bottom: 1px solid var(--color-border);
+}
+
+.o03-tab-actions {
+  display: flex;
+  flex: 0 1 18rem;
+  min-inline-size: min(18rem, 100%);
+  min-block-size: 62px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  padding-block: 10px;
+  box-sizing: border-box;
 }
 
 .o03-tab {
@@ -148,6 +304,10 @@
 
 .o03-panel {
   padding-top: 16px;
+}
+
+.o03-panel p:has(> a.button) {
+  text-align: right;
 }
 
 .o03-plain-list {

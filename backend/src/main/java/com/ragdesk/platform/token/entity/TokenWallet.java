@@ -13,7 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 // token_wallets — 챗봇당 지갑 1개 (UK bot_id). 1차는 이 잔액 하나로 더하고 뺌 (#28·#29)
-// low_notified·zero_notified(토큰 부족 알림)는 P1 #71 → 매핑하지 않음 (DB 기본값 false)
+// low_notified·zero_notified: 토큰 부족·소진 알림을 이미 보냈는지 (#71, BR-TOK-04)
 @Entity
 @Table(name = "token_wallets")
 @Getter
@@ -41,6 +41,13 @@ public class TokenWallet {
     // 예약 중 수량 (#29)
     @Column(nullable = false)
     private long reserved;
+
+    // 토큰 부족(10개 이하)·소진(0개) 알림을 이미 보냈는지 (#71). 충전으로 기준을 넘으면 다시 false
+    @Column(nullable = false)
+    private boolean lowNotified;
+
+    @Column(nullable = false)
+    private boolean zeroNotified;
 
     public static TokenWallet open(long botId, Instant now) {
         TokenWallet wallet = new TokenWallet();
@@ -82,6 +89,34 @@ public class TokenWallet {
         reserved -= 1;
         available += 1;
         updatedAt = now;
+
+    }
+
+    // 토큰 부족 알림 (#71): 이번에 처음 표시하면 true (이미 보냈으면 false → 다시 보내지 않음)
+    public boolean markLowNotified() {
+        if (lowNotified) {
+            return false;
+        }
+        lowNotified = true;
+        return true;
+    }
+
+    public boolean markZeroNotified() {
+        if (zeroNotified) {
+            return false;
+        }
+        zeroNotified = true;
+        return true;
+    }
+
+    // 충전으로 기준을 넘으면 그 기준의 알림을 다시 보낼 수 있게
+    public void resetAlerts(long usable, long lowThreshold) {
+        if (usable > lowThreshold) {
+            lowNotified = false;
+        }
+        if (usable > 0) {
+            zeroNotified = false;
+        }
     }
 
     // #67 회수: 묶음에서 거둬들인 만큼 가용 감소 (묶음 합계와 맞추기)

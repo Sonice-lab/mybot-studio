@@ -31,17 +31,19 @@ export function PublicLayout() {
 
   return (
     <div className="layout layout--public">
-      <AppHeader
-        homeTo="/"
-        userName={signedIn ? me.name : null}
-        onLogout={signedIn ? () => void logout() : undefined}
-        loginTo={showLogin ? paths.P02 : undefined}
-        showNotification={false}
-        navItems={location.pathname === paths.P01 ? INTRO_NAV : undefined}
-      />
-      <main className="layout__main">
-        <Outlet />
-      </main>
+      <div className="layout__viewport">
+        <AppHeader
+          homeTo="/"
+          userName={signedIn ? me.name : null}
+          onLogout={signedIn ? () => void logout() : undefined}
+          loginTo={showLogin ? paths.P02 : undefined}
+          showNotification={false}
+          navItems={location.pathname === paths.P01 ? INTRO_NAV : undefined}
+        />
+        <main className="layout__main">
+          <Outlet />
+        </main>
+      </div>
       <AppFooter />
     </div>
   );

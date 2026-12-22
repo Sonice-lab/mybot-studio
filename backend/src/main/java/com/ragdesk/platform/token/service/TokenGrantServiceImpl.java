@@ -28,13 +28,15 @@ class TokenGrantServiceImpl implements TokenGrantService {
     private final TokenLotRepository lotRepository;
     private final TokenLedgerRepository ledgerRepository;
     private final Clock clock;
+    private final LowBalanceNotifier lowBalanceNotifier;
 
     TokenGrantServiceImpl(TokenWalletRepository walletRepository, TokenLotRepository lotRepository,
-                          TokenLedgerRepository ledgerRepository, Clock clock) {
+                          TokenLedgerRepository ledgerRepository, Clock clock, LowBalanceNotifier lowBalanceNotifier) {
         this.walletRepository = walletRepository;
         this.lotRepository = lotRepository;
         this.ledgerRepository = ledgerRepository;
         this.clock = clock;
+        this.lowBalanceNotifier = lowBalanceNotifier;
     }
 
     @Override
@@ -62,6 +64,7 @@ class TokenGrantServiceImpl implements TokenGrantService {
         TokenWallet wallet = lockOrOpenWallet(botId, now);
         TokenLot lot = lotRepository.save(TokenLot.purchased(wallet.getId(), paymentId, quantity, grantKey, now));
         deposit(wallet, lot, TokenLedgerKind.PURCHASE_GRANT, quantity, grantKey, now);
+        lowBalanceNotifier.afterCharge(wallet); // 충전으로 기준을 넘으면 부족 알림 다시 가능 (#71)
     }
 
     // 지갑은 첫 지급 때 만듦. 챗봇 행이 이미 잠겨 있어 같은 챗봇의 지갑이 동시에 두 개 생기지 않음

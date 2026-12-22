@@ -50,6 +50,14 @@ public class RefundViewAssembler {
             .toList();
     }
 
+    // 항목 1건 (#69 재시도 응답에도 씀)
+    public RefundItemView toItemView(RefundRequest request, RefundItem item, Viewer viewer) {
+        boolean retryable = viewer == Viewer.ADMIN && request.isRetryable()
+            && item.getStatus() == RefundExecutionStatus.FAILED;
+        return new RefundItemView(String.valueOf(item.getId()), String.valueOf(item.getPaymentId()),
+            item.getAmount(), item.getStatus(), retryable);
+    }
+
     // 충전 몫이 아직 항목에 없는 요청의 챗봇만 모아 한 번에 계산
     private Map<Long, Estimate> estimate(List<RefundRequest> requests) {
         List<Long> botIds = requests.stream()
@@ -90,8 +98,7 @@ public class RefundViewAssembler {
             finalAmount,
             request.getPgStartedAt(),
             settlementHold,
-            items.stream().map(i -> new RefundItemView(String.valueOf(i.getId()), String.valueOf(i.getPaymentId()),
-                i.getAmount(), i.getStatus())).toList(),
+            items.stream().map(i -> toItemView(request, i, viewer)).toList(),
             allowedActions(request, viewer));
     }
 

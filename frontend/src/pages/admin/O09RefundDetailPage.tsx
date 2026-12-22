@@ -27,7 +27,7 @@ type PageState =
   | { status: 'error'; message: string }
   | { status: 'ready'; refund: RefundView };
 
-type Pending = 'none' | 'approve' | 'reject';
+type Pending = 'none' | 'approve' | 'reject' | 'retry';
 
 const REASON_MAX = 1000;
 
@@ -123,6 +123,30 @@ export function O09RefundDetailPage() {
     );
   };
 
+  // 재시도 결과별 안내 (#69): 불명은 다시 누르지 말고 대조를 기다림 (돈이 두 번 나갈 수 있음)
+  const retryNotice = (status: string) => {
+    if (status === 'SUCCEEDED') return '재시도한 항목이 환불되었습니다.';
+    if (status === 'FAILED')
+      return '이번에도 환불에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+    return '결제사 결과를 아직 확인하지 못했습니다. 자동 대조 후 정리됩니다.';
+  };
+
+  const retry = async (itemId: string) => {
+    setPending('retry');
+    setActionError(null);
+    setNotice(null);
+    try {
+      const item = await refundApi.retryItem(itemId);
+      setNotice(retryNotice(item.status));
+      reload();
+    } catch (error) {
+      setActionError(toActionMessage(error));
+      if (error instanceof ApiError && error.status === 409) reload();
+    } finally {
+      setPending('none');
+    }
+  };
+
   return (
     <section>
       <header>
@@ -190,6 +214,9 @@ export function O09RefundDetailPage() {
                   <th scope="col">결제 ID</th>
                   <th scope="col">금액</th>
                   <th scope="col">상태</th>
+                  {state.refund.items.some((item) => item.retryable) && (
+                    <th scope="col">처리</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -198,6 +225,23 @@ export function O09RefundDetailPage() {
                     <td>{item.paymentId}</td>
                     <td>{formatWon(item.amount)}</td>
                     <td>{itemStatusLabel(item.status)}</td>
+                    {state.refund.items.some((i) => i.retryable) && (
+                      <td>
+                        {item.retryable ? (
+                          <SubmitButton
+                            type="button"
+                            pending={pending === 'retry'}
+                            disabled={pending !== 'none'}
+                            pendingText="재시도 중…"
+                            onClick={() => void retry(item.id)}
+                          >
+                            재시도
+                          </SubmitButton>
+                        ) : (
+                          '-'
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
