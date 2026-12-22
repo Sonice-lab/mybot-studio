@@ -197,14 +197,15 @@ public class RefundRequest {
         this.updatedAt = now;
     }
 
-    // PG 결과 반영: 진행 중인 건만 완료·실패·불명으로
-    // PG 결과 반영: 진행 중인 건만 완료·일부 완료·실패·불명으로
+    // PG 결과 반영: 진행 중인 건, 또는 대조로 불명 항목을 확정한 뒤(#69) 불명인 건을 완료·일부 완료·실패·불명으로
     public void finishExecution(RefundStatus result, Instant now) {
         if (result != RefundStatus.COMPLETED && result != RefundStatus.PARTIAL
             && result != RefundStatus.FAILED && result != RefundStatus.UNKNOWN) {
             throw new IllegalArgumentException("실행 결과가 아닌 상태: " + result);
         }
-        requireStatus(RefundStatus.PROCESSING);
+        if (status != RefundStatus.PROCESSING && status != RefundStatus.UNKNOWN) {
+            throw new IllegalStateException("환불 요청 " + id + "의 상태가 " + status + " (기대: PROCESSING 또는 UNKNOWN)");
+        }
         this.status = result;
         this.updatedAt = now;
     }

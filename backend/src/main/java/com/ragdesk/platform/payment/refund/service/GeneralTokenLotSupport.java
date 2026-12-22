@@ -12,7 +12,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 // 일반 토큰 환불(#69, F-REF-004)의 묶음 찾기·잠금·해제. 모두 호출자 트랜잭션 안에서, 챗봇을 먼저 잠근 뒤 호출
-// 잠금 순서: bot → (refund_request·payment) → wallet → lot
+// 잠금 순서: bot → payment → refund_request → wallet → lot (상세설계 16장)
 @Component
 class GeneralTokenLotSupport {
 
