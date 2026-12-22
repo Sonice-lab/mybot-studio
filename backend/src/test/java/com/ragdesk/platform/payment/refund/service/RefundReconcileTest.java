@@ -42,18 +42,21 @@ class RefundReconcileTest {
     @Autowired private ChatbotService chatbotService;
     @Autowired private TransactionTemplate tx;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private RefundReconcileRunner runner;
 
     @MockitoBean private PaymentGateway gateway;
 
     private TokenTestFixture customer;
     private long paymentId;
     private long refundId;
+    private String pgPaymentId;
 
     @BeforeEach
     void setUp() {
         customer = TokenTestFixture.create(jdbc);
         // 지연 결제 5,000원 환불: PG 응답이 애매해서 UNKNOWN으로 남은 상태까지 만듦
-        paymentId = customer.createPayment("pay-late-" + UUID.randomUUID());
+        pgPaymentId = "pay-late-" + UUID.randomUUID();
+        paymentId = customer.createPayment(pgPaymentId);
         refundId = register(() -> registration.registerLatePayment(customer.botId, null, paymentId));
         jdbc.update("UPDATE refund_requests SET status = 'APPROVED', approved_at = CURRENT_TIMESTAMP(6) WHERE id = ?",
             refundId);
@@ -127,6 +130,43 @@ class RefundReconcileTest {
 
         assertThat(reconcileFacade.reconcile(itemId())).isEqualTo(Result.NOT_TARGET);
         verify(gateway, never()).getCancelledAmount(anyString());
+    }
+
+    @Test
+    void 항목은_모두_확정됐는데_요청_결과_계산이_빠진_건은_10분_뒤_자동_대조가_정리한다() {
+        executeWithUnclearResponse();
+        // 대조로 항목은 확정했는데 요청 결과 계산(TX C)이 실패한 상태를 만듦
+        jdbc.update("UPDATE refund_items SET status = 'FAILED' WHERE refund_id = ?", refundId);
+        jdbc.update("""
+            UPDATE refund_attempts a JOIN refund_items i ON a.item_id = i.id
+            SET a.status = 'FAILED', a.completed_at = CURRENT_TIMESTAMP(6)
+            WHERE i.refund_id = ?
+            """, refundId);
+
+        runner.runOnce();
+        assertThat(status()).isEqualTo("UNKNOWN"); // 아직 10분 안 됨 (막 시작한 재시도와 겹치지 않게)
+
+        jdbc.update("UPDATE refund_requests SET updated_at = TIMESTAMPADD(MINUTE, -11, updated_at) WHERE id = ?",
+            refundId);
+        runner.runOnce();
+
+        assertThat(status()).isEqualTo("FAILED");
+        verify(gateway, never()).getCancelledAmount(pgPaymentId); // 확정된 항목은 PG를 조회하지 않음
+    }
+
+    @Test
+    void 이미_결과가_정해진_요청에_결과_계산을_다시_불러도_바뀌지_않는다() {
+        given(gateway.refund(anyString(), anyLong(), anyString()))
+            .willReturn(new PgRefund("pg", PgStatus.SUCCEEDED, 5000));
+        executionFacade.execute(refundId);
+        jdbc.update("UPDATE refund_requests SET updated_at = TIMESTAMPADD(MINUTE, -11, updated_at) WHERE id = ?",
+            refundId);
+
+        runner.runOnce();
+
+        assertThat(status()).isEqualTo("COMPLETED");
+        assertThat(text("SELECT CONCAT(status, ':', refunded_amount) FROM payments WHERE id = ?", paymentId))
+            .isEqualTo("REFUNDED:5000"); // 환불액이 두 번 더해지지 않음
     }
 
     private void executeWithUnclearResponse() {
