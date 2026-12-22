@@ -1,5 +1,6 @@
 /* 전체 기본 스타일 (#27에서 Vite 템플릿의 가운데 정렬·큰 제목을 관리 화면용으로 정리) */
 :root {
+  scrollbar-gutter: stable;
   --text: #6b6375;
   --text-h: #08060d;
   --bg: #fff;
@@ -100,6 +101,15 @@ p {
 .state-view {
   padding: 48px 16px;
   text-align: center;
+}
+
+/* 인증 확인 중 레이아웃이 아직 표시되지 않은 경우 */
+#root > .state-view[role='status'] {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-block-size: 100dvh;
+  padding: 16px;
 }
 
 .placeholder__id {

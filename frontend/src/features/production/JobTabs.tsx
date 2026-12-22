@@ -1,8 +1,15 @@
 // O03 탭 6개 (선택한 탭은 ?tab= 쿼리에 반영). 선택된 탭의 내용만 불러옴
 import type { KeyboardEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { generatePath, Link, useSearchParams } from 'react-router';
+import { paths } from '../../app/router/paths';
 import type { AdminJobDetail } from './jobDetailApi';
-import { TAB_KEYS, TAB_LABELS, parseTab, type TabKey } from './jobDetailFormat';
+import {
+  TAB_KEYS,
+  TAB_LABELS,
+  hasAction,
+  parseTab,
+  type TabKey,
+} from './jobDetailFormat';
 import { GenerationTab } from './GenerationTab';
 import { HistoryTab } from './HistoryTab';
 import { InspectionTab } from './InspectionTab';
@@ -13,16 +20,49 @@ import { QuoteTab } from './QuoteTab';
 export function JobTabs({
   job,
   actions,
-  historyVersion,
+  modalTab,
+  onModalTabChange,
 }: {
   job: AdminJobDetail;
   actions: readonly string[];
-  historyVersion: number; // 업무 실행 성공 시 바뀜 → 이력 다시 조회
+  modalTab?: TabKey;
+  onModalTabChange?: (tab: TabKey) => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const active = parseTab(params.get('tab'));
+  const active = modalTab ?? parseTab(params.get('tab'));
+
+  const generationPath = generatePath(paths.O07, { jobId: job.id });
+  const tabLinks: Partial<
+    Record<TabKey, { to: string; label: string; primary?: boolean }>
+  > = {
+    materials: {
+      to: generatePath(paths.O05, { jobId: job.id }),
+      label: '자료 검토(O05)로 이동',
+    },
+    payment: { to: paths.O08, label: '환불 관리로 이동' },
+    generation: {
+      to: generationPath,
+      label: '생성·자동 테스트·검수(O07)로 이동',
+    },
+    inspection: {
+      to: generationPath,
+      label: '생성·자동 테스트·검수(O07)로 이동',
+    },
+  };
+  if (hasAction(actions, 'REGISTER_QUOTE')) {
+    tabLinks.quote = {
+      to: generatePath(paths.O06, { jobId: job.id }),
+      label: '견적 등록',
+      primary: true,
+    };
+  }
+  const activeLink = tabLinks[active];
 
   const select = (key: TabKey) => {
+    if (onModalTabChange) {
+      onModalTabChange(key);
+      return;
+    }
     const next = new URLSearchParams(params);
     next.set('tab', key);
     setParams(next);
@@ -43,24 +83,36 @@ export function JobTabs({
   };
 
   return (
-    <section className="o03-card">
-      <div role="tablist" aria-label="작업 상세 탭" className="o03-tabs">
-        {TAB_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            id={`o03-tab-${key}`}
-            aria-selected={key === active}
-            aria-controls="o03-tabpanel"
-            tabIndex={key === active ? 0 : -1}
-            className="o03-tab"
-            onClick={() => select(key)}
-            onKeyDown={onKeyDown}
-          >
-            {TAB_LABELS[key]}
-          </button>
-        ))}
+    <section className="o03-card o03-tabs-card">
+      <div className="o03-tab-toolbar">
+        <div role="tablist" aria-label="작업 상세 탭" className="o03-tabs">
+          {TAB_KEYS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={`o03-tab-${key}`}
+              aria-selected={key === active}
+              aria-controls="o03-tabpanel"
+              tabIndex={key === active ? 0 : -1}
+              className="o03-tab"
+              onClick={() => select(key)}
+              onKeyDown={onKeyDown}
+            >
+              {TAB_LABELS[key]}
+            </button>
+          ))}
+        </div>
+        <div className="o03-tab-actions">
+          {activeLink && (
+            <Link
+              className={`button${activeLink.primary ? ' o03-primary' : ''}`}
+              to={activeLink.to}
+            >
+              {activeLink.label}
+            </Link>
+          )}
+        </div>
       </div>
       <div
         role="tabpanel"
@@ -73,9 +125,7 @@ export function JobTabs({
         {active === 'payment' && <PaymentTab job={job} />}
         {active === 'generation' && <GenerationTab jobId={job.id} />}
         {active === 'inspection' && <InspectionTab jobId={job.id} />}
-        {active === 'history' && (
-          <HistoryTab key={historyVersion} job={job} />
-        )}
+        {active === 'history' && <HistoryTab job={job} />}
       </div>
     </section>
   );

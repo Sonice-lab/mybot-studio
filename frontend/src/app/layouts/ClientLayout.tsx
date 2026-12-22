@@ -25,17 +25,19 @@ export function ClientLayout() {
   const logout = useLogout();
   return (
     <div className="layout">
-      <AppHeader
-        homeTo={paths.C01}
-        userName={me?.name}
-        onLogout={() => void logout()}
-        notification={<NotificationBell />}
-      />
-      <div className="layout__body">
-        <SideMenu label="고객 메뉴" items={CLIENT_MENU} />
-        <main className="layout__main">
-          <Outlet />
-        </main>
+      <div className="layout__viewport">
+        <AppHeader
+          homeTo={paths.C01}
+          userName={me?.name}
+          onLogout={() => void logout()}
+          notification={<NotificationBell />}
+        />
+        <div className="layout__body">
+          <SideMenu label="고객 메뉴" items={CLIENT_MENU} />
+          <main className="layout__main">
+            <Outlet />
+          </main>
+        </div>
       </div>
       <AppFooter />
     </div>
