@@ -15,7 +15,8 @@ export type LedgerType =
   | 'RESERVE'
   | 'CONFIRM'
   | 'RETURN'
-  | 'RECOVER';
+  | 'RECOVER'
+  | 'FORFEIT';
 
 // API-06-10 목록 항목. ID는 문자열 (BIGINT 정밀도 보호)
 // type: 나중에 종류가 늘어도 화면이 깨지지 않게 string도 허용
