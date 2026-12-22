@@ -36,6 +36,7 @@ public class ProductionJobService {
     public JobView apply(LoginUser loginUser) {
         Long workspaceId = accountService.requireWorkspace(loginUser);
         accountService.lockWorkspace(workspaceId);
+        accountService.requireNewWorkAllowed(loginUser); // 탈퇴 신청 후 신규 제작 차단 (#70). 잠금 순서 workspace → member
 
         productionJobRepository.findActiveInitialJob(workspaceId).ifPresent(existing -> {
             throw new InitialJobExistsException(existing.getId(), existing.getRoomId());

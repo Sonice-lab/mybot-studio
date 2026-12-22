@@ -118,6 +118,32 @@ class WithdrawalEligibilityServiceTest {
         assertThat(view.forfeitSummary().paidTokens()).isZero();
     }
 
+    @Test
+    void 끝나지_않은_제작_업무는_막는_조건이다() {
+        jdbc.update("UPDATE production_jobs SET status = 'GENERATING' WHERE bot_id = ?", customer.botId);
+
+        WithdrawalEligibilityView view = service.check(client);
+
+        assertThat(view.eligible()).isFalse();
+        assertThat(view.blockers()).extracting(Blocker::type).containsExactly("OPEN_JOB");
+        assertThat(view.blockers().get(0).botId()).isNull();
+    }
+
+    @Test
+    void 결과가_확정되지_않은_충전_주문은_만료가_지나도_막는_조건이다() {
+        jdbc.update("""
+            INSERT INTO payment_orders
+                (bot_id, kind, amount, pg_payment_id, status, expires_at, token_quantity, product_name)
+            VALUES (?, 'TOKEN', 5000, 'test-unknown-order', 'UNKNOWN',
+                    TIMESTAMPADD(HOUR, -1, CURRENT_TIMESTAMP(6)), 50, '테스트 토큰 50개')
+            """, customer.botId);
+
+        WithdrawalEligibilityView view = service.check(client);
+
+        assertThat(view.eligible()).isFalse();
+        assertThat(view.blockers()).extracting(Blocker::type).containsExactly("PENDING_CHARGE");
+    }
+
     // 충전 결제 5,000원·50개 지급 (setUp에서 챗봇을 이미 잠금)
     private long charge() {
         long paymentId = customer.createPayment("pay-withdrawal-" + UUID.randomUUID());

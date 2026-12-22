@@ -26,6 +26,17 @@ public interface ProductionJobRepository extends JpaRepository<ProductionJob, Lo
         """, nativeQuery = true)
     Optional<ProductionJob> findActiveInitialJob(@Param("workspaceId") Long workspaceId);
 
+    // #70 탈퇴 조건: 워크스페이스의 끝나지 않은 제작 업무 ID (최초 제작·PDF 교체 모두), ID 오름차순. 잠그지 않음
+    @Query(value = """
+        SELECT job.id
+        FROM production_jobs job
+        JOIN support_rooms room ON room.id = job.room_id
+        WHERE room.workspace_id = :workspaceId
+          AND job.status NOT IN ('COMPLETED', 'CANCELED', 'IMPOSSIBLE', 'REFUNDED', 'QUOTE_EXPIRED')
+        ORDER BY job.id
+        """, nativeQuery = true)
+    List<Long> findOpenJobIds(@Param("workspaceId") Long workspaceId);
+
     @Query("select job.roomId from ProductionJob job where job.id = :jobId")
     Optional<Long> findRoomIdByJobId(@Param("jobId") Long jobId);
 

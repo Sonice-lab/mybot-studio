@@ -6,6 +6,7 @@ import com.ragdesk.platform.application.dto.JobView;
 import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.application.repository.ProductionJobQueryRepository;
 import com.ragdesk.platform.application.repository.ProductionJobQueryRepository.JobRow;
+import com.ragdesk.platform.application.repository.ProductionJobRepository;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
@@ -43,6 +44,7 @@ public class ProductionJobQueryService {
     private final ProductionPaymentQueryService paymentQueryService;
     private final QuoteService quoteService;
     private final Clock clock;
+    private final ProductionJobRepository productionJobRepository;
 
     public CursorPage<?> listJobs(
         LoginUser loginUser,
@@ -127,6 +129,12 @@ public class ProductionJobQueryService {
         }
 
         return new JobDetail.Customer(job, submission, quote, pendingOrder, allowedActions);
+    }
+
+    // #70 탈퇴 조건 확인용 (계약: 이수현). 끝나지 않은 제작 업무 ID, ID 오름차순. 없으면 빈 목록
+    // 제외 상태: COMPLETED·CANCELED·IMPOSSIBLE·REFUNDED·QUOTE_EXPIRED
+    public List<Long> findOpenJobIds(Long workspaceId) {
+        return productionJobRepository.findOpenJobIds(workspaceId);
     }
 
     private List<String> resolveAllowedActions(

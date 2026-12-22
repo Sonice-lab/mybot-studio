@@ -55,6 +55,12 @@ public class Member {
     @Column(nullable = false)
     private MemberStatus status;
 
+    @Column(name = "withdrawal_requested_at")
+    private Instant withdrawalRequestedAt;
+
+    @Column(name = "withdrawn_at")
+    private Instant withdrawnAt;
+
     private Member(String issuer, String subject, String email, Role role, MemberStatus status, Instant now) {
         this.issuer = issuer;
         this.subject = subject;
@@ -98,6 +104,26 @@ public class Member {
         if (phone != null) {
             this.phone = phone;
         }
+        this.updatedAt = now;
+    }
+
+    // 탈퇴 신청 (#70, BR-ACC-02). 철회 불가. 상태 확인은 서비스가 먼저 하고, 여기서는 잘못된 호출만 막음
+    public void requestWithdrawal(Instant now) {
+        if (role != Role.CLIENT || status != MemberStatus.ACTIVE) {
+            throw new IllegalStateException("탈퇴를 신청할 수 없는 회원 상태입니다: " + role + "/" + status);
+        }
+        this.status = MemberStatus.WITHDRAWAL_REQUESTED;
+        this.withdrawalRequestedAt = now;
+        this.updatedAt = now;
+    }
+
+    // 탈퇴 완료: 막는 조건이 모두 정리된 뒤에만 (호출자가 잠근 뒤 확인)
+    public void completeWithdrawal(Instant now) {
+        if (status != MemberStatus.WITHDRAWAL_REQUESTED) {
+            throw new IllegalStateException("탈퇴를 완료할 수 없는 회원 상태입니다: " + status);
+        }
+        this.status = MemberStatus.WITHDRAWN;
+        this.withdrawnAt = now;
         this.updatedAt = now;
     }
 
