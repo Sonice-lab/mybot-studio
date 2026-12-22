@@ -2,6 +2,8 @@ package com.ragdesk.platform.payment.refund.service;
 
 import com.ragdesk.platform.global.external.payment.PaymentGateway;
 import com.ragdesk.platform.global.external.payment.PgRefund;
+import com.ragdesk.platform.global.error.BusinessException;
+import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.payment.refund.entity.RefundExecutionStatus;
 import com.ragdesk.platform.payment.refund.service.RefundExecutionTx.ExecutionPlan;
 import com.ragdesk.platform.payment.refund.service.RefundExecutionTx.ItemPlan;
@@ -11,6 +13,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
 
 import java.util.Optional;
 
@@ -49,11 +52,7 @@ public class RefundExecutionFacade {
         }
         ExecutionPlan plan = started.get();
         // 고객이 쓴 사유는 PG로 보내지 않음 (개인정보 최소화)
-        String pgReason = switch (plan.kind()) {
-            case GENERAL_TOKEN -> "토큰 환불 #";
-            case LATE_PAYMENT -> "지연 결제 환불 #";
-            default -> "최초 제작비 환불 #";
-        } + refundId;
+        String pgReason = pgReason(plan);
 
         // 항목마다 PG 호출 → 바로 결과 기록 (중간에 멈춰도 끝난 항목의 결과는 남음)
         for (ItemPlan item : plan.items()) {
@@ -61,6 +60,29 @@ public class RefundExecutionFacade {
             executionTx.finishItem(plan, item, outcome.status(), outcome.errorCode());
         }
         executionTx.complete(plan);
+    }
+
+    // 확정 실패 항목 재시도 (#69, API-07-08). 운영자 요청 안에서 바로 실행하고 PG 결과까지 반영
+    @Transactional(propagation = Propagation.NEVER)
+    public void retry(long itemId) {
+        PaymentGateway gateway = gatewayProvider.getIfAvailable();
+        if (gateway == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE); // PG가 없는 환경에서는 재시도 불가
+        }
+        ExecutionPlan plan = executionTx.startRetry(itemId);
+        ItemPlan item = plan.items().getFirst();
+        Outcome outcome = callGateway(gateway, item, pgReason(plan));
+        executionTx.finishItem(plan, item, outcome.status(), outcome.errorCode());
+        executionTx.complete(plan);
+    }
+
+    // 고객이 쓴 사유는 PG로 보내지 않음 (개인정보 최소화)
+    private static String pgReason(ExecutionPlan plan) {
+        return switch (plan.kind()) {
+            case GENERAL_TOKEN -> "토큰 환불 #";
+            case LATE_PAYMENT -> "지연 결제 환불 #";
+            default -> "최초 제작비 환불 #";
+        } + plan.refundId();
     }
 
     // PG 결과가 애매하면 실패로 단정하지 않고 UNKNOWN (돈이 나갔을 수 있음)

@@ -1,8 +1,17 @@
 /* 공통 레이아웃 — 관리 화면 PC 우선, 모바일 기본 대응 (화면 설계 2장·12장) */
 .layout {
+  display: flex;
+  flex-direction: column;
+}
+
+.layout__viewport {
   min-height: 100svh;
   display: flex;
   flex-direction: column;
+}
+
+.layout__viewport > .app-header {
+  flex-shrink: 0;
 }
 
 .app-header {

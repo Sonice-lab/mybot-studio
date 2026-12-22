@@ -24,17 +24,19 @@ export function AdminLayout() {
   const logout = useLogout();
   return (
     <div className="layout">
-      <AppHeader
-        homeTo={paths.O01}
-        userName={me?.name}
-        onLogout={() => void logout()}
-        notification={<NotificationBell />}
-      />
-      <div className="layout__body">
-        <SideMenu label="운영자 메뉴" items={ADMIN_MENU} />
-        <main className="layout__main">
-          <Outlet />
-        </main>
+      <div className="layout__viewport">
+        <AppHeader
+          homeTo={paths.O01}
+          userName={me?.name}
+          onLogout={() => void logout()}
+          notification={<NotificationBell />}
+        />
+        <div className="layout__body">
+          <SideMenu label="운영자 메뉴" items={ADMIN_MENU} />
+          <main className="layout__main">
+            <Outlet />
+          </main>
+        </div>
       </div>
       <AppFooter />
     </div>
