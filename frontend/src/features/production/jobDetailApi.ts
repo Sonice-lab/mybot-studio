@@ -72,6 +72,10 @@ export const jobDetailApi = {
   requestRevision: (jobId: string, reason: string) =>
     apiClient.post<unknown>(`${jobPath(jobId)}/revision-request`, { reason }),
 
+  // API-03-11
+  cancel: (jobId: string, reason: string) =>
+    apiClient.post<unknown>(`${jobPath(jobId)}/cancel`, { reason: reason || null }),
+
   // API-03-06 제출 이력 (첫 페이지)
   listSubmissions: (jobId: string) =>
     apiClient.get<CursorPage<SubmissionView>>(`${jobPath(jobId)}/submissions`),

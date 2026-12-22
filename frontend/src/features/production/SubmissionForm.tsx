@@ -191,7 +191,8 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
         const key = sentKeys[Number(match[1])];
         if (key !== undefined) next.rows[key] = item.message;
         else leftover.push(item.message);
-      } else if (item.field === 'siteName') next.siteName = item.message;
+      } else if (item.field === 'file') next.file = item.message;
+      else if (item.field === 'siteName') next.siteName = item.message;
       else if (item.field === 'contactText') next.contactText = item.message;
       else if (item.field === 'contactUrl' || item.field === 'contactUrlValid')
         next.contactUrl = item.message;

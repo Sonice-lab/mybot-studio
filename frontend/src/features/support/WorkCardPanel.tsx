@@ -1,4 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
+import { generatePath, Link } from 'react-router';
+import { paths } from '../../app/router/paths';
+import { jobDetailApi } from '../production/jobDetailApi';
+import { ApiError } from '../../shared/api/ApiError';
 import { errorMessage, useLoad } from '../../shared/hooks/useLoad';
 import type { LoadState } from '../../shared/hooks/useLoad';
 import { ErrorView } from '../../shared/ui/ErrorView';
@@ -16,6 +20,8 @@ export function WorkCardPanel({
   workRevision,
   jobState,
   reloadJob,
+  onChanged,
+  canOperate,
   customer,
   details,
 }: {
@@ -23,6 +29,8 @@ export function WorkCardPanel({
   workRevision: number;
   jobState: LoadState<WorkCardJob | null>;
   reloadJob: () => void;
+  onChanged: () => void;
+  canOperate: boolean;
   customer?: { id?: string; name: string };
   details: WorkMessageDetails;
 }) {
@@ -50,7 +58,12 @@ export function WorkCardPanel({
       </div>
       <div className="support-work-card work-card-content">
         {activeTab === 'current' ? (
-          <CurrentWorkStatus state={jobState} reload={reloadJob} />
+          <CurrentWorkStatus
+            state={jobState}
+            reload={reloadJob}
+            onChanged={onChanged}
+            canOperate={canOperate}
+          />
         ) : (
           <WorkEventHistory
             key={`history:${version}`}
@@ -68,14 +81,46 @@ export function WorkCardPanel({
 function CurrentWorkStatus({
   state,
   reload,
+  onChanged,
+  canOperate,
 }: {
   state: LoadState<WorkCardJob | null>;
   reload: () => void;
+  onChanged: () => void;
+  canOperate: boolean;
 }) {
-  // #169 등에서 제공하는 실제 업무 조작 컴포넌트가 연결될 자리.
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
+
+  async function requestSubmission(jobId: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      await jobDetailApi.requestSubmission(jobId);
+      onChanged();
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'ROOM_ASSIGNED_TO_OTHER') {
+        setError('다른 운영자가 담당 중인 작업입니다. 최신 상태를 확인해 주세요.');
+        onChanged();
+      } else if (cause instanceof ApiError && cause.code === 'INVALID_STATE') {
+        setError('현재 작업 상태가 바뀌어 자료 제출을 요청할 수 없습니다.');
+        onChanged();
+      } else {
+        setError(errorMessage(cause, '자료 제출 요청에 실패했습니다. 다시 시도해 주세요.'));
+        if (cause instanceof ApiError && cause.status === 409) onChanged();
+      }
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
   return (
     <section className="work-card-current" aria-label="현재 업무">
       <h3>현재 업무</h3>
+      {error && <p className="support-error" role="alert">{error}</p>}
       {state.status === 'loading' && <LoadingView />}
       {state.status === 'error' && (
         <ErrorView message={state.message} onRetry={reload} />
@@ -88,7 +133,12 @@ function CurrentWorkStatus({
                 {state.data.displayStatus || workStatusLabel(state.data.status)}
               </strong>
             </div>
-            <WorkCardPreview job={state.data} />
+            <WorkCardPreview
+              job={state.data}
+              canOperate={canOperate}
+              pending={pending}
+              onRequestSubmission={requestSubmission}
+            />
           </>
         ) : (
           <p>표시할 현재 업무가 없습니다.</p>
@@ -99,19 +149,28 @@ function CurrentWorkStatus({
 
 const operatorCards = [
   { label: '자료 제출 요청', action: 'REQUEST_SUBMISSION' },
-  { label: '제출 자료 검토' },
-  { label: '자료 보완 요청', action: 'REQUEST_REVISION' },
-  { label: '견적 등록', action: 'REGISTER_QUOTE' },
-  { label: '결제 확인' },
-  { label: '생성·검수 관리' },
+  { label: '제출 자료 검토', path: paths.O05 },
+  { label: '자료 보완 요청', action: 'REQUEST_REVISION', path: paths.O05, search: '?tab=decision' },
+  { label: '견적 등록', action: 'REGISTER_QUOTE', path: paths.O06 },
+  { label: '결제 확인', path: paths.O03, search: '?tab=payment' },
+  { label: '생성·검수 관리', path: paths.O07 },
 ];
 
-function WorkCardPreview({ job }: { job: WorkCardJob }) {
-  // 조작 버튼은 분리된 제작·결제 UI에서 연결한다.
+function WorkCardPreview({
+  job,
+  canOperate,
+  pending,
+  onRequestSubmission,
+}: {
+  job: WorkCardJob;
+  canOperate: boolean;
+  pending: boolean;
+  onRequestSubmission: (jobId: string) => Promise<void>;
+}) {
   return (
     <ul className="work-card-actions" aria-label="제작 업무 카드">
       {operatorCards.map((card) => {
-        const available = card.action
+        const available = canOperate && (card.action
           ? job.allowedActions.includes(card.action)
           : card.label === '제출 자료 검토'
             ? Boolean(
@@ -127,13 +186,32 @@ function WorkCardPreview({ job }: { job: WorkCardJob }) {
                   'GENERATION_FAILED',
                   'TEST_FAILED',
                   'INSPECTION',
-                ].includes(job.status);
+                ].includes(job.status));
+        const className = `work-card-preview${available && !pending ? ' work-card-preview--current' : ' work-card-preview--inactive'}`;
         return (
-          <li
-            key={card.label}
-            className={`work-card-preview${available ? ' work-card-preview--current' : ' work-card-preview--inactive'}`}
-          >
-            {card.label}
+          <li key={card.label} className="work-card-action-item">
+            {card.path && available && !pending ? (
+              <Link
+                className={className}
+                to={{
+                  pathname: generatePath(card.path, { jobId: job.id }),
+                  search: card.search ?? '',
+                }}
+              >
+                {card.label}
+              </Link>
+            ) : card.action === 'REQUEST_SUBMISSION' ? (
+              <button
+                type="button"
+                className={className}
+                disabled={!available || pending}
+                onClick={() => void onRequestSubmission(job.id)}
+              >
+                {pending ? '요청 중…' : card.label}
+              </button>
+            ) : (
+              <span className={className}>{card.label}</span>
+            )}
           </li>
         );
       })}

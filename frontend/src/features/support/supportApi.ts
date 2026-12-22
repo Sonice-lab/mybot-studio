@@ -1,5 +1,7 @@
 import { apiClient } from '../../shared/api/apiClient';
 import { ApiError } from '../../shared/api/ApiError';
+import { getWorkEvents } from './workCardApi';
+import { compareWorkTime, workCardTitle } from './workCardFormat';
 
 export type RoomStatus = 'OPEN' | 'CLOSED';
 
@@ -20,6 +22,7 @@ export interface SupportRoom {
   assignedAdmin: { id: string; name: string } | null;
   canSend: boolean;
   lastMessage: ChatMessage | null;
+  previewText?: string;
   activeJobId?: string | null;
   currentCard?: { jobId: string } | null;
 }
@@ -48,17 +51,30 @@ interface AdminProductionJobPage {
 export async function getProductionCustomerName(
   roomId: string,
 ): Promise<string | null> {
+  const names = await getProductionCustomerNames([roomId]);
+  return names.get(roomId) ?? null;
+}
+
+async function getProductionCustomerNames(
+  roomIds: string[],
+): Promise<Map<string, string | null>> {
+  const remaining = new Set(roomIds);
+  const names = new Map<string, string | null>();
   const query = new URLSearchParams({ kind: 'INITIAL', limit: '100' });
-  for (;;) {
+  while (remaining.size > 0) {
     const page = await apiClient.get<AdminProductionJobPage>(
       `/production-jobs?${query}`,
     );
-    const job = page.items.find((item) => item.roomId === roomId);
-    if (job) return job.customerName;
+    for (const job of page.items) {
+      if (remaining.delete(job.roomId)) {
+        names.set(job.roomId, job.customerName);
+      }
+    }
     if (!page.nextCursor || page.nextCursor === query.get('cursor'))
-      return null;
+      break;
     query.set('cursor', page.nextCursor);
   }
+  return names;
 }
 
 const finishedProductionStatuses = new Set([
@@ -99,34 +115,92 @@ export async function listRooms(options: {
   status?: RoomStatus;
   limit?: number;
   unassigned?: boolean;
+  operatorId?: string;
 }): Promise<RoomPage> {
   const query = new URLSearchParams({ type: 'PRODUCTION' });
   if (options.status) query.set('status', options.status);
-  if (options.cursor) query.set('cursor', options.cursor);
-  if (options.limit) query.set('limit', String(options.limit));
-  if (!options.unassigned)
-    return apiClient.get<RoomPage>(`/support-rooms?${query}`);
+  query.set('limit', '100');
 
-  // The API filters by type and status. Follow its cursors to fill the filtered page.
-  const limit = options.limit ?? 5;
-  const items: SupportRoom[] = [];
-  let nextCursor: string | null = null;
+  // 업무 카드 시각은 서버 문의 목록의 정렬에 포함되지 않으므로 전체 문의를 먼저 조회한다.
+  const rooms = new Map<string, SupportRoom>();
+  const seenCursors = new Set<string>();
   for (;;) {
-    query.set(
-      'limit',
-      String(items.length === limit ? 20 : limit - items.length),
-    );
     const page = await apiClient.get<RoomPage>(`/support-rooms?${query}`);
-    const unassigned = page.items.filter((room) => !room.assignedAdmin);
-    if (items.length === limit && unassigned.length) {
-      return { items, nextCursor, hasMore: true };
+    for (const room of page.items) {
+      if (!options.unassigned || !room.assignedAdmin) rooms.set(room.id, room);
     }
-    items.push(...unassigned);
-    if (!page.hasMore || !page.nextCursor)
-      return { items, nextCursor: null, hasMore: false };
-    if (items.length === limit) nextCursor = page.nextCursor;
+    if (!page.hasMore || !page.nextCursor) break;
+    if (seenCursors.has(page.nextCursor)) {
+      throw new Error('Room cursor did not advance');
+    }
+    seenCursors.add(page.nextCursor);
     query.set('cursor', page.nextCursor);
   }
+
+  const items = [...rooms.values()];
+  // 업무 카드 이력은 최신순이므로 첫 페이지의 첫 항목만 확인한다.
+  for (let start = 0; start < items.length; start += 8) {
+    const updated = await Promise.all(
+      items.slice(start, start + 8).map(async (room) => {
+        const page = await getWorkEvents(room.id);
+        const event = page.items[0];
+        if (
+          !event ||
+          (room.lastMessage &&
+            compareWorkTime(event.createdAt, room.lastMessage.createdAt) < 0)
+        ) {
+          return room;
+        }
+        return {
+          ...room,
+          previewText: `[${workCardTitle(event.type)}]`,
+          lastActivityAt:
+            compareWorkTime(event.createdAt, room.lastActivityAt) > 0
+              ? event.createdAt
+              : room.lastActivityAt,
+        };
+      }),
+    );
+    items.splice(start, updated.length, ...updated);
+  }
+
+  items.sort((a, b) => {
+    const time = compareWorkTime(b.lastActivityAt, a.lastActivityAt);
+    if (time) return time;
+    if (a.id === b.id) return 0;
+    return BigInt(a.id) < BigInt(b.id) ? 1 : -1;
+  });
+
+  const limit = options.limit ?? 20;
+  const offset = Number(/^activity:(\d+)$/.exec(options.cursor ?? '')?.[1] ?? 0);
+  const end = offset + limit;
+  const hasMore = end < items.length;
+  const pageItems = items.slice(offset, end);
+  if (options.operatorId) {
+    const customerMessages = pageItems.filter((room) => {
+      const message = room.lastMessage;
+      return !room.previewText && message && (
+        message.senderRole === 'CLIENT' ||
+        (!message.senderRole &&
+          message.senderId !== options.operatorId &&
+          message.senderId !== room.assignedAdmin?.id)
+      );
+    });
+    const names = await getProductionCustomerNames(
+      customerMessages.map((room) => room.id),
+    );
+    for (const room of customerMessages) {
+      const name = names.get(room.id);
+      if (name && room.lastMessage) {
+        room.previewText = `${name} : ${room.lastMessage.text}`;
+      }
+    }
+  }
+  return {
+    items: pageItems,
+    nextCursor: hasMore ? `activity:${end}` : null,
+    hasMore,
+  };
 }
 
 export function getRoom(roomId: string) {

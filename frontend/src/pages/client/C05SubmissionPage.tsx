@@ -1,8 +1,8 @@
 // C05 자료 제출·재제출 (F-APP-003·005, API-03-03·05)
 // 제출 가능 여부는 상태 문자열이 아니라 서버가 준 allowedActions의 SUBMIT_MATERIALS만 보고 판단
 // 스타일: features/production/submission.css (c05- 접두사)
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { generatePath, Link, useParams } from 'react-router';
+import { useCallback, useState, type ReactNode } from 'react';
+import { generatePath, Link, useLocation, useParams } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { SubmissionForm } from '../../features/production/SubmissionForm';
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../features/production/submissionApi';
 import '../../features/production/submission.css';
 import { getAllWorkEvents } from '../../features/support/workCardApi';
-import { compareWorkTime } from '../../features/support/workCardFormat';
+import { getWorkMessageAction } from '../../features/support/workCardFormat';
 import { useLoad } from '../../shared/hooks/useLoad';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
@@ -50,52 +50,20 @@ function PageShell({ children }: { children: ReactNode }) {
   return <section className="c05-page">{children}</section>;
 }
 
-// 보완 요청이면 운영자가 남긴 최신 보완 사유를 상담방 업무 이력에서 읽어 옴 (실패해도 제출은 가능)
-function RevisionReason({ roomId, jobId }: { roomId: string; jobId: string }) {
-  const [reason, setReason] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getAllWorkEvents(roomId).then(
-      (events) => {
-        if (cancelled) return;
-        const latest = events
-          .filter(
-            (event) =>
-              event.jobId === jobId && event.type === 'REVISION_REQUESTED',
-          )
-          .reduce<(typeof events)[number] | null>((best, event) => {
-            if (!best) return event;
-            const order = compareWorkTime(event.createdAt, best.createdAt);
-            if (order > 0) return event;
-            if (order === 0 && BigInt(event.id) > BigInt(best.id)) return event;
-            return best;
-          }, null);
-        setReason(latest?.reason ?? null);
-      },
-      () => {
-        if (!cancelled) setReason(null);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [roomId, jobId]);
-
-  if (!reason) return null;
-  return <p className="c05-note">보완 사유: {reason}</p>;
-}
-
 function SubmissionView({
   job,
+  entryAllowed,
+  reason,
   notice,
   onInvalidState,
 }: {
   job: SubmissionJob;
+  entryAllowed: boolean;
+  reason: string | null;
   notice: string | null;
   onInvalidState: () => void;
 }) {
-  const canSubmit = job.allowedActions.includes('SUBMIT_MATERIALS');
+  const canSubmit = entryAllowed && job.allowedActions.includes('SUBMIT_MATERIALS');
   // 보완 요청에 따른 재제출일 때만 "재제출" 제목
   const revision = canSubmit && job.status === 'REVISION_REQUIRED';
   const backTo = generatePath(paths.C04, { roomId: job.roomId });
@@ -117,7 +85,7 @@ function SubmissionView({
 
       {canSubmit ? (
         <>
-          {revision && <RevisionReason roomId={job.roomId} jobId={job.id} />}
+          {revision && reason && <p className="c05-note">보완 사유: {reason}</p>}
           <SubmissionForm
             key={job.latestSubmission?.id ?? 'first'}
             job={job}
@@ -126,7 +94,7 @@ function SubmissionView({
         </>
       ) : (
         <p className="c05-note" role="status">
-          현재 상태에서는 자료를 제출할 수 없습니다.
+          현재 상담방의 제출 또는 보완 요청 카드에서 자료 제출을 진행해 주세요.
         </p>
       )}
     </PageShell>
@@ -135,7 +103,26 @@ function SubmissionView({
 
 export function C05SubmissionPage() {
   const { jobId = '' } = useParams();
-  const load = useCallback(() => submissionApi.getJob(jobId), [jobId]);
+  const { state: entry } = useLocation();
+  const eventId = typeof entry?.submissionEventId === 'string' ? entry.submissionEventId : null;
+  const roomId = typeof entry?.roomId === 'string' ? entry.roomId : null;
+  const entryBackTo = roomId && /^[1-9]\d*$/.test(roomId)
+    ? generatePath(paths.C04, { roomId })
+    : paths.C03;
+  const entryBackLabel = entryBackTo === paths.C03 ? '상담 내역으로 돌아가기' : '상담방으로 돌아가기';
+  const load = useCallback(async () => {
+    const job = await submissionApi.getJob(jobId);
+    if (!eventId || roomId !== job.roomId || !job.allowedActions.includes('SUBMIT_MATERIALS')) {
+      return { job, entryAllowed: false, reason: null };
+    }
+    const events = await getAllWorkEvents(job.roomId);
+    const event = events.find((item) => item.id === eventId && item.jobId === job.id &&
+      (item.type === 'SUBMISSION_REQUESTED' || item.type === 'REVISION_REQUESTED'));
+    const action = event && getWorkMessageAction(event, events, job, {
+      quotes: {}, payments: {}, submissions: {}, failed: false,
+    });
+    return { job, entryAllowed: action?.available === true, reason: event?.reason ?? null };
+  }, [jobId, eventId, roomId]);
   const { state, reload, update } = useLoad(
     load,
     '작업 정보를 불러오지 못했습니다.',
@@ -147,7 +134,7 @@ export function C05SubmissionPage() {
     setNotice(`${STATE_CHANGED} 최신 상태를 확인하는 중입니다.`);
     submissionApi.getJob(jobId).then(
       (job) => {
-        update(job);
+        update({ job, entryAllowed: false, reason: null });
         setNotice(STATE_RELOADED);
       },
       () => setNotice(STATE_RELOAD_FAILED),
@@ -159,8 +146,8 @@ export function C05SubmissionPage() {
       <PageShell>
         <PageHeader
           title="자료 제출"
-          backTo={paths.C03}
-          backLabel="상담 내역으로 돌아가기"
+          backTo={entryBackTo}
+          backLabel={entryBackLabel}
         />
         <LoadingView />
       </PageShell>
@@ -173,8 +160,8 @@ export function C05SubmissionPage() {
       <PageShell>
         <PageHeader
           title="자료 제출"
-          backTo={paths.C03}
-          backLabel="상담 내역으로 돌아가기"
+          backTo={entryBackTo}
+          backLabel={entryBackLabel}
         />
         <ErrorView
           message={notFound ? '작업을 찾을 수 없습니다.' : state.message}
@@ -186,7 +173,9 @@ export function C05SubmissionPage() {
 
   return (
     <SubmissionView
-      job={state.data}
+      job={state.data.job}
+      entryAllowed={state.data.entryAllowed}
+      reason={state.data.reason}
       notice={notice}
       onInvalidState={handleInvalidState}
     />

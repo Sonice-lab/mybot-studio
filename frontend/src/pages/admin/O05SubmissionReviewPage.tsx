@@ -1,8 +1,8 @@
 // O05 제출 자료 검토 (F-APP-004·F-APP-005·F-GEN-006, API-03-03·06·07·08·09)
 // 상태 문자열(job.status)은 비교하지 않고 displayStatus·allowedActions만 사용
 // 스타일: features/production/submissionReview.css (o05- 접두사)
-import { useCallback, useState } from 'react';
-import { generatePath, Link, useParams } from 'react-router';
+import { useCallback, useRef, useState } from 'react';
+import { generatePath, Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../../app/providers/useAuth';
 import { paths } from '../../app/router/paths';
 import { useLoad } from '../../shared/hooks/useLoad';
@@ -23,17 +23,23 @@ import {
   showQuoteBlockedNotice,
   summarizeQuestions,
 } from '../../features/production/jobDetailFormat';
-import { ReadOnlyQuestionList } from '../../features/production/ReadOnlyQuestionList';
 import { RevisionRequestForm } from '../../features/production/RevisionRequestForm';
+import { ReviewConfirmDialog } from '../../features/production/ReviewConfirmDialog';
 import { SubmissionHistorySection } from '../../features/production/SubmissionHistorySection';
 import { SubmissionDetailCard } from '../../features/production/SubmissionPdfButton';
 import '../../features/chatbot/chatbot.css';
 import '../../features/knowledge/knowledge.css';
+import '../../features/production/jobDetail.css';
 import '../../features/production/submissionReview.css';
 
 const LOAD_FAILED = '제출 자료 정보를 불러오지 못했습니다.';
 const NOT_FOUND = '제작 작업을 찾을 수 없습니다.';
 const FORBIDDEN = '접근 권한이 없습니다.';
+const reviewTabs = [
+  { key: 'questions', label: '테스트 질문' },
+  { key: 'decision', label: '검토 결정' },
+  { key: 'history', label: '제출 이력' },
+] as const;
 
 function QuoteBlockedGuide({ submission }: { submission: SubmissionView | null }) {
   const summary = submission ? summarizeQuestions(submission.testQuestions) : null;
@@ -41,7 +47,7 @@ function QuoteBlockedGuide({ submission }: { submission: SubmissionView | null }
     <div className="o05-note" role="note">
       <p>
         견적 등록은 활성 고객 질문 {CUSTOMER_MIN}개 이상, 모든 활성 고객 질문의
-        기대 페이지 설정, 활성 범위 밖 질문 정확히 {OUTSIDE_EXACT}개(기대 페이지
+        기대 페이지 설정, 활성 범위 외 질문 정확히 {OUTSIDE_EXACT}개(기대 페이지
         없음)가 충족된 경우에만 가능합니다.
       </p>
       {summary && (
@@ -53,7 +59,7 @@ function QuoteBlockedGuide({ submission }: { submission: SubmissionView | null }
             기대 페이지 설정 {summary.customerWithPages}/{summary.customerCount}
           </li>
           <li>
-            활성 범위 밖 질문 {summary.outsideCount}개 (기준 {OUTSIDE_EXACT}개,
+            활성 범위 외 질문 {summary.outsideCount}개 (기준 {OUTSIDE_EXACT}개,
             기대 페이지 설정 {summary.outsideWithPages}개)
           </li>
         </ul>
@@ -68,23 +74,28 @@ function QuoteBlockedGuide({ submission }: { submission: SubmissionView | null }
 
 function ReviewView({ jobId }: { jobId: string }) {
   const { me } = useAuth();
+  const navigate = useNavigate();
   const load = useCallback(() => jobDetailApi.get(jobId), [jobId]);
   const { state, reload, refresh } = useLoad(load, LOAD_FAILED);
-  const [revisionDone, setRevisionDone] = useState(false);
+  const [conflict, setConflict] = useState<string | null>(null);
 
   return (
     <section className="bot-page kn-page o05-page">
-      <p className="o05-links">
-        <Link to={generatePath(paths.O03, { jobId })}>← 작업 상세</Link>
-        {state.status === 'ready' && (
-          <Link to={generatePath(paths.O04, { roomId: state.data.roomId })}>
-            상담방
-          </Link>
-        )}
-      </p>
-      <header className="bot-page__header">
+      <header className="o05-header">
         <h1>제출 자료 검토</h1>
+        <div className="o05-links">
+          {state.status === 'ready' && (
+            <Link className="button button--primary" to={generatePath(paths.O04, { roomId: state.data.roomId })}>
+              상담방으로 이동
+            </Link>
+          )}
+          <Link className="button" to={generatePath(paths.O03, { jobId })}>
+            작업 상세
+          </Link>
+        </div>
       </header>
+
+      {conflict && <p className="o05-error" role="alert">{conflict}</p>}
 
       {state.status === 'loading' && <LoadingView />}
       {state.status === 'error' && state.httpStatus === 404 && (
@@ -108,12 +119,14 @@ function ReviewView({ jobId }: { jobId: string }) {
         <ReadyBody
           job={state.data}
           meId={me?.id}
-          revisionDone={revisionDone}
           onRevisionSucceeded={() => {
-            setRevisionDone(true);
-            refresh();
+            void navigate(generatePath(paths.O04, { roomId: state.data.roomId }));
           }}
           onRefresh={refresh}
+          onConflict={(message) => {
+            setConflict(message);
+            reload();
+          }}
         />
       )}
     </section>
@@ -123,20 +136,39 @@ function ReviewView({ jobId }: { jobId: string }) {
 function ReadyBody({
   job,
   meId,
-  revisionDone,
   onRevisionSucceeded,
   onRefresh,
+  onConflict,
 }: {
   job: AdminJobDetail;
   meId: string | undefined;
-  revisionDone: boolean;
   onRevisionSucceeded: () => void;
   onRefresh: () => void;
+  onConflict: (message: string) => void;
 }) {
   const other = isOtherAdmin(job.assignedAdminId, meId);
   const actions = other ? [] : job.allowedActions;
   const canQuote = hasAction(actions, 'REGISTER_QUOTE');
   const canRevision = hasAction(actions, 'REQUEST_REVISION');
+  const navigate = useNavigate();
+  const quoteDialog = useRef<HTMLDialogElement>(null);
+  const quoteAction = canQuote && (
+    <button
+      type="button"
+      className="button button--primary"
+      onClick={() => quoteDialog.current?.showModal()}
+    >
+      자료 승인
+    </button>
+  );
+  const [params, setParams] = useSearchParams();
+  const activeTab = reviewTabs.find((tab) => tab.key === params.get('tab'))?.key ?? 'questions';
+
+  const selectTab = (key: (typeof reviewTabs)[number]['key']) => {
+    const next = new URLSearchParams(params);
+    next.set('tab', key);
+    setParams(next, { replace: true });
+  };
 
   return (
     <>
@@ -163,51 +195,63 @@ function ReadyBody({
         </p>
       )}
 
-      {revisionDone && (
-        <p className="o05-success" role="status">
-          고객에게 자료 보완을 요청했습니다.{' '}
-          <Link to={generatePath(paths.O04, { roomId: job.roomId })}>
-            상담방으로 이동
-          </Link>
-        </p>
-      )}
+      <SubmissionDetailCard key={activeTab} submission={job.latestSubmission} />
 
-      <SubmissionDetailCard submission={job.latestSubmission} />
-
-      <article className="bot-card o05-card">
-        <h2>테스트 질문</h2>
-        {other ? (
-          <ReadOnlyQuestionList submission={job.latestSubmission} />
-        ) : (
-          <>
-            {job.latestSubmission && (
-              <p className="bot-muted">
-                제출 {job.latestSubmission.version}차 ·{' '}
-                {job.latestSubmission.fileName} (
-                {job.latestSubmission.pageCount}쪽) · 작업 상태:{' '}
-                {job.displayStatus}
+      <section className="o05-card o05-tabs-card">
+        <div className="o05-tabs" role="tablist" aria-label="제출 자료 검토 탭">
+          {reviewTabs.map((tab, index) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              id={`o05-tab-${tab.key}`}
+              aria-selected={activeTab === tab.key}
+              aria-controls={`o05-panel-${tab.key}`}
+              tabIndex={activeTab === tab.key ? 0 : -1}
+              onClick={() => selectTab(tab.key)}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                event.preventDefault();
+                const nextIndex = (index + (event.key === 'ArrowRight' ? 1 : -1) + reviewTabs.length) % reviewTabs.length;
+                const nextTab = reviewTabs[nextIndex].key;
+                selectTab(nextTab);
+                document.getElementById(`o05-tab-${nextTab}`)?.focus();
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div
+          className="o05-tab-panel"
+          role="tabpanel"
+          id="o05-panel-questions"
+          aria-labelledby="o05-tab-questions"
+          hidden={activeTab !== 'questions'}
+        >
+          <TestQuestionEditor
+            job={job}
+            onSaved={onRefresh}
+            readOnly={other}
+            header={job.latestSubmission && (
+              <p className="o05-question-submission">
+                <span>제출 v{job.latestSubmission.version}</span>
+                <span aria-hidden="true" className="o05-submission-separator">·</span>
+                <span>{job.latestSubmission.fileName} (총 {job.latestSubmission.pageCount} 페이지)</span>
+                <span aria-hidden="true" className="o05-submission-separator">·</span>
+                <span>작업 상태 : {job.displayStatus}</span>
               </p>
             )}
-            <TestQuestionEditor job={job} onSaved={onRefresh} />
-          </>
-        )}
-      </article>
+          />
+        </div>
 
-      {!other && (
-        <section className="o05-card" aria-labelledby="o05-decision-title">
-          <h2 id="o05-decision-title">검토 결정</h2>
-
-          {canQuote && (
-            <p>
-              <Link
-                className="button o05-primary"
-                to={generatePath(paths.O06, { jobId: job.id })}
-              >
-                견적 등록
-              </Link>
-            </p>
-          )}
-
+        <div
+          className="o05-tab-panel"
+          role="tabpanel"
+          id="o05-panel-decision"
+          aria-labelledby="o05-tab-decision"
+          hidden={activeTab !== 'decision'}
+        >
           {showQuoteBlockedNotice(actions) && (
             <QuoteBlockedGuide submission={job.latestSubmission} />
           )}
@@ -216,20 +260,44 @@ function ReadyBody({
             <RevisionRequestForm
               jobId={job.id}
               onSucceeded={onRevisionSucceeded}
-              onConflict={onRefresh}
+              onConflict={onConflict}
+              quoteAction={quoteAction}
+            />
+          )}
+
+          {!canRevision && canQuote && (
+            <div className="o05-decision-actions">{quoteAction}</div>
+          )}
+
+          {canQuote && (
+            <ReviewConfirmDialog
+              dialog={quoteDialog}
+              title="자료를 승인하시겠습니까?"
+              message={'확인하면 견적 등록 화면으로 이동합니다.\n해당 화면에서 견적 금액과 산정 사유를 입력할 수 있습니다.'}
+              confirmLabel="자료 승인"
+              onConfirm={() => void navigate(generatePath(paths.O06, { jobId: job.id }))}
             />
           )}
 
           {!canQuote && !canRevision && (
-            <p>현재 상태에서 실행할 수 있는 검토 작업이 없습니다.</p>
+            <p className="o05-decision-empty">현재 상태에서 실행할 수 있는 검토 작업이 없습니다.</p>
           )}
-        </section>
-      )}
+        </div>
 
-      <SubmissionHistorySection
-        jobId={job.id}
-        currentSubmissionId={job.latestSubmission?.id ?? null}
-      />
+        <div
+          className="o05-tab-panel"
+          role="tabpanel"
+          id="o05-panel-history"
+          aria-labelledby="o05-tab-history"
+          hidden={activeTab !== 'history'}
+        >
+          <SubmissionHistorySection
+            jobId={job.id}
+            currentSubmissionId={job.latestSubmission?.id ?? null}
+            active={activeTab === 'history'}
+          />
+        </div>
+      </section>
     </>
   );
 }

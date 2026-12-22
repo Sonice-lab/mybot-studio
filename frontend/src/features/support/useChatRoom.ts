@@ -63,6 +63,7 @@ export function useChatRoom(roomId: string, memberId: string) {
   const [workRevision, setWorkRevision] = useState(0);
   const publish = useRef<(text: string, id?: string) => boolean>(() => false);
   const retry = useRef<() => void>(() => {});
+  const refreshWork = useRef<() => void>(() => {});
   const visibleDeliveries = useMemo(() => {
     const ownMessages = messages.filter(
       (message) => message.senderId === memberId,
@@ -168,6 +169,12 @@ export function useChatRoom(roomId: string, memberId: string) {
         }
       }
     }
+
+    refreshWork.current = () => {
+      if (disposed) return;
+      setWorkRevision((revision) => revision + 1);
+      void refreshRoom().catch(() => {});
+    };
 
     function refreshPermissions(assignedAdmin?: SupportRoom['assignedAdmin']) {
       if (currentRoom) {
@@ -410,6 +417,7 @@ export function useChatRoom(roomId: string, memberId: string) {
       disposed = true;
       publish.current = () => false;
       retry.current = () => {};
+      refreshWork.current = () => {};
       for (const timer of pending.values()) clearTimeout(timer);
       if (client.connected) {
         for (const subscription of subscriptions) subscription.unsubscribe();
@@ -427,5 +435,6 @@ export function useChatRoom(roomId: string, memberId: string) {
     workRevision,
     send: (text: string, id?: string) => publish.current(text, id),
     reconnect: () => retry.current(),
+    refreshWork: () => refreshWork.current(),
   };
 }
