@@ -1,6 +1,11 @@
-// 환불 API 호출 모음 (#31, API-07-01·02·03·04·05·06)
+// 환불 API 호출 모음 (#31, API-07-01·02·03·04·05·06, #69 API-07-08)
 import { apiClient } from '../../shared/api/apiClient';
-import type { RefundPage, RefundTargetPayment, RefundView } from './types';
+import type {
+  RefundItemView,
+  RefundPage,
+  RefundTargetPayment,
+  RefundView,
+} from './types';
 
 export interface RefundListQuery {
   status?: string | null;
@@ -50,4 +55,10 @@ export const refundApi = {
   // API-07-06. 사유 필수 (최대 1000자)
   reject: (refundId: string, reason: string) =>
     apiClient.post<RefundView>(`${refundPath(refundId)}/reject`, { reason }),
+
+  // API-07-08. 확정 실패 항목만 다시 PG 환불 (운영자). PG 결과까지 반영한 항목을 돌려줌
+  retryItem: (itemId: string) =>
+    apiClient.post<RefundItemView>(
+      `/refund-items/${encodeURIComponent(itemId)}/retry`,
+    ),
 };

@@ -101,4 +101,13 @@ public class RefundItem {
         this.status = result;
         this.updatedAt = now;
     }
+
+    // 확정 실패 항목 재시도 (#69): 다시 PG 호출 직전 상태로. 성공·불명 항목은 거절 (불명은 대조 먼저)
+    public void retry(Instant now) {
+        if (status != RefundExecutionStatus.FAILED) {
+            throw new IllegalStateException("재시도할 수 없는 환불 항목: " + id + " " + status);
+        }
+        this.status = RefundExecutionStatus.PROCESSING;
+        this.updatedAt = now;
+    }
 }

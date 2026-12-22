@@ -28,6 +28,7 @@ export interface RefundItemView {
   paymentId: string;
   amount: number;
   status: RefundItemStatus | (string & {});
+  retryable: boolean; // 운영자가 지금 재시도할 수 있는 항목 (#69, 서버가 판단)
 }
 
 export interface RefundView {

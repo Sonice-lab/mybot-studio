@@ -43,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 //   최초(제작 불가 자동 등록, 작업 IMPOSSIBLE): 계약 B로 작업 REFUNDING → 제작비 성공 시 REFUNDED, 완료 시 챗봇 종료
 //   지연 결제(자동 등록): 그 결제 1건만 전액. 정산·작업·챗봇 변경 없음
 //   교체: 아직 지원하지 않음 (교체 기능 없음)
+// 재시도(#69): startRetry(확정 실패 항목 1건) → PG → finishItem → complete. 불명 항목은 대조로 정리 (재호출 금지)
 // 자동 등록 건의 결과 알림은 워크스페이스 주인에게
 @Component
 public class RefundExecutionTx {
@@ -168,6 +169,40 @@ public class RefundExecutionTx {
         }
         return Optional.of(new ExecutionPlan(refundId, botId, request.getRequesterId(), request.getKind(),
             refundingJobId, plans));
+    }
+
+    // 재시도 시작 (#69, API-07-08): 확정 실패한 항목 1건만 다시 PG에 보냄. 시도 번호 +1
+    // 잠금 순서는 TX A와 같음: bot → refund_request → (항목) → payment
+    // 성공·불명 항목, 일반 토큰 환불, 진행 중인 요청은 409 (불명은 대조 먼저: 돈이 두 번 나갈 수 있음)
+    @Transactional
+    public ExecutionPlan startRetry(long itemId) {
+        long refundId = itemRepository.findRefundIdById(itemId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND));
+        long botId = requestRepository.findById(refundId).orElseThrow().getBotId();
+
+        chatbotService.lockBot(botId);
+        RefundRequest request = lockSupport.lock(refundId);
+        RefundItem item = itemRepository.findByIdForUpdate(itemId).orElseThrow();
+        if (!request.isRetryable() || item.getStatus() != RefundExecutionStatus.FAILED) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+        RefundablePayment payment = paymentRefundSupport.findRefundablePayment(item.getPaymentId())
+            .orElseThrow(() -> new IllegalStateException("환불할 결제가 없음: " + item.getPaymentId()));
+        if (payment.refundableAmount() < item.getAmount()) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE); // 그사이 다른 경로로 환불됨 → 운영자 확인
+        }
+
+        Instant now = clock.instant();
+        request.restartExecution(now);
+        item.retry(now);
+        int nextAttempt = attemptRepository.findLastAttempt(item.getId()) + 1;
+        RefundAttempt attempt = attemptRepository.save(RefundAttempt.start(item.getId(), nextAttempt, now));
+        ItemPlan plan = new ItemPlan(item.getId(), attempt.getId(), item.getPaymentId(), payment.pgPaymentId(),
+            item.getAmount(), item.getLotId());
+        // 제작 불가 건: 작업은 첫 실행 때 이미 REFUNDING → 이번에 성공하면 finishItem이 REFUNDED로
+        Long refundingJobId = isImpossibleRefund(request) ? request.getJobId() : null;
+        return new ExecutionPlan(refundId, botId, request.getRequesterId(), request.getKind(), refundingJobId,
+            List.of(plan));
     }
 
     // 이번에는 실행하지 않음. 작업 상태를 이미 바꿨으면 예외로 트랜잭션 전체를 되돌림 (Facade가 잡아 다음 주기에 다시)

@@ -1,10 +1,15 @@
 package com.ragdesk.platform.payment.refund.repository;
 
 import com.ragdesk.platform.payment.refund.entity.RefundItem;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface RefundItemRepository extends JpaRepository<RefundItem, Long> {
 
@@ -12,4 +17,13 @@ public interface RefundItemRepository extends JpaRepository<RefundItem, Long> {
 
     // 목록용: 여러 요청의 항목을 한 번에 (refund_id IN (…)). N+1 방지
     List<RefundItem> findByRefundIdInOrderByIdAsc(Collection<Long> refundIds);
+
+    // 재시도 (#69): 항목이 속한 요청 ID만 (엔티티를 미리 올리지 않아 뒤의 잠금 조회가 최신 값을 읽음)
+    @Query("select i.refundId from RefundItem i where i.id = :id")
+    Optional<Long> findRefundIdById(@Param("id") Long id);
+
+    // 요청 행을 잠근 뒤 항목을 잠그며 읽음 (같은 항목을 두 번 재시도하지 않게)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from RefundItem i where i.id = :id")
+    Optional<RefundItem> findByIdForUpdate(@Param("id") Long id);
 }
