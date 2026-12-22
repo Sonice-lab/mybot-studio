@@ -116,10 +116,18 @@ public class BoardCommentService {
         return new BoardCommentView(
             String.valueOf(comment.getId()),
             String.valueOf(comment.getPostId()),
-            profile == null ? null : profile.name(),
+            authorName(profile),
             profile == null ? null : profile.role(),
             comment.getAuthorId().equals(viewer.id()),
             comment.getContent(),
             comment.getCreatedAt());
+    }
+
+    // 운영자는 이름 대신 역할("운영자")로 보이도록 null, 고객은 이름을 가려서 내려준다
+    private static String authorName(MemberProfile profile) {
+        if (profile == null || profile.role() == Role.ADMIN) {
+            return null;
+        }
+        return AuthorNameMasker.mask(profile.name());
     }
 }

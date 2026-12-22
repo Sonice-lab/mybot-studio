@@ -13,8 +13,9 @@ import com.ragdesk.platform.board.repository.PostCommentCount;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
-import com.ragdesk.platform.global.response.CursorPage;
-import org.springframework.data.domain.Limit;
+import com.ragdesk.platform.global.response.PageResult;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,12 +26,14 @@ import java.util.List;
 import java.util.Map;
 
 // 게시글 조회(API-10-01·02)와 운영자 작성·수정·삭제(API-10-03~05)
-// 조회: 로그인한 클라이언트·운영자만 (BR-BRD-02). 순서: 로그인 사용자 확인 → cursor 형식 확인 → 조회
+// 조회: 로그인한 클라이언트·운영자만 (BR-BRD-02). 순서: 로그인 사용자 확인 → page·keyword 형식 확인 → 조회
 // 작성·수정·삭제: 활성 운영자만 (BR-BRD-01). 권한 확인을 가장 먼저 해서 글이 있는지 없는지를 클라이언트에게 드러내지 않음
 @Service
 public class BoardPostService {
 
-    static final int PAGE_SIZE = 30; // API-10-01은 limit 요청 값이 없음 → api.md 2장 목록 기본값 30으로 고정
+    static final int PAGE_SIZE = 10; // API-10-01은 size 요청 값이 없음 → 한 페이지 10개로 고정
+    static final int MAX_PAGE = 100_000; // 터무니없이 큰 page 요청은 400
+    static final int MAX_KEYWORD_LENGTH = 100;
 
     private final AccountService accountService;
     private final BoardPostRepository postRepository;
@@ -45,28 +48,48 @@ public class BoardPostService {
         this.clock = clock;
     }
 
-    // category가 없으면 공지. 게시 상태 글만 최신순 30건
+    // category가 없으면 공지. 게시 상태 글만 최신순 10건씩 (page는 1부터). keyword가 있으면 제목에 포함된 글만
     @Transactional(readOnly = true)
-    public CursorPage<BoardPostSummary> list(LoginUser loginUser, BoardPostCategory category, String cursor) {
+    public PageResult<BoardPostSummary> list(LoginUser loginUser, BoardPostCategory category, int page,
+                                             String keyword) {
         accountService.requireActiveMember(loginUser);
-        Long cursorId = BoardCursor.decode(cursor);
+        if (page < 1 || page > MAX_PAGE) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+        String pattern = titlePattern(keyword);
         BoardPostCategory target = category == null ? BoardPostCategory.NOTICE : category;
 
-        // 1건 더 읽어서 다음 페이지가 있는지 판단
-        List<BoardPost> rows = postRepository.findPage(target, BoardPostStatus.PUBLISHED, cursorId,
-            Limit.of(PAGE_SIZE + 1));
-        boolean hasMore = rows.size() > PAGE_SIZE;
-        List<BoardPost> page = rows.subList(0, Math.min(rows.size(), PAGE_SIZE));
-        if (page.isEmpty()) {
-            return new CursorPage<>(List.of(), null);
+        PageRequest pageable = PageRequest.of(page - 1, PAGE_SIZE);
+        Page<BoardPost> result = pattern == null
+            ? postRepository.findPage(target, BoardPostStatus.PUBLISHED, pageable)
+            : postRepository.findPageByTitle(target, BoardPostStatus.PUBLISHED, pattern, pageable);
+        List<BoardPost> rows = result.getContent();
+        if (rows.isEmpty()) {
+            return new PageResult<>(List.of(), page, PAGE_SIZE, result.getTotalElements(), result.getTotalPages());
         }
 
-        Map<Long, Long> counts = visibleCommentCounts(page.stream().map(BoardPost::getId).toList());
-        List<BoardPostSummary> items = page.stream()
+        Map<Long, Long> counts = visibleCommentCounts(rows.stream().map(BoardPost::getId).toList());
+        List<BoardPostSummary> items = rows.stream()
             .map(post -> BoardPostSummary.from(post, counts.getOrDefault(post.getId(), 0L)))
             .toList();
-        String nextCursor = hasMore ? BoardCursor.encode(page.getLast().getId()) : null;
-        return new CursorPage<>(items, nextCursor);
+        return new PageResult<>(items, page, PAGE_SIZE, result.getTotalElements(), result.getTotalPages());
+    }
+
+    // 검색어 → LIKE 패턴. 비어 있으면(공백만 포함) null = 검색 없음. 100자 초과는 400
+    // 검색어의 '%'·'_'는 글자 그대로 찾도록 '!'를 앞에 붙여 이스케이프한다 (쿼리의 escape '!'와 짝)
+    static String titlePattern(String keyword) {
+        if (keyword == null) {
+            return null;
+        }
+        String trimmed = keyword.strip();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.length() > MAX_KEYWORD_LENGTH) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
+        }
+        String escaped = trimmed.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return "%" + escaped + "%";
     }
 
     // 삭제되었거나 없는 글은 같은 404
