@@ -182,6 +182,21 @@ public class RefundRequest {
         this.updatedAt = now;
     }
 
+    // 확정 실패 항목을 다시 보낼 수 있는 요청인지 (#69, API-07-08). 일반 토큰 환불은 새 신청으로 (BR-REF-04)
+    public boolean isRetryable() {
+        return kind != RefundKind.GENERAL_TOKEN
+            && (status == RefundStatus.PARTIAL || status == RefundStatus.FAILED);
+    }
+
+    // 재시도 시작: 다시 진행 중으로. PG 실행 시작 시각(pg_started_at)은 처음 값을 그대로 둠
+    public void restartExecution(Instant now) {
+        if (!isRetryable()) {
+            throw new IllegalStateException("재시도할 수 없는 환불 요청: " + id + " " + status);
+        }
+        this.status = RefundStatus.PROCESSING;
+        this.updatedAt = now;
+    }
+
     // PG 결과 반영: 진행 중인 건만 완료·실패·불명으로
     // PG 결과 반영: 진행 중인 건만 완료·일부 완료·실패·불명으로
     public void finishExecution(RefundStatus result, Instant now) {
