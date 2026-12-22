@@ -1,7 +1,5 @@
 // O03 이력 탭: 상담방 업무 이벤트(API-08-04) 중 이 작업의 것만 표시, 커서 "더 보기"
 import { useCallback } from 'react';
-import { generatePath, Link } from 'react-router';
-import { paths } from '../../app/router/paths';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
@@ -32,15 +30,6 @@ export function HistoryTab({ job }: { job: AdminJobDetail }) {
 
   return (
     <div>
-      <p>
-        <Link
-          className="button"
-          to={generatePath(paths.O04, { roomId })}
-        >
-          상담방(O04)으로 이동
-        </Link>
-      </p>
-
       {state.status === 'loading' && <LoadingView />}
       {state.status === 'error' && (
         <ErrorView message={state.message} onRetry={reload} />
@@ -53,6 +42,11 @@ export function HistoryTab({ job }: { job: AdminJobDetail }) {
           {events.map((event) => {
             const from = workStatusLabel(event.fromStatus);
             const to = workStatusLabel(event.toStatus);
+            const customerAction = [
+              'SUBMISSION_RECEIVED',
+              'JOB_CANCELED',
+              'QUOTE_AGREED',
+            ].includes(event.type);
             return (
               <li key={event.id} className="o03-event">
                 <p className="o03-event-title">
@@ -61,10 +55,14 @@ export function HistoryTab({ job }: { job: AdminJobDetail }) {
                     {formatDateTime(event.createdAt)}
                   </span>
                 </p>
-                <p className="o03-muted">
-                  {from ?? '-'} → {to ?? '-'}
-                </p>
-                {event.actorId && <p>처리 운영자 #{event.actorId}</p>}
+                {from !== to && (
+                  <p className="o03-muted">
+                    {from ?? '-'} → {to ?? '-'}
+                  </p>
+                )}
+                {event.actorId && !customerAction && (
+                  <p>처리 운영자 #{event.actorId}</p>
+                )}
                 {event.reason && <p>사유: {event.reason}</p>}
                 {(event.submissionId || event.quoteId || event.paymentId) && (
                   <p className="o03-muted">
