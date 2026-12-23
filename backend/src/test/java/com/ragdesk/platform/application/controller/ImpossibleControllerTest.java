@@ -1,5 +1,7 @@
 package com.ragdesk.platform.application.controller;
 
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -86,6 +88,38 @@ class ImpossibleControllerTest {
     }
 
     @Test
+    void 허용_동작은_상태에_따라_제작_불가_판정과_철회를_번갈아_보여_준다() throws Exception {
+        // 결제 후 완료 전: 판정만 가능
+        mockMvc.perform(detail(adminId))
+            .andExpect(jsonPath("$.data.allowedActions", hasItem("MARK_IMPOSSIBLE")))
+            .andExpect(jsonPath("$.data.allowedActions", not(hasItem("WITHDRAW_IMPOSSIBLE"))));
+
+        // 판정 뒤 PG 시작 전: 철회만 가능
+        mockMvc.perform(call(adminId, Role.ADMIN, IMPOSSIBLE_URL, "{\"reason\": \"자료 손상\"}"))
+            .andExpect(status().isOk());
+        mockMvc.perform(detail(adminId))
+            .andExpect(jsonPath("$.data.allowedActions", hasItem("WITHDRAW_IMPOSSIBLE")))
+            .andExpect(jsonPath("$.data.allowedActions", not(hasItem("MARK_IMPOSSIBLE"))));
+
+        // 환불이 시작되어 작업이 REFUNDING이 되면 둘 다 없음
+        jdbc.update("UPDATE production_jobs SET status = 'REFUNDING' WHERE id = ?", jobId);
+        mockMvc.perform(detail(adminId))
+            .andExpect(jsonPath("$.data.allowedActions", not(hasItem("WITHDRAW_IMPOSSIBLE"))))
+            .andExpect(jsonPath("$.data.allowedActions", not(hasItem("MARK_IMPOSSIBLE"))));
+    }
+
+    @Test
+    void 완료된_작업과_결제_전_작업에는_제작_불가_판정을_보여_주지_않는다() throws Exception {
+        jdbc.update("UPDATE production_jobs SET status = 'COMPLETED' WHERE id = ?", jobId);
+        mockMvc.perform(detail(adminId))
+            .andExpect(jsonPath("$.data.allowedActions", not(hasItem("MARK_IMPOSSIBLE"))));
+
+        jdbc.update("UPDATE production_jobs SET status = 'TEST_FAILED', paid_payment_id = NULL WHERE id = ?", jobId);
+        mockMvc.perform(detail(adminId))
+            .andExpect(jsonPath("$.data.allowedActions", not(hasItem("MARK_IMPOSSIBLE"))));
+    }
+
+    @Test
     void 사유가_비어_있으면_400이다() throws Exception {
         mockMvc.perform(call(adminId, Role.ADMIN, IMPOSSIBLE_URL, "{\"reason\": \"  \"}"))
             .andExpect(status().isBadRequest());
@@ -106,6 +140,12 @@ class ImpossibleControllerTest {
         mockMvc.perform(call(adminId, Role.ADMIN, WITHDRAWAL_URL, "{\"reason\": \"사유\"}"))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    }
+
+    private MockHttpServletRequestBuilder detail(long actorId) {
+        return get("/api/v1/production-jobs/{jobId}", jobId)
+            .header("X-Dev-User-Id", String.valueOf(actorId))
+            .header("X-Dev-Role", Role.ADMIN.name());
     }
 
     private MockHttpServletRequestBuilder call(long actorId, Role role, String url, String body) {
