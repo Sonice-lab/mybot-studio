@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
-import { formatDateTime } from '../token/ledgerFormat';
+import { formatDateTime } from '../production/jobDetailFormat';
 import { knowledgeApi } from './knowledgeApi';
 import {
   canRetryGeneration,
@@ -70,7 +70,7 @@ export function GenerationRunsSection({ job, runs, onChanged }: Props) {
             <tbody>
               {runs.map((run) => (
                 <tr key={run.id}>
-                  <td>#{run.versionId}</td>
+                  <td>v{run.versionId}</td>
                   <td>
                     <StatusTag tone={runStatusTone(run.status)}>
                       {runStatusLabel(run.status)}
@@ -97,11 +97,10 @@ export function GenerationRunsSection({ job, runs, onChanged }: Props) {
             className="button button--primary"
             onClick={() => void retry()}
           >
-            다시 생성
+            재생성
           </SubmitButton>{' '}
           <span className="bot-muted">
-            같은 설정으로 자료를 처음부터 다시 만들고, 끝나면 자동 테스트를 다시
-            합니다.
+            같은 설정으로 챗봇 생성과 자동 테스트를 다시 진행합니다.
           </span>
         </p>
       )}
