@@ -30,7 +30,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// 최초 환불 정산 (#69, BR-REF-02): 제작비 전액 + 남은 유료 토큰 비례액을 결제마다 환불
+// 최초 환불 정산 (#69, BR-REF-02): 제작비 전액 + 충전 결제 미환불액 전액(사용한 토큰 포함)을 결제마다 환불
 // Facade는 트랜잭션 밖에서만 돌아서(NEVER) @Transactional 없이 실제로 커밋하고 끝나면 직접 지움
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -85,8 +85,8 @@ class InitialSettlementExecutionTest {
     }
 
     @Test
-    void 일부_사용한_충전_건은_남은_수량만큼_비례해서_같이_환불한다() {
-        useTokens(15); // 50개 중 15개 사용 → 35개 남음 → 5,000 × 35 ÷ 50 = 3,500원
+    void 일부_사용한_충전_건도_사용분까지_전액_환불한다() {
+        useTokens(15); // 50개 중 15개 사용해도 5,000원 전액, 남은 35개는 회수
         pgSucceedsAll();
 
         facade.execute(refundId);
@@ -94,7 +94,7 @@ class InitialSettlementExecutionTest {
         assertThat(text("SELECT status FROM refund_requests WHERE id = ?", refundId)).isEqualTo("COMPLETED");
         assertThat(text("SELECT COUNT(*) FROM refund_items WHERE refund_id = ?", refundId)).isEqualTo("2");
         assertThat(payment(productionPaymentId)).isEqualTo("REFUNDED:15000");
-        assertThat(payment(tokenPaymentId)).isEqualTo("PARTIALLY_REFUNDED:3500");
+        assertThat(payment(tokenPaymentId)).isEqualTo("REFUNDED:5000");
         assertThat(text("SELECT CONCAT(available, ':', recovered) FROM token_lots WHERE payment_id = ?",
             tokenPaymentId)).isEqualTo("0:35");
         assertThat(text("SELECT available FROM token_wallets WHERE bot_id = ?", customer.botId)).isEqualTo("0");
@@ -112,11 +112,43 @@ class InitialSettlementExecutionTest {
     }
 
     @Test
+    void 모두_사용한_충전_건도_전액_환불한다() {
+        useTokens(50); // 남은 토큰 0개
+        pgSucceedsAll();
+
+        facade.execute(refundId);
+
+        assertThat(text("SELECT status FROM refund_requests WHERE id = ?", refundId)).isEqualTo("COMPLETED");
+        assertThat(text("SELECT COUNT(*) FROM refund_items WHERE refund_id = ?", refundId)).isEqualTo("2");
+        assertThat(payment(tokenPaymentId)).isEqualTo("REFUNDED:5000");
+        assertThat(text("SELECT CONCAT(available, ':', recovered) FROM token_lots WHERE payment_id = ?",
+            tokenPaymentId)).isEqualTo("0:0");
+        verify(gateway, times(2)).refund(anyString(), anyLong(), anyString());
+    }
+
+    @Test
+    void 일반_환불이_끝난_충전_건은_정산에서_뺀다() {
+        // 일반 토큰 환불 완료 상태: 결제 전액 환불, 묶음 회수 (잠금이 남아 있어도 정산을 막지 않아야 함)
+        jdbc.update("UPDATE payments SET status = 'REFUNDED', refunded_amount = amount WHERE id = ?", tokenPaymentId);
+        jdbc.update("UPDATE token_lots SET recovered = available, available = 0, refund_locked = 1 WHERE payment_id = ?",
+            tokenPaymentId);
+        jdbc.update("UPDATE token_wallets SET available = available - 50 WHERE bot_id = ?", customer.botId);
+        pgSucceedsAll();
+
+        facade.execute(refundId);
+
+        assertThat(text("SELECT status FROM refund_requests WHERE id = ?", refundId)).isEqualTo("COMPLETED");
+        assertThat(text("SELECT COUNT(*) FROM refund_items WHERE refund_id = ?", refundId)).isEqualTo("1");
+        assertThat(payment(productionPaymentId)).isEqualTo("REFUNDED:15000");
+        verify(gateway, times(1)).refund(anyString(), anyLong(), anyString());
+    }
+
+    @Test
     void 충전_항목만_실패하면_일부_완료로_두고_챗봇_종료와_차단_해제를_하지_않는다() {
         useTokens(15);
         given(gateway.refund(anyString(), anyLong(), anyString())).willAnswer(invocation -> {
             long amount = invocation.getArgument(1);
-            PgStatus status = amount == 3500 ? PgStatus.FAILED : PgStatus.SUCCEEDED;
+            PgStatus status = amount == 5000 ? PgStatus.FAILED : PgStatus.SUCCEEDED;
             return new PgRefund("pg-" + amount, status, status == PgStatus.SUCCEEDED ? amount : 0);
         });
 
