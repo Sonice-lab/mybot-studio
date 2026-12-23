@@ -69,7 +69,7 @@ public class WithdrawalEligibilityService {
             blockers.add(new Blocker("PENDING_CHARGE", Long.toString(order.botId()), Long.toString(order.orderId())));
         }
 
-        // 최초 환불로 종료된 챗봇의 남은 충전 토큰: 최초 환불 정산(비례 환불, #69) 대상이라 포기도 일반 환불도 아님
+        // 최초 환불로 종료된 챗봇의 남은 충전 토큰: 최초 환불 정산(충전 결제 전액 환불, #69) 대상이라 포기도 일반 환불도 아님
         Set<Long> initialRefundedBotIds = refundEligibilityService.findInitialRefundedBotIds(botIds);
 
         long basicTokens = 0;

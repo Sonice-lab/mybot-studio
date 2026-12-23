@@ -1,5 +1,5 @@
 // C12 환불 신청 폼 (#31, F-REF-001, API-07-01)
-// 1차는 최초 제작비 전액 환불만. 자격(제작 완료·플랫폼 귀책·진행 중 환불 없음)은 서버가 판단
+// 최초 환불: 제작비와 토큰 충전 결제 전액(사용분 포함). 자격(제작 완료·플랫폼 귀책·진행 중 환불 없음)은 서버가 판단
 // 신청 즉시 챗봇 답변·충전이 멈추므로(BR-REF-05) 보내기 전에 안내
 import { useEffect, useState } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router';
@@ -153,7 +153,11 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
                   {payment.amount.toLocaleString('ko-KR')}원
                 </dd>
                 <dt>환불 유형</dt>
-                <dd>{isToken ? '토큰 충전 건 전액' : '최초 제작비 전액'}</dd>
+                <dd>
+                  {isToken
+                    ? '토큰 충전 건 전액'
+                    : '제작비와 토큰 충전 결제 전액'}
+                </dd>
               </dl>
 
               {isToken ? (
