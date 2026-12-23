@@ -10,7 +10,9 @@ public enum NotificationType {
     SUBMISSION_COMPLETED,   // 자료 제출 완료 (#34)
     GENERATION_FAILED,      // 지식 생성 실패 (#42)
     AUTO_TEST_FAILED,       // 자동 테스트 미통과 (#45)
-    REFUND_REQUESTED,       // 최초 환불 신청 (#31)
+    REFUND_REQUESTED,       // 환불 신청 (#31)
+    PAYMENT_RECEIVED,       // 제작 결제 완료 → 챗봇 생성 시작 (운영자용, 고객용 PAYMENT_COMPLETED와 분리)
+    INSPECTION_READY,       // 자동 테스트 통과 → 검수 대기
 
     // 고객 대상
     SUBMISSION_REQUESTED,   // 자료 제출 요청 (#34)
@@ -20,5 +22,6 @@ public enum NotificationType {
     PRODUCTION_COMPLETED,   // 제작 완료 (#46)
     TOKEN_LOW,              // 토큰 10개 이하 진입 (#71, BR-TOK-04)
     TOKEN_EMPTY,            // 토큰 0개 도달 (#71, BR-TOK-04)
-    REFUND_RESULT           // 환불 결과 (#31)
+    REFUND_RESULT,          // 환불 결과 (#31)
+    PRODUCTION_IMPOSSIBLE   // 제작 불가 판정·철회 안내 (#80)
 }

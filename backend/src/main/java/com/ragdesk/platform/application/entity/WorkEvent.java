@@ -208,6 +208,44 @@ public class WorkEvent {
         return event;
     }
 
+    // #80 제작 불가 판정. 판정 회차마다 1건 (철회 후 다시 판정하면 새 회차)
+    public static WorkEvent impossibleJudged(
+        Long jobId,
+        Long actorId,
+        ProductionJobStatus fromStatus,
+        String reason,
+        int round
+    ) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.actorId = Objects.requireNonNull(actorId, "actorId");
+        event.type = "JOB_IMPOSSIBLE";
+        event.fromStatus = Objects.requireNonNull(fromStatus, "fromStatus");
+        event.toStatus = ProductionJobStatus.IMPOSSIBLE;
+        event.reason = reason;
+        event.eventKey = "JOB_IMPOSSIBLE:job:" + jobId + ":round:" + round;
+        return event;
+    }
+
+    // #80 제작 불가 판정 철회. 판정한 회차마다 1건, toStatus는 되돌아간 상태
+    public static WorkEvent impossibleWithdrawn(
+        Long jobId,
+        Long actorId,
+        ProductionJobStatus toStatus,
+        String reason,
+        int round
+    ) {
+        WorkEvent event = new WorkEvent();
+        event.jobId = Objects.requireNonNull(jobId, "jobId");
+        event.actorId = Objects.requireNonNull(actorId, "actorId");
+        event.type = "JOB_IMPOSSIBLE_WITHDRAWN";
+        event.fromStatus = ProductionJobStatus.IMPOSSIBLE;
+        event.toStatus = Objects.requireNonNull(toStatus, "toStatus");
+        event.reason = reason;
+        event.eventKey = "JOB_IMPOSSIBLE_WITHDRAWN:job:" + jobId + ":round:" + round;
+        return event;
+    }
+
     public static WorkEvent jobCanceled(
         Long jobId,
         Long actorId,

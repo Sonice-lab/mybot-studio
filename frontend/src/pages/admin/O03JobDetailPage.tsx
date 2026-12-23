@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { generatePath, Link, useParams } from 'react-router';
 import { useAuth } from '../../app/providers/useAuth';
 import { paths } from '../../app/router/paths';
+import { ImpossiblePanel } from '../../features/production/ImpossiblePanel';
 import { JobSummary } from '../../features/production/JobSummary';
 import { JobTabs } from '../../features/production/JobTabs';
 import { jobDetailApi } from '../../features/production/jobDetailApi';
@@ -37,7 +38,7 @@ function JobDetailView({
 }) {
   const { me } = useAuth();
   const load = useCallback(() => jobDetailApi.get(jobId), [jobId]);
-  const { state, reload } = useLoad(load, LOAD_FAILED);
+  const { state, reload, refresh } = useLoad(load, LOAD_FAILED);
   const [scrolled, setScrolled] = useState(false);
 
   return (
@@ -94,7 +95,12 @@ function JobDetailView({
           )}
 
         {state.status === 'ready' && (
-          <ReadyView job={state.data} meId={me?.id} modal={modal} />
+          <ReadyView
+            job={state.data}
+            meId={me?.id}
+            modal={modal}
+            onChanged={refresh}
+          />
         )}
       </div>
     </section>
@@ -105,10 +111,12 @@ function ReadyView({
   job,
   meId,
   modal,
+  onChanged,
 }: {
   job: Awaited<ReturnType<typeof jobDetailApi.get>>;
   meId: string | undefined;
   modal?: ModalControls;
+  onChanged: () => void; // 판정·철회 뒤 작업 상세를 조용히 다시 불러옴 (안내 문구가 사라지지 않게)
 }) {
   const other = isOtherAdmin(job.assignedAdminId, meId);
   // 비담당 운영자는 조회만 가능: 서버 값과 관계없이 실행 버튼을 모두 숨김
@@ -122,6 +130,7 @@ function ReadyView({
         </p>
       )}
       <JobSummary job={job} meId={meId} />
+      <ImpossiblePanel jobId={job.id} actions={actions} onChanged={onChanged} />
       <JobTabs
         job={job}
         actions={actions}

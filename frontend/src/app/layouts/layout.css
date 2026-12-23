@@ -121,6 +121,7 @@
 
   .side-menu ul {
     display: flex;
+    flex-wrap: wrap; /* 약 580px에서 가로 스크롤이 생기던 메뉴를 두 줄로 */
   }
 
   .side-menu__link {
@@ -244,5 +245,31 @@
 
   .app-footer__links {
     justify-content: flex-start;
+  }
+}
+
+/* ---- 좁은 화면 헤더: 이름·로그아웃이 두 줄로 꺾이지 않게 ---- */
+.app-header__actions .button {
+  white-space: nowrap;
+}
+
+.app-header__user {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .app-header {
+    padding: 12px 16px;
+  }
+
+  .app-header__actions {
+    gap: 8px;
+  }
+
+  /* 긴 이름은 말줄임 (전체 이름은 회원정보에서 확인) */
+  .app-header__user {
+    max-width: 5em;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

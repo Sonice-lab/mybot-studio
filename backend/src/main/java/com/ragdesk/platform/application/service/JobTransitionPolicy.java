@@ -35,6 +35,35 @@ final class JobTransitionPolicy {
     }
 
     /**
+     * #80 제작 불가 판정은 결제 후 아직 완료되지 않은 작업에만 할 수 있다.
+     * 이미 IMPOSSIBLE이면 불가 (같은 판정을 다시 내리지 못함). 환불 시작 가능 상태에서 IMPOSSIBLE만 뺀 범위다.
+     */
+    static boolean canJudgeImpossible(ProductionJobStatus current) {
+        return switch (current) {
+            case PAID, GENERATING, TESTING, GENERATION_FAILED, TEST_FAILED,
+                 INSPECTION, PAID_REVISION_REVIEW -> true;
+            default -> false;
+        };
+    }
+
+    static void requireImpossibleJudgement(ProductionJobStatus current) {
+        if (!canJudgeImpossible(current)) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    // #80 판정 철회는 IMPOSSIBLE인 작업에만 가능 (PG가 시작되어 REFUNDING이 되면 불가)
+    static boolean canWithdrawImpossible(ProductionJobStatus current) {
+        return current == IMPOSSIBLE;
+    }
+
+    static void requireImpossibleWithdrawal(ProductionJobStatus current) {
+        if (!canWithdrawImpossible(current)) {
+            throw new BusinessException(CommonErrorCode.INVALID_STATE);
+        }
+    }
+
+    /**
      * #31에서 환불 대상으로 선정한 결제 완료·미완료 제작 작업의 시작 상태를 검증한다.
      * 결제 연결과 환불 대상 선정 여부는 호출 서비스에서 별도로 검증한다.
      */

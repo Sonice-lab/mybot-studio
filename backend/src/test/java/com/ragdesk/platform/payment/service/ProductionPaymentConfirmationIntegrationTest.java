@@ -99,5 +99,17 @@ class ProductionPaymentConfirmationIntegrationTest {
         assertThat(jdbc.queryForObject("""
             SELECT COUNT(*) FROM work_events WHERE job_id = ? AND type = 'PAYMENT_CONFIRMED'
             """, Long.class, jobId)).isEqualTo(1L);
+
+        // 결제 완료 알림: 고객 1건(대상은 결제), 운영자 1건(대상은 제작 작업) - 두 번 확정해도 중복 없음
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*) FROM notifications
+            WHERE member_id = ? AND type = 'PAYMENT_COMPLETED'
+              AND target_type = 'PAYMENT' AND target_id = ?
+            """, Long.class, customer.memberId, paymentId)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*) FROM notifications
+            WHERE member_id = ? AND type = 'PAYMENT_RECEIVED'
+              AND target_type = 'PRODUCTION_JOB' AND target_id = ?
+            """, Long.class, adminId, jobId)).isEqualTo(1L);
     }
 }

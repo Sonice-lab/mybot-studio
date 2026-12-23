@@ -1,6 +1,6 @@
 // C16 회원정보 및 탈퇴 (#70, F-ACC-005·006, API-02-07·08). 탈퇴 신청(API-02-09)은 준비 중
 // 바뀐 칸만 보냄 → 저장 후 /me 다시 조회 (헤더의 이름도 바로 바뀜)
-// 스타일: 화면 전용 CSS 없이 공통(index.css)만 사용
+// 스타일: 공통 화면 모양(shared/ui/screen.css)
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/providers/useAuth';
 import { apiClient } from '../../shared/api/apiClient';
@@ -8,6 +8,7 @@ import { ApiError } from '../../shared/api/ApiError';
 import type { MemberView } from '../../shared/types/member';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { WithdrawalSection } from '../../features/account/WithdrawalSection';
+import '../../shared/ui/screen.css';
 
 type FieldName = 'email' | 'name' | 'phone';
 type Values = Record<FieldName, string>;
@@ -120,15 +121,21 @@ export function C16MyPage() {
   };
 
   return (
-    <section>
-      <header>
-        <h1>회원정보</h1>
-        <p>연락받을 정보를 수정할 수 있습니다.</p>
+    <section className="screen">
+      <header className="screen__header">
+        <div>
+          <h1>회원정보</h1>
+          <p className="screen__sub">연락받을 정보를 수정할 수 있습니다.</p>
+        </div>
       </header>
 
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="screen-status" role="status">
+          {notice}
+        </p>
+      )}
 
-      <form onSubmit={(event) => void submit(event)}>
+      <form className="screen-card" onSubmit={(event) => void submit(event)}>
         {FIELDS.map((info) => {
           const error = fieldErrors[info.name];
           const hintId = `${info.name}-hint`;
@@ -138,9 +145,8 @@ export function C16MyPage() {
               .filter(Boolean)
               .join(' ') || undefined;
           return (
-            <p key={info.name}>
+            <div key={info.name} className="screen-field">
               <label htmlFor={info.name}>{info.label}</label>
-              <br />
               <input
                 id={info.name}
                 name={info.name}
@@ -159,32 +165,34 @@ export function C16MyPage() {
                 aria-describedby={describedBy}
               />
               {info.hint && (
-                <>
-                  <br />
-                  <small id={hintId}>{info.hint}</small>
-                </>
+                <small id={hintId} className="screen-note">
+                  {info.hint}
+                </small>
               )}
               {error && (
-                <>
-                  <br />
-                  <span id={errorId} role="alert">
-                    {error}
-                  </span>
-                </>
+                <small id={errorId} className="screen-error" role="alert">
+                  {error}
+                </small>
               )}
-            </p>
+            </div>
           );
         })}
 
-        {formError && <p role="alert">{formError}</p>}
+        {formError && (
+          <p className="screen-alert" role="alert">
+            {formError}
+          </p>
+        )}
 
-        <SubmitButton
-          pending={pending}
-          disabled={!hasChanges}
-          pendingText="저장 중…"
-        >
-          저장
-        </SubmitButton>
+        <p className="screen__actions">
+          <SubmitButton
+            pending={pending}
+            disabled={!hasChanges}
+            pendingText="저장 중…"
+          >
+            저장
+          </SubmitButton>
+        </p>
       </form>
       <WithdrawalSection
         withdrawalRequested={me?.status === 'WITHDRAWAL_REQUESTED'}
