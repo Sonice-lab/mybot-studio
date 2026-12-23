@@ -234,7 +234,7 @@ function ProductionRefundNotice({ onClose }: { onClose: () => void }) {
       <p>{refundIneligibleMessage('PRODUCTION_NOT_COMPLETED')}</p>
       <div className="c11-notice__actions">
         <Link className="c11-refund-link" to={paths.C03}>
-          상담 내역으로 가기
+          문의로 가기
         </Link>
         <button type="button" className="button" onClick={onClose}>
           닫기
