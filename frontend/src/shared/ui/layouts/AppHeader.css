@@ -24,10 +24,15 @@
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
+  /* 글자 자리는 그대로 두고, 커서를 올렸을 때 밝아지는 바탕만 넓힘 */
+  margin: -6px -12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  transition: background-color 0.2s ease;
 }
 
 .app-header__nav-link:hover {
-  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-primary-soft) 75%, transparent);
 }
 
 /* 좁은 화면에서는 메뉴를 숨김 (로고·시작 버튼만 남김) */
@@ -40,5 +45,79 @@
 @media (max-width: 480px) {
   .app-header__tagline {
     display: none;
+  }
+}
+
+/* 로그인 버튼: 왼쪽 G 표시와 글자를 가운데 맞춤 */
+.app-header__actions .app-header__login {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 펼침 화살표 (헤더 메뉴·사이드 메뉴 토글) */
+.chevron {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.chevron--open {
+  transform: rotate(180deg);
+}
+
+/* 이름 오른쪽 드롭다운 메뉴 */
+.header-menu {
+  position: relative;
+}
+
+.header-menu__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.header-menu__list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  min-width: 160px;
+  margin: 0;
+  padding: 8px 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(31 41 55 / 0.14);
+  list-style: none;
+}
+
+.header-menu__link {
+  display: block;
+  padding: 9px 16px;
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-menu__link:hover,
+.header-menu__link:focus-visible {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+/* 좁은 화면에서 드롭다운 메뉴가 있으면 서비스 이름은 로고만 남기고 숨김 (화면 낭독기는 읽음) */
+@media (max-width: 480px) {
+  .app-header:has(.header-menu) .app-header__brand-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .header-menu__button {
+    padding: 8px 10px;
   }
 }

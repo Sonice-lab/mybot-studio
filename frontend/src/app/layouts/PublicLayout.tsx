@@ -2,24 +2,16 @@
 // 로그인한 상태면 사용자 이름과 로그아웃을 보여 줌 (P04에서 계정을 바꿀 수 있게)
 // 비로그인이면 시작 버튼(P02)을 보여 줌 — 로그인 화면(P02) 자체에서는 숨김 (#228)
 // 서비스 소개(P01)에서만 가운데 구역 메뉴를 보여 줌 (#25)
+// 로그인한 채 P01을 보면 이름 오른쪽에 내 작업 화면으로 가는 메뉴를 보여 줌 (고객: 내 메뉴, 운영자: 관리자 메뉴)
 import { Outlet, useLocation } from 'react-router';
 import { AppFooter } from '../../shared/ui/layouts/AppFooter';
-import {
-  AppHeader,
-  type HeaderNavItem,
-} from '../../shared/ui/layouts/AppHeader';
+import { AppHeader } from '../../shared/ui/layouts/AppHeader';
+import { HeaderMenu } from '../../shared/ui/layouts/HeaderMenu';
 import { useAuth } from '../providers/useAuth';
 import { paths } from '../router/paths';
 import { useLogout } from '../router/useLogout';
+import { ADMIN_MENU, CLIENT_MENU, INTRO_MENU } from './menus';
 import './layout.css';
-
-// P01 안의 구역으로 이동 (id는 P01ServiceIntroPage 의 section id)
-const INTRO_NAV: readonly HeaderNavItem[] = [
-  { label: '서비스 소개', href: '#intro-hero' },
-  { label: '분야별 활용', href: '#intro-fields' },
-  { label: '제작 과정', href: '#intro-steps' },
-  { label: '요금 및 토큰', href: '#intro-tokens' },
-];
 
 export function PublicLayout() {
   const { status, me } = useAuth();
@@ -27,6 +19,9 @@ export function PublicLayout() {
   const location = useLocation();
   const signedIn = status === 'authenticated' && me !== null;
   // 확인 중(loading)·확인 실패(error)에는 버튼이 깜빡이지 않게 비로그인(anonymous)일 때만
+  const isIntro = location.pathname === paths.P01;
+  // 필수정보 입력 전(PROFILE_REQUIRED)에는 어느 메뉴도 열 수 없어 숨김
+  const showMyMenu = isIntro && signedIn && me.status !== 'PROFILE_REQUIRED';
   const showLogin = status === 'anonymous' && location.pathname !== paths.P02;
 
   return (
@@ -38,7 +33,15 @@ export function PublicLayout() {
           onLogout={signedIn ? () => void logout() : undefined}
           loginTo={showLogin ? paths.P02 : undefined}
           showNotification={false}
-          navItems={location.pathname === paths.P01 ? INTRO_NAV : undefined}
+          navItems={isIntro ? INTRO_MENU : undefined}
+          menu={
+            showMyMenu &&
+            (me.role === 'ADMIN' ? (
+              <HeaderMenu label="관리자 메뉴" items={ADMIN_MENU} />
+            ) : (
+              <HeaderMenu label="내 메뉴" items={CLIENT_MENU} />
+            ))
+          }
         />
         <main className="layout__main">
           <Outlet />

@@ -79,6 +79,41 @@
   cursor: not-allowed;
 }
 
+/* 맨 위 접이식 묶음: 이용 안내(고객)·서비스 페이지(운영자) */
+.side-menu__guide {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.side-menu__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 24px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.side-menu__toggle:hover,
+.side-menu__toggle[aria-expanded='true'] {
+  color: var(--text-h);
+}
+
+.side-menu__link--sub {
+  padding-left: 36px;
+  font-size: 15px;
+}
+
+.side-menu__link--sub:hover {
+  color: var(--text-h);
+}
+
 .layout__main {
   flex: 1;
   min-width: 0;
@@ -107,6 +142,17 @@
   .side-menu__link {
     padding: 10px 16px;
     white-space: nowrap;
+  }
+
+  .side-menu__guide {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .side-menu__toggle {
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 10px 16px;
   }
 
   .layout__main {
