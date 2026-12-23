@@ -2,51 +2,25 @@ import { useRef, useState, type FormEvent } from 'react';
 import { generatePath, Link } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { jobDetailApi } from '../production/jobDetailApi';
+import { agreeQuote } from '../production/productionPaymentApi';
+import { STATE_CHANGED_MESSAGE, toPaymentActionError } from '../production/productionPaymentFormat';
+import { formatAmount, quoteStatusLabel } from '../production/jobDetailFormat';
+import { ReviewConfirmDialog } from '../production/ReviewConfirmDialog';
+import '../production/submissionReview.css';
 import { ApiError } from '../../shared/api/ApiError';
 import { errorMessage } from '../../shared/hooks/useLoad';
-import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import type { LoadState } from '../../shared/hooks/useLoad';
 import { formatActivity } from './supportApi';
 import type { WorkCardJob, WorkEvent, WorkMessageDetails } from './workCardApi';
 import {
   getWorkMessageAction,
+  hasUnconfirmedPayment,
+  workCardDescriptions,
   workCardTitle,
   workEventLabel,
   workStatusLabel,
 } from './workCardFormat';
-
-const requestCards: Record<
-  string,
-  { text: string; operatorText?: string }
-> = {
-  SUBMISSION_REQUESTED: {
-    text: '제작에 필요한 자료를 제출해 주세요.',
-    operatorText: '고객에게 제작 자료 제출을 요청했습니다.',
-  },
-  REVISION_REQUESTED: {
-    text: '제출 자료를 보완한 뒤 다시 제출해 주세요.',
-    operatorText: '고객에게 제출 자료의 보완을 요청했습니다.',
-  },
-  JOB_CANCELED: {
-    text: '제작 신청이 취소되었습니다. 기존 상담방에서 계속 문의할 수 있습니다.',
-    operatorText: '고객이 제작 신청을 취소했습니다. 제작 절차가 종료되었습니다.',
-  },
-  QUOTE_REGISTERED: {
-    text: '제작 견적이 등록되었습니다.',
-    operatorText: '고객에게 제작 견적을 안내했습니다.',
-  },
-  QUOTE_AGREED: {
-    text: '견적에 동의했습니다. 결제를 진행해 주세요.',
-    operatorText: '고객이 결제를 진행 중입니다.',
-  },
-  QUOTE_EXPIRED: {
-    text: '견적 유효기간이 만료되었습니다.',
-  },
-  PAYMENT_CONFIRMED: {
-    text: '결제가 완료되었습니다. 챗봇 제작이 진행됩니다.',
-  },
-};
 
 export function WorkChatMessage({
   event,
@@ -54,17 +28,55 @@ export function WorkChatMessage({
   job,
   operator,
   details,
+  onChanged,
+  now,
 }: {
   event: WorkEvent;
   events: WorkEvent[];
   job: WorkCardJob | null;
   operator: boolean;
   details: WorkMessageDetails;
+  onChanged: () => void;
+  now: number;
 }) {
-  const card = requestCards[event.type];
-  const action = getWorkMessageAction(event, events, job, details);
+  const card = workCardDescriptions[event.type];
+  const action = getWorkMessageAction(event, events, job, details, now);
+  const [agreeing, setAgreeing] = useState(false);
+  const [agreeError, setAgreeError] = useState<string | null>(null);
+  const agreementInFlight = useRef(false);
+  const agreementDialog = useRef<HTMLDialogElement>(null);
+
+  async function confirmQuote() {
+    if (!event.quoteId || agreementInFlight.current) return;
+    const currentAction = getWorkMessageAction(event, events, job, details);
+    if (!currentAction?.available) {
+      setAgreeError(currentAction?.label === '기간 만료' ? '견적 유효기간이 만료되었습니다.' : STATE_CHANGED_MESSAGE);
+      onChanged();
+      return;
+    }
+    agreementInFlight.current = true;
+    setAgreeing(true);
+    setAgreeError(null);
+    try {
+      await agreeQuote(event.quoteId);
+      onChanged();
+    } catch (error) {
+      const failure = toPaymentActionError(error, false);
+      setAgreeError(
+        failure.message === '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+          ? '견적 동의에 실패했습니다. 다시 시도해 주세요.'
+          : failure.message,
+      );
+      if (failure.refreshJob) onChanged();
+    } finally {
+      agreementInFlight.current = false;
+      setAgreeing(false);
+    }
+  }
   const quote =
-    event.quoteId && details.quotes[event.quoteId]?.jobId === event.jobId
+    job?.latestQuote && job.latestQuote.id === event.quoteId
+      ? job.latestQuote
+      : event.quoteId && details.quotes[event.quoteId]?.jobId === event.jobId
       ? details.quotes[event.quoteId]
       : undefined;
   const payment = event.paymentId
@@ -81,6 +93,7 @@ export function WorkChatMessage({
     job.pendingOrder?.quoteId === event.quoteId
       ? job.pendingOrder
       : null;
+  const checkingPayment = Boolean(event.quoteId && job?.id === event.jobId && hasUnconfirmedPayment(job, event.quoteId));
   const waitingLabels: Record<string, string> = {
     '자료 제출하기': '제출 대기 중',
     '자료 재제출하기': '재제출 대기 중',
@@ -89,6 +102,9 @@ export function WorkChatMessage({
   };
   let messageText = operator ? (card?.operatorText ?? card?.text) : card?.text;
   let buttonLabel = action?.label;
+  if (checkingPayment && ['QUOTE_REGISTERED', 'QUOTE_AGREED', 'QUOTE_EXPIRED'].includes(event.type)) {
+    messageText = '결제 결과를 확인 중입니다.';
+  }
   if (operator && buttonLabel) {
     buttonLabel = waitingLabels[buttonLabel] ?? buttonLabel;
     if (event.type === 'QUOTE_AGREED') {
@@ -109,6 +125,7 @@ export function WorkChatMessage({
     'SUBMISSION_REQUESTED',
     'REVISION_REQUESTED',
     'QUOTE_REGISTERED',
+    'QUOTE_EXPIRED',
   ].includes(event.type);
   const fromCustomer = [
     'SUBMISSION_RECEIVED',
@@ -129,13 +146,11 @@ export function WorkChatMessage({
   return (
     <li className={`support-work-message support-work-message--${alignment}`}>
       <article
-        className={`support-work-message-card${operator ? ' support-work-message-card--operator' : ''}${event.type === 'PAYMENT_CONFIRMED' ? ' support-work-message-card--payment-confirmed' : ''}`}
+        className={`support-work-message-card${operator ? ' support-work-message-card--operator' : ''}${event.type === 'PAYMENT_CONFIRMED' ? ' support-work-message-card--payment-confirmed' : ''}${event.type === 'QUOTE_EXPIRED' ? ' support-work-message-card--quote-expired' : ''}`}
       >
         <strong>{workCardTitle(event.type)}</strong>
         {card ? (
           <p>{messageText}</p>
-        ) : event.type === 'SUBMISSION_RECEIVED' ? (
-          <p>제출한 자료를 검토 중입니다.</p>
         ) : (
           <p>{workStatusLabel(event.toStatus) ?? workEventLabel(event.type)}</p>
         )}
@@ -165,6 +180,14 @@ export function WorkChatMessage({
                   <dd>{quote.reason}</dd>
                 </>
               )}
+              <dt>견적 상태</dt>
+              <dd>
+                {checkingPayment
+                  ? '결제 확인 중'
+                  : action?.label === '기간 만료'
+                    ? '만료'
+                    : quoteStatusLabel(quote.status)}
+              </dd>
               <dt>유효기간</dt>
               <dd>{formatActivity(quote.expiresAt)}</dd>
               {event.type === 'QUOTE_AGREED' && order && (
@@ -198,11 +221,19 @@ export function WorkChatMessage({
           >
             {buttonLabel}
           </Link>
+        ) : action && !operator && action.available && event.type === 'QUOTE_REGISTERED' ? (
+          <button
+            type="button"
+            className="button support-work-message-available support-quote-agree"
+            disabled={agreeing}
+            onClick={() => agreementDialog.current?.showModal()}
+          >
+            {agreeing ? '동의 중…' : '견적 동의'}
+          </button>
         ) : action &&
           !operator &&
           action.available &&
-          (event.type === 'QUOTE_REGISTERED' ||
-            event.type === 'QUOTE_AGREED') ? (
+          event.type === 'QUOTE_AGREED' ? (
           <Link
             className="button support-work-message-available"
             to={generatePath(paths.C06, { jobId: event.jobId })}
@@ -225,7 +256,23 @@ export function WorkChatMessage({
           </button>
           )
         )}
+        {agreeError && <p className="support-error support-quote-agree-error" role="alert">{agreeError}</p>}
       </article>
+      {!operator && event.type === 'QUOTE_REGISTERED' && (
+        <ReviewConfirmDialog
+          dialog={agreementDialog}
+          title="견적에 동의하시겠습니까?"
+          message={quote ? (
+            <>
+              견적 금액 : <strong>{formatAmount(quote.amount, quote.currency)}</strong>
+              {`\n산정 사유 : ${quote.reason}\n\n견적에 동의하면 결제가 진행됩니다.\n`}
+              <strong>견적 동의는 철회할 수 없습니다.</strong>
+            </>
+          ) : ''}
+          confirmLabel="견적 동의"
+          onConfirm={() => void confirmQuote()}
+        />
+      )}
       <time className="support-message-time" dateTime={event.createdAt}>
         {formatActivity(event.createdAt)}
       </time>
@@ -258,14 +305,13 @@ const stages = [
 
 export function ProductionGuide({
   state,
-  reload,
 }: {
   state: LoadState<WorkCardJob | null>;
-  reload: () => void;
 }) {
   const job = state.status === 'ready' ? state.data : null;
+  const checkingPayment = hasUnconfirmedPayment(job);
   const currentStage = job
-    ? ['결제 대기', '결제 확인 중'].includes(job.displayStatus)
+    ? checkingPayment || ['결제 대기', '결제 확인 중'].includes(job.displayStatus)
       ? 4
       : stages.findIndex((stage) => stage.statuses.includes(job.status))
     : -1;
@@ -276,11 +322,13 @@ export function ProductionGuide({
           <h3>현재 진행 상태</h3>
           {state.status === 'loading' && <LoadingView />}
           {state.status === 'error' && (
-            <ErrorView message={state.message} onRetry={reload} />
+            <p role="alert">
+              {state.httpStatus === 0 ? '서버에 연결할 수 없습니다.' : state.message}
+            </p>
           )}
           {state.status === 'ready' && (
             <strong className="production-guide-status">
-              {job?.displayStatus ||
+              {checkingPayment ? '결제 확인 중' : job?.displayStatus ||
                 workStatusLabel(job?.status ?? null) ||
                 '표시할 현재 업무가 없습니다.'}
             </strong>
@@ -335,6 +383,7 @@ export function CancelJobButton({
   onChanged: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
@@ -377,6 +426,7 @@ export function CancelJobButton({
           setError(null);
           setReason('');
           dialog.current?.showModal();
+          backButton.current?.focus();
         }}
       >
         신청 취소
@@ -405,6 +455,7 @@ export function CancelJobButton({
           <div className="support-cancel-dialog-actions">
             <button
               type="button"
+              ref={backButton}
               className="button"
               disabled={pending}
               onClick={() => dialog.current?.close()}

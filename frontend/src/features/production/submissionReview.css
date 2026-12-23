@@ -44,6 +44,10 @@
   font-weight: 600;
 }
 
+.o05-page .kn-qlist {
+  margin-top: 12px;
+}
+
 .o05-summary {
   display: flex;
   flex-wrap: wrap;
@@ -207,6 +211,27 @@
 
 .o05-form label {
   font-weight: 600;
+}
+
+.o05-reason-help,
+.o05-reason-count {
+  margin: 0;
+}
+
+.o05-reason-help {
+  margin-top: -4px;
+}
+
+.o05-reason-count {
+  text-align: right;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.o05-reason-footer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .o05-form .o05-input::placeholder {

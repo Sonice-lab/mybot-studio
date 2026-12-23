@@ -312,9 +312,48 @@
   font-size: 1.05rem;
 }
 
+.support-work-message-card--quote-expired {
+  background: var(--color-border);
+  border-color: var(--color-border);
+  color: var(--text-h);
+}
+
+.support-work-message-card--quote-expired strong {
+  color: var(--text-h);
+  font-size: 1.05rem;
+}
+
 .support-work-message-card .button {
   width: 100%;
   cursor: default;
+}
+
+.support-work-message-card .support-quote-agree:not(:disabled) {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-strong);
+  cursor: pointer;
+}
+
+.support-work-message-card .support-quote-agree-error {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+}
+
+.support-chat-page .o05-confirm-dialog > h2 {
+  margin-bottom: 12px;
+}
+
+.support-chat-page .o05-confirm-dialog > p {
+  margin-bottom: 20px;
+}
+
+.support-chat-page .o05-confirm-dialog .button--primary {
+  background: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+  color: var(--color-surface);
+  font-weight: 600;
 }
 
 .support-work-message-card--operator .button:disabled {
@@ -369,6 +408,7 @@
 }
 
 .production-guide-content.support-work-card {
+  align-self: stretch;
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;

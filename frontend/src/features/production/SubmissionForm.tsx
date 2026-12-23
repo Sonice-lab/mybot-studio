@@ -319,7 +319,7 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
 
       {resubmit && previous && (
         <p className="c05-note">
-          직전 제출: {previous.version}차 · {previous.fileName} ·{' '}
+          직전 제출: v{previous.version} · {previous.fileName} ·{' '}
           {previous.pageCount}쪽. 이전 입력값을 채워 두었습니다. PDF 파일은
           다시 선택해 주세요.
         </p>

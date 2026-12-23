@@ -15,16 +15,16 @@ function QuoteLinks({ jobId, roomId }: { jobId: string; roomId: string }) {
   return (
     <p className="o06-actions">
       <Link
-        className="button o06-primary"
-        to={generatePath(paths.O04, { roomId })}
-      >
-        상담방으로 이동
-      </Link>
-      <Link
         className="button"
         to={`${generatePath(paths.O03, { jobId })}?tab=quote`}
       >
         작업 상세에서 확인
+      </Link>
+      <Link
+        className="button o06-primary"
+        to={generatePath(paths.O04, { roomId })}
+      >
+        상담방으로 이동
       </Link>
     </p>
   );

@@ -21,23 +21,15 @@ import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 
 function PageHeader({
-  status,
   backTo,
   backLabel,
 }: {
-  status?: string;
   backTo: string;
   backLabel: string;
 }) {
   return (
     <header className="c06-header">
       <h1>제작 결제</h1>
-      <p className="c06-subtitle">견적 확인·동의 및 결제</p>
-      {status && (
-        <p className="c06-status">
-          현재 상태 <span className="c06-badge">{status}</span>
-        </p>
-      )}
       <Link className="button c06-back" to={backTo}>
         {backLabel}
       </Link>
@@ -52,11 +44,28 @@ function PageShell({ children }: { children: ReactNode }) {
 function JobInfo({ job }: { job: CustomerJobDetail }) {
   const submission = job.latestSubmission;
   return (
-    <p className="c06-info">
-      작업 #{job.id}
-      {submission &&
-        ` · ${submission.siteName} ${submission.version}차 제출 (${submission.fileName})`}
-    </p>
+    <dl className="c06-info">
+      <div>
+        <dt>작업</dt>
+        <dd>#{job.id}</dd>
+      </div>
+      <div>
+        <dt>사이트명</dt>
+        <dd>{submission?.siteName || '—'}</dd>
+      </div>
+      <div>
+        <dt>제출 버전</dt>
+        <dd>{submission ? `v${submission.version} (#${submission.id})` : '—'}</dd>
+      </div>
+      <div>
+        <dt>파일명</dt>
+        <dd>{submission?.fileName || '—'}</dd>
+      </div>
+      <div>
+        <dt>현재 상태</dt>
+        <dd><span className="c06-badge">{job.displayStatus}</span></dd>
+      </div>
+    </dl>
   );
 }
 
@@ -110,9 +119,8 @@ export function C06ProductionPaymentPage() {
   return (
     <PageShell>
       <PageHeader
-        status={detail.displayStatus}
         backTo={backTo}
-        backLabel="상담방으로 돌아가기"
+        backLabel="상담방으로 이동"
       />
       <JobInfo job={detail} />
 

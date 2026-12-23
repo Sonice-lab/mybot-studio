@@ -42,11 +42,53 @@ const eventLabels: Record<string, string> = {
   PAYMENT_CONFIRMED: '결제 완료',
 };
 
+export const workCardDescriptions: Record<string, { text: string; operatorText?: string }> = {
+  SUBMISSION_REQUESTED: {
+    text: '제작에 필요한 자료를 제출해 주세요.',
+    operatorText: '고객에게 제작 자료 제출을 요청했습니다.',
+  },
+  SUBMISSION_RECEIVED: {
+    text: '제출한 자료를 검토 중입니다.',
+  },
+  REVISION_REQUESTED: {
+    text: '제출 자료를 보완한 뒤 다시 제출해 주세요.',
+    operatorText: '고객에게 제출 자료의 보완을 요청했습니다.',
+  },
+  JOB_CANCELED: {
+    text: '제작 신청이 취소되었습니다. 기존 상담방에서 계속 문의할 수 있습니다.',
+    operatorText: '고객이 제작 신청을 취소했습니다. 제작 절차가 종료되었습니다.',
+  },
+  QUOTE_REGISTERED: {
+    text: '제작 견적이 등록되었습니다.',
+    operatorText: '고객에게 제작 견적을 안내했습니다.',
+  },
+  QUOTE_AGREED: {
+    text: '견적에 동의했습니다. 결제를 진행해 주세요.',
+    operatorText: '고객이 결제를 진행 중입니다.',
+  },
+  QUOTE_EXPIRED: {
+    text: '견적 유효기간이 만료되었습니다.',
+  },
+  PAYMENT_CONFIRMED: {
+    text: '결제가 완료되었습니다. 챗봇 제작이 진행됩니다.',
+  },
+};
+
+export function hasUnconfirmedPayment(job: WorkCardJob | null, quoteId?: string): boolean {
+  const order = job?.pendingOrder;
+  return Boolean(
+    order &&
+      (quoteId === undefined || order.quoteId === quoteId) &&
+      (order.status === 'PENDING' || order.status === 'UNKNOWN'),
+  );
+}
+
 export function getWorkMessageAction(
   event: WorkEvent,
   events: WorkEvent[],
   job: WorkCardJob | null,
   details: WorkMessageDetails,
+  now = Date.now(),
 ): { label: string; available: boolean } | undefined {
   const sameJob = events.filter((item) => item.jobId === event.jobId);
   const later = sameJob.filter((item) => {
@@ -56,7 +98,9 @@ export function getWorkMessageAction(
   const currentJob = job?.id === event.jobId ? job : null;
   const allowed = currentJob?.allowedActions ?? [];
   const quote =
-    event.quoteId && details.quotes[event.quoteId]?.jobId === event.jobId
+    currentJob?.latestQuote && currentJob.latestQuote.id === event.quoteId
+      ? currentJob.latestQuote
+      : event.quoteId && details.quotes[event.quoteId]?.jobId === event.jobId
       ? details.quotes[event.quoteId]
       : undefined;
   const currentQuote = Boolean(
@@ -125,6 +169,7 @@ export function getWorkMessageAction(
     );
     const expired =
       quote?.status === 'EXPIRED' ||
+      Boolean(quote && ['OFFERED', 'AGREED'].includes(quote.status) && Date.parse(quote.expiresAt) <= now) ||
       sameJob.some(
         (item) =>
           item.type === 'QUOTE_EXPIRED' && item.quoteId === event.quoteId,
@@ -137,27 +182,34 @@ export function getWorkMessageAction(
           item.type === 'QUOTE_AGREED' && item.quoteId === event.quoteId,
       ),
     );
+    if (hasUnconfirmedPayment(currentJob, event.quoteId)) {
+      const canCheck = event.type === 'QUOTE_AGREED' && allowed.includes('CHECK_PAYMENT_RESULT');
+      return {
+        label: canCheck ? '결제 결과 확인' : '결제 확인 중',
+        available: canCheck,
+      };
+    }
     if (event.type === 'QUOTE_AGREED') {
       if (paid) return { label: '결제 완료', available: false };
       const matchingOrder = currentJob?.pendingOrder?.quoteId === event.quoteId;
       if (matchingOrder && allowed.includes('CHECK_PAYMENT_RESULT'))
         return { label: '결제 결과 확인', available: true };
-      if (matchingOrder && allowed.includes('CONTINUE_PAYMENT'))
+      if (matchingOrder && currentJob?.pendingOrder && Date.parse(currentJob.pendingOrder.expiresAt) > now && allowed.includes('CONTINUE_PAYMENT'))
         return { label: '결제 이어하기', available: true };
     }
-    if (expired) return { label: '기간 만료', available: false };
     if (canceled || quote?.status === 'INVALIDATED' || (job && !currentQuote))
-      return { label: '이전 견적', available: false };
+      return { label: expired && quote?.status !== 'INVALIDATED' ? '기간 만료' : '이전 견적', available: false };
+    if (expired) return { label: '기간 만료', available: false };
     if (event.type === 'QUOTE_REGISTERED') {
       if (agreed) return { label: '동의 완료', available: false };
       return {
         label,
-        available: currentQuote && allowed.includes('AGREE_QUOTE'),
+        available: Boolean(quote) && currentQuote && allowed.includes('AGREE_QUOTE'),
       };
     }
     return {
       label,
-      available: currentQuote && allowed.includes('CREATE_PAYMENT_ORDER'),
+      available: Boolean(quote?.agreedAt) && currentQuote && allowed.includes('CREATE_PAYMENT_ORDER'),
     };
   }
 }

@@ -1,7 +1,7 @@
 import { apiClient } from '../../shared/api/apiClient';
 import { ApiError } from '../../shared/api/ApiError';
 import { getWorkEvents } from './workCardApi';
-import { compareWorkTime, workCardTitle } from './workCardFormat';
+import { compareWorkTime, workCardDescriptions, workCardTitle } from './workCardFormat';
 
 export type RoomStatus = 'OPEN' | 'CLOSED';
 
@@ -116,6 +116,7 @@ export async function listRooms(options: {
   limit?: number;
   unassigned?: boolean;
   operatorId?: string;
+  customerPreview?: boolean;
 }): Promise<RoomPage> {
   const query = new URLSearchParams({ type: 'PRODUCTION' });
   if (options.status) query.set('status', options.status);
@@ -151,9 +152,10 @@ export async function listRooms(options: {
         ) {
           return room;
         }
+        const description = options.customerPreview ? workCardDescriptions[event.type]?.text : undefined;
         return {
           ...room,
-          previewText: `[${workCardTitle(event.type)}]`,
+          previewText: `[${workCardTitle(event.type)}]${description ? ` ${description}` : ''}`,
           lastActivityAt:
             compareWorkTime(event.createdAt, room.lastActivityAt) > 0
               ? event.createdAt

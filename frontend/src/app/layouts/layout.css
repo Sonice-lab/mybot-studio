@@ -85,6 +85,26 @@
   padding: 24px;
 }
 
+/* 제작·문의 페이지 본문을 상단 로그아웃 버튼의 왼쪽 기준선까지 확장한다. */
+.layout__main > :is(
+    .support-list-page,
+    .o02-page,
+    .o03-page,
+    .o05-page,
+    .o06-page,
+    .c05-page,
+    .c06-page
+  ):not(.support-chat-page) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: calc(100% - 5.5rem);
+  margin-inline: 0;
+}
+
+.layout__main > .c05-page {
+  padding-inline: 0;
+}
+
 /* 모바일: 사이드 메뉴를 위쪽 가로 메뉴로 */
 @media (max-width: 768px) {
   .layout__body {
@@ -110,6 +130,18 @@
 
   .layout__main {
     padding: 16px;
+  }
+
+  .layout__main > :is(
+      .support-list-page,
+      .o02-page,
+      .o03-page,
+      .o05-page,
+      .o06-page,
+      .c05-page,
+      .c06-page
+    ):not(.support-chat-page) {
+    max-inline-size: 100%;
   }
 }
 

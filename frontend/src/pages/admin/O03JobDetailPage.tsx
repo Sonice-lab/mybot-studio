@@ -48,6 +48,11 @@ function JobDetailView({
       >
         <h1 id={modal ? 'o03-dialog-title' : undefined}>제작 작업 상세</h1>
         <div className="o03-header-actions">
+          {!modal && (
+            <Link className="button" to={paths.O02}>
+              제작 목록
+            </Link>
+          )}
           {state.status === 'ready' && (
             <Link
               className={modal ? 'button' : 'button o03-primary'}
@@ -56,14 +61,10 @@ function JobDetailView({
               상담방으로 이동
             </Link>
           )}
-          {modal ? (
+          {modal && (
             <button type="button" className="button" onClick={modal.onClose}>
               닫기
             </button>
-          ) : (
-            <Link className="button" to={paths.O02}>
-              제작 목록
-            </Link>
           )}
         </div>
       </header>
