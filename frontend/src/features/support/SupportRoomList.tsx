@@ -76,7 +76,8 @@ function RoomList({
           status,
           unassigned,
           operatorId,
-          limit: operator ? 5 : undefined,
+          customerPreview: !operator,
+          limit: 5,
         });
         if (disposed) return;
         if (operator) {
@@ -135,7 +136,7 @@ function RoomList({
   }
 
   return (
-    <section className="support-page support-viewport support-list-page">
+    <section className={`support-page support-viewport support-list-page${operator ? '' : ' support-list-page--customer'}`}>
       <div className="support-list-heading">
         <h1>{title}</h1>
         {operator && (
@@ -244,13 +245,7 @@ function RoomList({
                   : '진행 중인 문의가 없습니다.'}
               </p>
             ) : (
-              <ul
-                className={
-                  operator
-                    ? 'support-rooms support-rooms--paged'
-                    : 'support-rooms'
-                }
-              >
+              <ul className="support-rooms support-rooms--paged">
                 {page.items.map((room) => (
                   <li key={room.id}>
                     <Link

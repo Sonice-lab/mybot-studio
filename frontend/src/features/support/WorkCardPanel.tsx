@@ -12,14 +12,13 @@ import { formatActivity } from './supportApi';
 import type { SupportRoom } from './supportApi';
 import { getWorkEvents } from './workCardApi';
 import type { WorkCardJob, WorkEvent, WorkMessageDetails } from './workCardApi';
-import { workEventLabel, workStatusLabel } from './workCardFormat';
+import { hasUnconfirmedPayment, workEventLabel, workStatusLabel } from './workCardFormat';
 import './workCard.css';
 
 export function WorkCardPanel({
   room,
   workRevision,
   jobState,
-  reloadJob,
   onChanged,
   canOperate,
   customer,
@@ -28,7 +27,6 @@ export function WorkCardPanel({
   room: SupportRoom;
   workRevision: number;
   jobState: LoadState<WorkCardJob | null>;
-  reloadJob: () => void;
   onChanged: () => void;
   canOperate: boolean;
   customer?: { id?: string; name: string };
@@ -60,7 +58,6 @@ export function WorkCardPanel({
         {activeTab === 'current' ? (
           <CurrentWorkStatus
             state={jobState}
-            reload={reloadJob}
             onChanged={onChanged}
             canOperate={canOperate}
           />
@@ -80,12 +77,10 @@ export function WorkCardPanel({
 
 function CurrentWorkStatus({
   state,
-  reload,
   onChanged,
   canOperate,
 }: {
   state: LoadState<WorkCardJob | null>;
-  reload: () => void;
   onChanged: () => void;
   canOperate: boolean;
 }) {
@@ -123,14 +118,18 @@ function CurrentWorkStatus({
       {error && <p className="support-error" role="alert">{error}</p>}
       {state.status === 'loading' && <LoadingView />}
       {state.status === 'error' && (
-        <ErrorView message={state.message} onRetry={reload} />
+        <p role="alert">
+          {state.httpStatus === 0 ? '서버에 연결할 수 없습니다.' : state.message}
+        </p>
       )}
       {state.status === 'ready' &&
         (state.data ? (
           <>
             <div className="work-card-current-info">
               <strong>
-                {state.data.displayStatus || workStatusLabel(state.data.status)}
+                {hasUnconfirmedPayment(state.data)
+                  ? '결제 확인 중'
+                  : state.data.displayStatus || workStatusLabel(state.data.status)}
               </strong>
             </div>
             <WorkCardPreview
@@ -313,7 +312,7 @@ function WorkEventItem({
         {event.type === 'SUBMISSION_RECEIVED' && submission && (
           <>
             <dt>제출 버전</dt>
-            <dd>{submission.version}차</dd>
+            <dd>v{submission.version}</dd>
             <dt>PDF 파일명</dt>
             <dd>{submission.fileName}</dd>
           </>

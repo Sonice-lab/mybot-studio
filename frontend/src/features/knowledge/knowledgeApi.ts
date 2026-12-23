@@ -28,9 +28,11 @@ export const knowledgeApi = {
   retryGeneration: (jobId: string) =>
     apiClient.post<GenerationRun>(`${jobPath(jobId)}/generation-retry`),
 
-  // API-05-03 테스트 실행 목록 (최신순 첫 페이지, results 없음)
-  listTestRuns: (jobId: string) =>
-    apiClient.get<Page<TestRun>>(`${jobPath(jobId)}/test-runs`),
+  // API-05-03 테스트 실행 목록 (최신순, results 없음)
+  listTestRuns: (jobId: string, cursor?: string) =>
+    apiClient.get<Page<TestRun>>(
+      `${jobPath(jobId)}/test-runs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+    ),
 
   // API-05-04 실행 1건 + 질문별 결과
   getTestRun: (runId: string) =>

@@ -2,7 +2,7 @@
 // 상태 문자열(job.status)은 비교하지 않고 displayStatus·allowedActions·담당 여부만 사용
 // 스타일: features/production/quoteRegister.css (o06- 접두사)
 import { useCallback, useState } from 'react';
-import { generatePath, Link, useParams } from 'react-router';
+import { generatePath, Link, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../../app/providers/useAuth';
 import { paths } from '../../app/router/paths';
 import { useLoad, type LoadState } from '../../shared/hooks/useLoad';
@@ -16,8 +16,6 @@ import {
   type QuoteView,
 } from '../../features/production/jobDetailApi';
 import {
-  CUSTOMER_MIN,
-  OUTSIDE_EXACT,
   assigneeText,
   formatBytes,
   formatDateTime,
@@ -44,6 +42,7 @@ const BAD_ADDRESS = '올바르지 않은 작업 주소입니다.';
 
 function QuoteRegisterView({ jobId }: { jobId: string }) {
   const { me } = useAuth();
+  const navigate = useNavigate();
   const loadJob = useCallback(() => jobDetailApi.get(jobId), [jobId]);
   const loadQuotes = useCallback(() => jobDetailApi.listQuotes(jobId), [jobId]);
   const job = useLoad(loadJob, LOAD_FAILED);
@@ -61,17 +60,24 @@ function QuoteRegisterView({ jobId }: { jobId: string }) {
 
   return (
     <section className="o06-page">
-      <p className="o06-links">
-        <Link to={generatePath(paths.O03, { jobId })}>← 작업 상세</Link>
-        <Link to={generatePath(paths.O05, { jobId })}>자료 검토</Link>
-        {state.status === 'ready' && (
-          <Link to={generatePath(paths.O04, { roomId: state.data.roomId })}>
-            상담방
-          </Link>
-        )}
-      </p>
       <header className="o06-header">
         <h1>견적 등록</h1>
+        <div className="o06-header-actions">
+          <Link className="button" to={generatePath(paths.O03, { jobId })}>
+            작업 상세
+          </Link>
+          <Link className="button" to={generatePath(paths.O05, { jobId })}>
+            자료 검토
+          </Link>
+          {state.status === 'ready' && (
+            <Link
+              className="button o06-primary"
+              to={generatePath(paths.O04, { roomId: state.data.roomId })}
+            >
+              상담방으로 이동
+            </Link>
+          )}
+        </div>
       </header>
 
       {state.status === 'loading' && <LoadingView />}
@@ -102,7 +108,7 @@ function QuoteRegisterView({ jobId }: { jobId: string }) {
           registered={registered}
           onRegistered={(quote) => {
             setRegistered(quote);
-            refreshAll();
+            navigate(generatePath(paths.O04, { roomId: state.data.roomId }), { replace: true });
           }}
           onRefresh={refreshAll}
           onRetryHistory={quotes.reload}
@@ -135,9 +141,9 @@ function SubmissionFacts({
   return (
     <dl className="o06-facts">
       <div>
-        <dt>제출 차수</dt>
+        <dt>제출 버전</dt>
         <dd>
-          {submission.version}차 (#{submission.id})
+          v{submission.version} (#{submission.id})
         </dd>
       </div>
       <div>
@@ -145,10 +151,12 @@ function SubmissionFacts({
         <dd>{submission.fileName}</dd>
       </div>
       <div>
-        <dt>쪽수 · 크기</dt>
-        <dd>
-          {submission.pageCount}쪽 · {formatBytes(submission.sizeBytes)}
-        </dd>
+        <dt>총 페이지 수</dt>
+        <dd>{submission.pageCount}페이지</dd>
+      </div>
+      <div>
+        <dt>파일 크기</dt>
+        <dd>{formatBytes(submission.sizeBytes)}</dd>
       </div>
       <div>
         <dt>사이트명</dt>
@@ -162,7 +170,7 @@ function SubmissionFacts({
         <dt>테스트 질문</dt>
         <dd>
           고객 {summary.customerCount}개 (기대 페이지 {summary.customerWithPages}
-          /{summary.customerCount}) · 범위 밖 {summary.outsideCount}개
+          /{summary.customerCount}) · 범위 외 {summary.outsideCount}개
         </dd>
       </div>
     </dl>
@@ -195,14 +203,8 @@ function ReadyBody({
   const submission = job.latestSubmission;
   const canRegister =
     !other && hasAction(actions, 'REGISTER_QUOTE') && submission !== null;
-
-  const summary = submission ? summarizeQuestions(submission.testQuestions) : null;
-  const criteriaMet =
-    summary !== null &&
-    summary.customerCount >= CUSTOMER_MIN &&
-    summary.customerWithPages === summary.customerCount &&
-    summary.outsideCount === OUTSIDE_EXACT &&
-    summary.outsideWithPages === 0;
+  const [attemptedSubmission, setAttemptedSubmission] = useState<typeof submission>(null);
+  const formSubmission = submission ?? attemptedSubmission;
 
   return (
     <>
@@ -244,12 +246,14 @@ function ReadyBody({
         />
       )}
 
-      {!hasExisting && canRegister && submission && (
+      {formSubmission && ((!hasExisting && canRegister) || attemptedSubmission !== null) && (
         <section className="o06-card">
           <QuoteRegisterForm
             jobId={job.id}
-            submission={submission}
+            submission={formSubmission}
             unassigned={job.assignedAdminId === null}
+            canRegister={!hasExisting && canRegister}
+            onAttempt={() => setAttemptedSubmission(formSubmission)}
             onRegistered={onRegistered}
             onConflict={onRefresh}
           />
@@ -260,37 +264,17 @@ function ReadyBody({
         <section className="o06-card" aria-labelledby="o06-blocked-title">
           <h2 id="o06-blocked-title">견적을 등록할 수 없습니다</h2>
           <div className="o06-blocked-wrap">
-            <QuoteBlockedNotice jobId={job.id} submission={submission} />
+            <QuoteBlockedNotice jobId={job.id} submission={submission} registrationGuide />
           </div>
-          {(job.pendingOrder !== null || criteriaMet) && (
-            <p className="o06-note">
-              진행 중인 결제 주문 등 작업 조건으로 견적을 등록할 수 없습니다. 작업
-              상세(O03)에서 상태를 확인해 주세요.
-            </p>
-          )}
         </section>
       )}
 
       {!hasExisting && !canRegister && !other && !showQuoteBlockedNotice(actions) && (
         <section className="o06-card" aria-labelledby="o06-unavailable-title">
           <h2 id="o06-unavailable-title">견적을 등록할 수 없습니다</h2>
-          <p>
+          <p className="o06-unavailable-message">
             현재 상태({job.displayStatus})에서는 견적을 등록할 수 없습니다. 자료
             제출 및 테스트 질문 검토를 마친 뒤 견적을 등록해 주세요.
-          </p>
-          <p className="o06-actions">
-            <Link className="button" to={generatePath(paths.O03, { jobId: job.id })}>
-              작업 상세
-            </Link>
-            <Link className="button" to={generatePath(paths.O05, { jobId: job.id })}>
-              자료 검토
-            </Link>
-            <Link
-              className="button"
-              to={generatePath(paths.O04, { roomId: job.roomId })}
-            >
-              상담방
-            </Link>
           </p>
         </section>
       )}

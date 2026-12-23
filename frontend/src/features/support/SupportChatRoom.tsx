@@ -87,6 +87,11 @@ function ChatContent({
   listLink: To;
 }) {
   const chat = useChatRoom(roomId, memberId);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [text, setText] = useState('');
   const [customerName, setCustomerName] = useState<string | null>(null);
   const transcript = useRef<HTMLDivElement>(null);
@@ -281,16 +286,36 @@ function ChatContent({
                     ? 'support-empty-message'
                     : undefined
                 }
+                onKeyDown={(event) => {
+                  if (
+                    event.altKey ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey ||
+                    (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+                  ) return;
+                  const target = event.target;
+                  if (target instanceof HTMLElement &&
+                      target.closest('input, textarea, select, [contenteditable="true"]')) return;
+                  event.preventDefault();
+                  event.currentTarget.scrollBy({
+                    top: event.key === 'ArrowUp' ? -40 : 40,
+                    behavior: 'instant',
+                  });
+                }}
                 onScroll={(event) => {
                   const view = event.currentTarget;
                   followLatest.current =
                     view.scrollHeight - view.scrollTop - view.clientHeight < 48;
                 }}
               >
-                {work.state.status === 'error' && (
+                {(work.state.status === 'error' || jobState.status === 'error') && (
                   <ErrorView
-                    message={work.state.message}
-                    onRetry={work.reload}
+                    message={work.state.status === 'error' ? work.state.message : jobState.status === 'error' ? jobState.message : undefined}
+                    onRetry={() => {
+                      if (work.state.status === 'error') work.reload();
+                      if (jobState.status === 'error') job.reload();
+                    }}
                   />
                 )}
                 {workDetails.failed && (
@@ -315,6 +340,8 @@ function ChatContent({
                           job={currentJob}
                           details={workDetails}
                           operator={operator}
+                          now={now}
+                          onChanged={chat.refreshWork}
                         />
                       );
                     const message = item.data;
@@ -396,7 +423,6 @@ function ChatContent({
                 room={chat.room}
                 workRevision={chat.workRevision}
                 jobState={jobState}
-                reloadJob={job.reload}
                 onChanged={chat.refreshWork}
                 canOperate={!assignedToOther}
                 customer={
@@ -407,7 +433,7 @@ function ChatContent({
                 details={workDetails}
               />
             ) : (
-              <ProductionGuide state={jobState} reload={job.reload} />
+              <ProductionGuide state={jobState} />
             )}
             {!readOnly && (
               <form

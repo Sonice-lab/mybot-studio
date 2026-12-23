@@ -32,14 +32,13 @@ export function InspectionSection({
 }) {
   return (
     <article className="bot-card">
-      <h2>검수·최종 승인</h2>
       {job.status === 'INSPECTION' ? (
         <>
           <InspectionChat jobId={job.id} />
           <Approve job={job} onChanged={onChanged} />
         </>
       ) : (
-        <p className="bot-muted" role="status">
+        <p className={`bot-muted${job.status === 'TEST_FAILED' ? ' o07-inspection-unavailable' : ''}`} role="status">
           {guide(job.status)}
         </p>
       )}
@@ -51,7 +50,7 @@ export function InspectionSection({
 function guide(status: string): string {
   switch (status) {
     case 'TEST_FAILED':
-      return '자동 테스트를 통과하지 못해 검수와 최종 승인을 할 수 없습니다. 질문이나 설정을 고쳐 재테스트하거나 다시 생성해 주세요.';
+      return '자동 테스트를 통과하지 못해 검수 및 최종 승인이 불가능합니다.';
     case 'GENERATION_FAILED':
       return '자료 생성에 실패해 검수할 수 없습니다. 다시 생성해 주세요.';
     case 'GENERATING':
