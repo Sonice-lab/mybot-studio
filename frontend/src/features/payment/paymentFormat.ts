@@ -47,7 +47,7 @@ export function refundIneligibleMessage(reason: string | null): string {
     case 'TOKENS_USED':
       return '이미 사용했거나 사용 중인 토큰이 있어 환불할 수 없습니다. 한 개도 쓰지 않은 충전 건만 환불할 수 있습니다.';
     case 'REFUND_REQUEST_BLOCKS_APPLICATION':
-      return '이 챗봇에 진행 중인 환불이 있거나 환불로 서비스가 종료되어 신청할 수 없습니다.';
+      return '이 결제는 환불이 진행 중이거나 끝났습니다.';
     case 'NO_REFUNDABLE_BALANCE':
     case 'PAYMENT_ALREADY_REFUNDED':
       return '이미 환불된 결제입니다.';
@@ -94,7 +94,10 @@ export function toPaymentListError(error: unknown): PaymentListError {
   const retryable = { retryable: true };
   if (error instanceof ApiError) {
     if (error.status === 403) {
-      return { message: '결제 내역을 조회할 권한이 없습니다.', retryable: false };
+      return {
+        message: '결제 내역을 조회할 권한이 없습니다.',
+        retryable: false,
+      };
     }
     if (error.status === 400) {
       return {
