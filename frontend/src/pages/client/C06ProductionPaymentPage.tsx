@@ -77,7 +77,7 @@ export function C06ProductionPaymentPage() {
   if (job.state.status === 'loading') {
     return (
       <PageShell>
-        <PageHeader backTo={paths.C03} backLabel="상담 내역으로 돌아가기" />
+        <PageHeader backTo={paths.C03} backLabel="문의로 돌아가기" />
         <LoadingView />
       </PageShell>
     );
@@ -89,7 +89,7 @@ export function C06ProductionPaymentPage() {
     const forbidden = httpStatus === 403;
     return (
       <PageShell>
-        <PageHeader backTo={paths.C03} backLabel="상담 내역으로 돌아가기" />
+        <PageHeader backTo={paths.C03} backLabel="문의로 돌아가기" />
         <ErrorView
           message={
             notFound

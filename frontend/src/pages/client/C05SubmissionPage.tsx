@@ -109,7 +109,7 @@ export function C05SubmissionPage() {
   const entryBackTo = roomId && /^[1-9]\d*$/.test(roomId)
     ? generatePath(paths.C04, { roomId })
     : paths.C03;
-  const entryBackLabel = entryBackTo === paths.C03 ? '상담 내역으로 돌아가기' : '상담방으로 돌아가기';
+  const entryBackLabel = entryBackTo === paths.C03 ? '문의로 돌아가기' : '상담방으로 돌아가기';
   const load = useCallback(async () => {
     const job = await submissionApi.getJob(jobId);
     if (!eventId || roomId !== job.roomId || !job.allowedActions.includes('SUBMIT_MATERIALS')) {
