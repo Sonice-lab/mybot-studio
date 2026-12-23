@@ -1,4 +1,4 @@
-import { useId, type RefObject } from 'react';
+import { useId, type ReactNode, type RefObject } from 'react';
 
 export function ReviewConfirmDialog({
   dialog,
@@ -9,7 +9,7 @@ export function ReviewConfirmDialog({
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   title: string;
-  message: string;
+  message: ReactNode;
   confirmLabel: string;
   onConfirm: () => void;
 }) {

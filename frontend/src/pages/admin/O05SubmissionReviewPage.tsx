@@ -12,7 +12,6 @@ import { TestQuestionEditor } from '../../features/knowledge/TestQuestionEditor'
 import {
   jobDetailApi,
   type AdminJobDetail,
-  type SubmissionView,
 } from '../../features/production/jobDetailApi';
 import {
   CUSTOMER_MIN,
@@ -21,7 +20,6 @@ import {
   hasAction,
   isOtherAdmin,
   showQuoteBlockedNotice,
-  summarizeQuestions,
 } from '../../features/production/jobDetailFormat';
 import { RevisionRequestForm } from '../../features/production/RevisionRequestForm';
 import { ReviewConfirmDialog } from '../../features/production/ReviewConfirmDialog';
@@ -41,32 +39,21 @@ const reviewTabs = [
   { key: 'history', label: '제출 이력' },
 ] as const;
 
-function QuoteBlockedGuide({ submission }: { submission: SubmissionView | null }) {
-  const summary = submission ? summarizeQuestions(submission.testQuestions) : null;
+function QuoteBlockedGuide() {
   return (
     <div className="o05-note" role="note">
       <p>
-        견적 등록은 활성 고객 질문 {CUSTOMER_MIN}개 이상, 모든 활성 고객 질문의
-        기대 페이지 설정, 활성 범위 외 질문 정확히 {OUTSIDE_EXACT}개(기대 페이지
-        없음)가 충족된 경우에만 가능합니다.
+        견적 등록을 진행하려면 아래 테스트 질문 등록 기준을 충족해야 합니다.
       </p>
-      {summary && (
-        <ul className="o05-plain-list">
-          <li>
-            활성 고객 질문 {summary.customerCount}개 (기준 {CUSTOMER_MIN}개 이상)
-          </li>
-          <li>
-            기대 페이지 설정 {summary.customerWithPages}/{summary.customerCount}
-          </li>
-          <li>
-            활성 범위 외 질문 {summary.outsideCount}개 (기준 {OUTSIDE_EXACT}개,
-            기대 페이지 설정 {summary.outsideWithPages}개)
-          </li>
-        </ul>
-      )}
+      <p>테스트 질문 등록 기준</p>
+      <ul className="o05-plain-list">
+        <li>활성화된 고객 질문 {CUSTOMER_MIN}개 이상</li>
+        <li>고객 질문에 대한 기대 페이지 등록</li>
+        <li>활성화된 범위 외 질문 {OUTSIDE_EXACT}개</li>
+      </ul>
       <p className="o05-muted">
-        질문 기준을 충족했는데도 견적 등록이 열리지 않으면 작업 상세(O03)에서
-        기존 견적·결제 상태를 확인해 주세요.
+        테스트 질문 기준 충족 시에도 견적 등록이 불가능하다면 작업 상세에서 기존
+        견적 및 결제 상태를 확인해주세요
       </p>
     </div>
   );
@@ -84,14 +71,14 @@ function ReviewView({ jobId }: { jobId: string }) {
       <header className="o05-header">
         <h1>제출 자료 검토</h1>
         <div className="o05-links">
+          <Link className="button" to={generatePath(paths.O03, { jobId })}>
+            작업 상세
+          </Link>
           {state.status === 'ready' && (
             <Link className="button button--primary" to={generatePath(paths.O04, { roomId: state.data.roomId })}>
               상담방으로 이동
             </Link>
           )}
-          <Link className="button" to={generatePath(paths.O03, { jobId })}>
-            작업 상세
-          </Link>
         </div>
       </header>
 
@@ -253,7 +240,7 @@ function ReadyBody({
           hidden={activeTab !== 'decision'}
         >
           {showQuoteBlockedNotice(actions) && (
-            <QuoteBlockedGuide submission={job.latestSubmission} />
+            <QuoteBlockedGuide />
           )}
 
           {canRevision && (

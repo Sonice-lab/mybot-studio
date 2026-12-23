@@ -1,14 +1,14 @@
 // O07 자동 테스트: 3기준 결과표 + 질문별 판정 + 실행 이력 + "재테스트" (API-05-03·04·06)
 // 구분해서 보여 줌: 테스트 실행 실패(검색 오류 등) / 품질 미통과 / 통과 (화면 설계 O07)
 // 질문 문구는 작업 상세의 테스트 질문에서 id로 찾아 붙임 (결과 응답에는 id만 있음)
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ApiError } from '../../shared/api/ApiError';
 import { useLoad } from '../../shared/hooks/useLoad';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
-import { formatDateTime } from '../token/ledgerFormat';
+import { formatDateTime } from '../production/jobDetailFormat';
 import { knowledgeApi } from './knowledgeApi';
 import {
   canRetest,
@@ -33,7 +33,18 @@ export function TestRunSection({ job, runs, onChanged }: Props) {
   const [error, setError] = useState<string | null>(null);
   // 사용자가 이력에서 고른 실행. 없으면 가장 최근 실행
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
   const selected = runs.find((run) => run.id === pickedId) ?? runs[0] ?? null;
+
+  function selectResult(runId: string) {
+    setPickedId(runId);
+    const heading = resultHeading.current;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }
 
   const retest = async () => {
     setPending(true);
@@ -55,7 +66,11 @@ export function TestRunSection({ job, runs, onChanged }: Props) {
 
   return (
     <article className="bot-card">
-      <h2>자동 테스트</h2>
+      {selected && (
+        <h3 ref={resultHeading} className="o07-test-result-heading" tabIndex={-1}>
+          {runs.length - runs.indexOf(selected)}차 테스트
+        </h3>
+      )}
 
       {runs.length === 0 ? (
         <EmptyView message="아직 자동 테스트 결과가 없습니다. 자료 생성이 끝나면 자동으로 실행됩니다." />
@@ -99,6 +114,7 @@ export function TestRunSection({ job, runs, onChanged }: Props) {
               <caption className="kn-sr-only">자동 테스트 실행 이력</caption>
               <thead>
                 <tr>
+                  <th scope="col">차수</th>
                   <th scope="col">실행 시각</th>
                   <th scope="col">상태</th>
                   <th scope="col">결과</th>
@@ -108,8 +124,9 @@ export function TestRunSection({ job, runs, onChanged }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {runs.map((run) => (
+                {runs.map((run, index) => (
                   <tr key={run.id}>
+                    <td>{runs.length - index}차</td>
                     <td>{formatDateTime(run.createdAt)}</td>
                     <td>{runStatusLabel(run.status)}</td>
                     <td>
@@ -121,7 +138,7 @@ export function TestRunSection({ job, runs, onChanged }: Props) {
                         className="button"
                         aria-pressed={selected?.id === run.id}
                         disabled={selected?.id === run.id}
-                        onClick={() => setPickedId(run.id)}
+                        onClick={() => selectResult(run.id)}
                       >
                         {selected?.id === run.id ? '보는 중' : '결과 보기'}
                       </button>
@@ -171,7 +188,7 @@ function RunDetail({
       known: graded && run.searchPassRate !== null,
     },
     {
-      name: '범위 밖 질문 거절',
+      name: '범위 외 질문 거절',
       rule: '2개 모두 거절',
       value:
         run.outOfScopePassed === null
@@ -196,9 +213,9 @@ function RunDetail({
   return (
     <>
       <p>
-        <strong>종합:</strong> <Verdict run={run} />{' '}
+        <strong>종합 결과:</strong> <Verdict run={run} />{' '}
         <span className="bot-muted">
-          (실행 {formatDateTime(run.createdAt)} · 자료 버전 #{run.versionId})
+          · 실행 시각: {formatDateTime(run.createdAt)} (v{run.versionId})
         </span>
       </p>
       {run.status === 'FAILED' && (
@@ -218,9 +235,9 @@ function RunDetail({
           <caption className="kn-sr-only">합격 기준 3가지 결과</caption>
           <thead>
             <tr>
-              <th scope="col">기준</th>
-              <th scope="col">합격선</th>
-              <th scope="col">이번 결과</th>
+              <th scope="col">테스트 항목</th>
+              <th scope="col">통과 기준</th>
+              <th scope="col">결과</th>
               <th scope="col">판정</th>
             </tr>
           </thead>
@@ -270,17 +287,17 @@ function ResultTable({
 
   return (
     <>
-      <h3>질문별 판정</h3>
-      <div className="kn-table-wrap">
+      <h3 id="o07-question-test-heading" className="o07-question-test-heading">질문별 테스트</h3>
+      <div className="kn-table-wrap o07-question-test-scroll" tabIndex={0} role="region" aria-labelledby="o07-question-test-heading">
         <table className="kn-table">
-          <caption className="kn-sr-only">질문별 판정과 근거 페이지</caption>
+          <caption className="kn-sr-only">질문별 테스트 결과와 근거 페이지</caption>
           <thead>
             <tr>
               <th scope="col">질문</th>
               <th scope="col">종류</th>
               <th scope="col">기대 페이지</th>
               <th scope="col">찾은 근거 페이지</th>
-              <th scope="col">판정</th>
+              <th scope="col">테스트 결과</th>
             </tr>
           </thead>
           <tbody>
@@ -292,16 +309,17 @@ function ResultTable({
                     {question?.text ?? `질문 #${r.questionId}`}
                   </td>
                   <td className="kn-nowrap">
-                    {question?.kind === 'OUTSIDE' ? '범위 밖' : '고객'}
+                    {question?.kind === 'OUTSIDE' ? '범위 외' : '고객'}
                   </td>
                   <td className="kn-nowrap">{pagesText(r.expectedPages)}</td>
                   <td className="kn-nowrap">{pagesText(r.matchedPages)}</td>
                   <td className="kn-verdict">
-                    <StatusTag tone={r.passed ? 'on' : 'warn'}>
-                      {r.passed ? '통과' : '불통과'}
-                    </StatusTag>
-                    <br />
-                    <span className="bot-muted">{r.reason}</span>
+                    <div className="o07-verdict-detail">
+                      <StatusTag tone={r.passed ? 'on' : 'warn'}>
+                        {r.passed ? '통과' : '실패'}
+                      </StatusTag>
+                      <span className="bot-muted">{r.reason}</span>
+                    </div>
                   </td>
                 </tr>
               );

@@ -5,7 +5,6 @@ import { EMPTY_TOKEN_CODE, requestPgPayment } from '../payment/pgPayment';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { formatAmount, formatDateTime, orderStatusLabel } from './jobDetailFormat';
 import {
-  agreeQuote,
   confirmPaymentOrder,
   createQuoteOrder,
   getPaymentOrder,
@@ -13,7 +12,6 @@ import {
   type OrderView,
 } from './productionPaymentApi';
 import {
-  AGREED_MESSAGE,
   CHECKING_MESSAGE,
   PG_CANCELED_MESSAGE,
   PG_FAILED_MESSAGE,
@@ -26,7 +24,7 @@ import {
   type PageNotice,
 } from './productionPaymentFormat';
 
-type Running = 'agree' | 'pay' | 'continue' | 'check';
+type Running = 'pay' | 'continue' | 'check';
 
 interface QuotePaymentActionsProps {
   job: CustomerJobDetail;
@@ -40,14 +38,22 @@ function PendingOrderSummary({ job }: { job: CustomerJobDetail }) {
   if (!order) return null;
   return (
     <dl className="c06-details">
-      <dt>주문 번호</dt>
-      <dd>#{order.id}</dd>
-      <dt>주문 상태</dt>
-      <dd>{orderStatusLabel(order.status)}</dd>
-      <dt>결제 금액</dt>
-      <dd>{formatAmount(order.amount, order.currency)}</dd>
-      <dt>주문 만료일시</dt>
-      <dd>{formatDateTime(order.expiresAt)}</dd>
+      <div>
+        <dt>주문 번호</dt>
+        <dd>#{order.id}</dd>
+      </div>
+      <div>
+        <dt>주문 상태</dt>
+        <dd>{orderStatusLabel(order.status)}</dd>
+      </div>
+      <div>
+        <dt>결제 금액</dt>
+        <dd>{formatAmount(order.amount, order.currency)}</dd>
+      </div>
+      <div>
+        <dt>주문 만료 일시</dt>
+        <dd>{formatDateTime(order.expiresAt)}</dd>
+      </div>
     </dl>
   );
 }
@@ -60,14 +66,14 @@ export function QuotePaymentActions({
   onPaid,
 }: QuotePaymentActionsProps) {
   const [running, setRunning] = useState<Running | null>(null);
-  const [checked, setChecked] = useState(false);
 
   const quote = job.latestQuote;
   const pendingOrder = job.pendingOrder;
-  const canAgree =
+  const needsAgreement =
     quote !== null && hasCustomerPaymentAction(job.allowedActions, 'AGREE_QUOTE');
   const canCreate =
     quote !== null &&
+    !needsAgreement &&
     hasCustomerPaymentAction(job.allowedActions, 'CREATE_PAYMENT_ORDER');
   const canContinue =
     pendingOrder !== null &&
@@ -123,22 +129,13 @@ export function QuotePaymentActions({
     try {
       await task();
     } catch (error) {
-      const result = toPaymentActionError(error, kind !== 'agree');
+      const result = toPaymentActionError(error, true);
       onNotice({ kind: 'alert', text: result.message });
       if (result.refreshJob) onRefresh(result.refreshQuotes);
     } finally {
       setRunning(null);
     }
   };
-
-  const agree = () =>
-    run('agree', async () => {
-      if (!quote) return;
-      await agreeQuote(quote.id);
-      setChecked(false);
-      onNotice({ kind: 'status', text: AGREED_MESSAGE });
-      onRefresh(true);
-    });
 
   const createAndPay = () =>
     run('pay', async () => {
@@ -171,7 +168,23 @@ export function QuotePaymentActions({
   const busy = running !== null;
   const roomPath = generatePath(paths.C04, { roomId: job.roomId });
 
-  if (!canAgree && !canCreate && !canContinue && !canCheck) {
+  if (needsAgreement && !canContinue && !canCheck) {
+    return (
+      <section className="c06-card" aria-labelledby="c06-action-title">
+        <h2 id="c06-action-title">결제</h2>
+        <div className="c06-action">
+          <p className="c06-note c06-agreement-required" role="status">
+            아직 견적에 동의하지 않았습니다. 상담방으로 돌아가 견적 동의를 진행해 주세요.
+          </p>
+          <button type="button" className="button c06-primary" disabled>
+            결제하기
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!canCreate && !canContinue && !canCheck) {
     if (!quote && !pendingOrder) return null;
     if (job.displayStatus === '견적 만료') {
       return (
@@ -191,15 +204,15 @@ export function QuotePaymentActions({
       <section className="c06-card" aria-labelledby="c06-action-title">
         <h2 id="c06-action-title">진행 상태</h2>
         <p className="c06-note" role="status">
-          현재 상태({job.displayStatus})에서는 추가 견적 동의나 결제를 진행할 수
+          현재 상태({job.displayStatus})에서는 결제를 진행할 수
           없습니다.
         </p>
         <div className="c06-links">
-          <Link className="button c06-link" to={roomPath}>
-            상담방으로 돌아가기
-          </Link>
           <Link className="button c06-link" to={paths.C11}>
             결제 및 환불 내역
+          </Link>
+          <Link className="button c06-link" to={roomPath}>
+            상담방으로 돌아가기
           </Link>
         </div>
       </section>
@@ -208,38 +221,13 @@ export function QuotePaymentActions({
 
   return (
     <section className="c06-card" aria-labelledby="c06-action-title">
-      <h2 id="c06-action-title">견적 동의 및 결제</h2>
-
-      {canAgree && (
-        <div className="c06-action">
-          <label className="c06-check">
-            <input
-              type="checkbox"
-              checked={checked}
-              disabled={busy}
-              onChange={(event) => setChecked(event.target.checked)}
-            />
-            견적 금액과 산정 사유를 확인했으며 이에 동의합니다.
-          </label>
-          <SubmitButton
-            type="button"
-            className="button c06-primary"
-            pending={running === 'agree'}
-            pendingText="동의 처리 중…"
-            disabled={!checked || busy}
-            onClick={() => void agree()}
-          >
-            견적 동의하기
-          </SubmitButton>
-        </div>
-      )}
+      <h2 id="c06-action-title">결제</h2>
 
       {canCreate && (
         <div className="c06-action">
           <p className="c06-note">
-            결제하기를 누르면 결제 주문이 만들어지며 주문 유효시간은 30분입니다.
-            서버에서 결제가 확정되기 전에는 완료 처리되지 않습니다. 결제 수단
-            정보는 결제창에서 입력합니다.
+            결제하기를 누르면 결제창으로 이동합니다. <strong>결제 유효 기한은 30분</strong>이며,
+            서버에서 결제가 확정되기 전에는 완료 처리가 되지 않습니다.
           </p>
           <SubmitButton
             type="button"

@@ -23,16 +23,27 @@ export function QuoteSummaryCard({ quote }: { quote: QuoteView | null }) {
   return (
     <section className="c06-card" aria-labelledby="c06-quote-title">
       <h2 id="c06-quote-title">현재 견적</h2>
-      <p className="c06-amount">{formatAmount(quote.amount, quote.currency)}</p>
       <dl className="c06-details">
-        <dt>상태</dt>
-        <dd>{quoteStatusLabel(quote.status)}</dd>
-        <dt>산정 사유</dt>
-        <dd className="c06-reason">{textOrDash(quote.reason)}</dd>
-        <dt>견적 유효기간</dt>
-        <dd>{formatDateTime(quote.expiresAt)}</dd>
-        <dt>동의일시</dt>
-        <dd>{formatDateTime(quote.agreedAt)}</dd>
+        <div>
+          <dt>견적 금액</dt>
+          <dd className="c06-amount">{formatAmount(quote.amount, quote.currency)}</dd>
+        </div>
+        <div>
+          <dt>상태</dt>
+          <dd>{quoteStatusLabel(quote.status)}</dd>
+        </div>
+        <div>
+          <dt>견적 유효 기한</dt>
+          <dd>{formatDateTime(quote.expiresAt)}</dd>
+        </div>
+        <div>
+          <dt>동의 일시</dt>
+          <dd>{formatDateTime(quote.agreedAt)}</dd>
+        </div>
+        <div className="c06-details-wide">
+          <dt>산정 사유</dt>
+          <dd className="c06-reason">{textOrDash(quote.reason)}</dd>
+        </div>
       </dl>
     </section>
   );

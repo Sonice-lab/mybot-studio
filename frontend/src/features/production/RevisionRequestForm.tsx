@@ -106,8 +106,11 @@ export function RevisionRequestForm({
   return (
     <form className="o05-form" onSubmit={confirm} noValidate>
       <label htmlFor="o05-reason">
-        보완 사유 (고객에게 안내됩니다. 최대 {REASON_MAX}자)
+        보완 사유
       </label>
+      <p id="o05-reason-help" className="o05-muted o05-reason-help">
+        보완 사유는 고객에게 안내됩니다.
+      </p>
       <textarea
         id="o05-reason"
         className="o05-input"
@@ -117,14 +120,19 @@ export function RevisionRequestForm({
         value={reason}
         disabled={pending}
         aria-invalid={reasonError !== null}
-        aria-describedby={reasonError ? 'o05-reason-error' : undefined}
+        aria-describedby={reasonError ? 'o05-reason-help o05-reason-error' : 'o05-reason-help'}
         onChange={(event) => setReason(event.target.value)}
       />
-      {reasonError && (
-        <p id="o05-reason-error" className="o05-error" role="alert">
-          {reasonError}
+      <div className="o05-reason-footer">
+        {reasonError && (
+          <p id="o05-reason-error" className="o05-error" role="alert">
+            {reasonError}
+          </p>
+        )}
+        <p className="o05-muted o05-reason-count">
+          ({reason.length}/{REASON_MAX}자)
         </p>
-      )}
+      </div>
       {error && (
         <p className="o05-error" role="alert">
           {error} {notFound && <Link to={paths.O02}>제작 목록으로 이동</Link>}

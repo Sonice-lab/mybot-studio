@@ -1,9 +1,11 @@
 // O07 생성·자동 테스트·검수 (#103, F-GEN-005~008·010, API-05-01~05-08)
 // 생성 이력·다시 생성, 3기준 결과표·질문별 판정·재테스트, 검수 채팅·최종 승인
 // 생성·테스트가 도는 동안에는 4초마다 조용히 다시 불러옴 (끝나면 멈춤)
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { generatePath, Link, useParams } from 'react-router';
 import { paths } from '../../app/router/paths';
+import { useAuth } from '../../app/providers/useAuth';
+import { assigneeText } from '../../features/production/jobDetailFormat';
 import { useLoad } from '../../shared/hooks/useLoad';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
@@ -16,23 +18,47 @@ import {
 } from '../../features/knowledge/knowledgeFormat';
 import { StatusTag } from '../../features/knowledge/StatusTag';
 import { TestRunSection } from '../../features/knowledge/TestRunSection';
+import type { TestRun } from '../../features/knowledge/types';
 import '../../features/chatbot/chatbot.css';
 import '../../features/knowledge/knowledge.css';
+import './O07GenerationPage.css';
 
 const POLL_INTERVAL_MS = 4000;
+const managementTabs = [
+  { key: 'test', label: '자동 테스트' },
+  { key: 'inspection', label: '검수 및 승인' },
+] as const;
+
+async function listAllTestRuns(jobId: string): Promise<TestRun[]> {
+  const runs: TestRun[] = [];
+  const seenCursors = new Set<string>();
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await knowledgeApi.listTestRuns(jobId, cursor);
+    runs.push(...page.items);
+    if (!page.nextCursor) return runs;
+    if (seenCursors.has(page.nextCursor)) {
+      throw new Error('Test run cursor did not advance');
+    }
+    seenCursors.add(page.nextCursor);
+    cursor = page.nextCursor;
+  }
+}
 
 export function O07GenerationPage() {
   const { jobId = '' } = useParams();
+  const { me } = useAuth();
+  const [activeTab, setActiveTab] = useState<(typeof managementTabs)[number]['key']>('test');
   const load = useCallback(async () => {
     const [job, generationRuns, testRuns] = await Promise.all([
       knowledgeApi.getJob(jobId),
       knowledgeApi.listGenerationRuns(jobId),
-      knowledgeApi.listTestRuns(jobId),
+      listAllTestRuns(jobId),
     ]);
     return {
       job,
       generationRuns: generationRuns.items,
-      testRuns: testRuns.items,
+      testRuns,
     };
   }, [jobId]);
   const { state, reload, refresh } = useLoad(
@@ -54,12 +80,22 @@ export function O07GenerationPage() {
   }, [polling, refresh]);
 
   return (
-    <section className="bot-page kn-page">
-      <p>
-        <Link to={generatePath(paths.O03, { jobId })}>← 작업 상세</Link>
-      </p>
-      <header className="bot-page__header">
-        <h1>생성·자동 테스트·검수</h1>
+    <section className="bot-page kn-page o07-page">
+      <header className="o07-header">
+        <h1>생성 관리</h1>
+        <div className="o07-header-actions">
+          <Link className="button o07-back" to={generatePath(paths.O03, { jobId })}>
+            작업 상세
+          </Link>
+          {state.status === 'ready' && (
+            <Link
+              className="button button--primary o07-room-link"
+              to={generatePath(paths.O04, { roomId: state.data.job.roomId })}
+            >
+              상담방으로 이동
+            </Link>
+          )}
+        </div>
       </header>
 
       {state.status === 'loading' && <LoadingView />}
@@ -75,29 +111,74 @@ export function O07GenerationPage() {
       )}
       {state.status === 'ready' && (
         <>
-          <p>
-            현재 작업 상태:{' '}
-            <StatusTag tone={jobStatusTag(state.data.job).tone}>
-              {jobStatusTag(state.data.job).label}
-            </StatusTag>
+          <dl className="o07-summary">
+            <div>
+              <dt>작업</dt>
+              <dd>#{state.data.job.id}</dd>
+            </div>
+            <div>
+              <dt>상태</dt>
+              <dd>
+                <StatusTag tone={jobStatusTag(state.data.job).tone}>
+                  {jobStatusTag(state.data.job).label}
+                </StatusTag>
+              </dd>
+            </div>
+            <div>
+              <dt>담당 운영자</dt>
+              <dd>{assigneeText(state.data.job.assignedAdminId, me?.id)}</dd>
+            </div>
             {polling && (
-              <span className="bot-muted" role="status">
-                {' '}
-                진행 중 · 자동으로 새로고침합니다
-              </span>
+              <div className="o07-polling">
+                <dt>진행 안내</dt>
+                <dd role="status">진행 중 · 자동으로 새로고침합니다</dd>
+              </div>
             )}
-          </p>
+          </dl>
           <GenerationRunsSection
             job={state.data.job}
             runs={state.data.generationRuns}
             onChanged={refresh}
           />
-          <TestRunSection
-            job={state.data.job}
-            runs={state.data.testRuns}
-            onChanged={refresh}
-          />
-          <InspectionSection job={state.data.job} onChanged={refresh} />
+          <section className="bot-card o07-tabs-card">
+            <div className="o07-tabs" role="tablist" aria-label="테스트 및 검수">
+              {managementTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  id={`o07-tab-${tab.key}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.key}
+                  aria-controls={`o07-panel-${tab.key}`}
+                  tabIndex={activeTab === tab.key ? 0 : -1}
+                  onClick={() => setActiveTab(tab.key)}
+                  onKeyDown={(event) => {
+                    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                    event.preventDefault();
+                    const nextTab = event.key === 'Home' ? 'test'
+                      : event.key === 'End' ? 'inspection'
+                      : tab.key === 'test' ? 'inspection' : 'test';
+                    setActiveTab(nextTab);
+                    document.getElementById(`o07-tab-${nextTab}`)?.focus();
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div id="o07-panel-test" className="o07-tab-panel" role="tabpanel"
+              aria-labelledby="o07-tab-test" hidden={activeTab !== 'test'}>
+              <TestRunSection
+                job={state.data.job}
+                runs={state.data.testRuns}
+                onChanged={refresh}
+              />
+            </div>
+            <div id="o07-panel-inspection" className="o07-tab-panel" role="tabpanel"
+              aria-labelledby="o07-tab-inspection" hidden={activeTab !== 'inspection'}>
+              <InspectionSection job={state.data.job} onChanged={refresh} />
+            </div>
+          </section>
         </>
       )}
     </section>
