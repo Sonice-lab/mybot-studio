@@ -36,6 +36,8 @@ const eventLabels: Record<string, string> = {
   SUBMISSION_RECEIVED: '자료 제출 완료',
   REVISION_REQUESTED: '자료 보완 요청',
   JOB_CANCELED: '제작 신청 취소',
+  JOB_IMPOSSIBLE: '제작 불가 판정',
+  JOB_IMPOSSIBLE_WITHDRAWN: '제작 불가 판정 철회',
   QUOTE_REGISTERED: '견적 등록',
   QUOTE_AGREED: '견적 동의',
   QUOTE_EXPIRED: '견적 만료',

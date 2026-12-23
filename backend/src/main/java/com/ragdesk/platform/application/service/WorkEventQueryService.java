@@ -32,6 +32,8 @@ public class WorkEventQueryService {
         "SUBMISSION_RECEIVED",
         REVISION_REQUESTED,
         "JOB_CANCELED",
+        "JOB_IMPOSSIBLE",
+        "JOB_IMPOSSIBLE_WITHDRAWN",
         "QUOTE_REGISTERED",
         "QUOTE_AGREED",
         "QUOTE_EXPIRED",

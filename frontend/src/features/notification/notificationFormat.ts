@@ -18,6 +18,7 @@ const TITLES: Record<string, string> = {
   TOKEN_LOW: '토큰 부족',
   TOKEN_EMPTY: '토큰 소진',
   REFUND_RESULT: '환불 결과',
+  PRODUCTION_IMPOSSIBLE: '제작 불가 안내',
 };
 
 export function notificationTitle(type: string): string {
