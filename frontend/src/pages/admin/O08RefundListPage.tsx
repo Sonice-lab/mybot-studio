@@ -1,9 +1,10 @@
 // O08 환불 목록 (#31, F-REF-002, API-07-02)
 // 상태·유형 필터는 주소(?status=&kind=)에 둠 → 대시보드 "환불 대기" 카드 링크로 바로 들어올 수 있음
 // 필터가 바뀌면 커서 없이 첫 페이지부터 (API 2장 "필터 변경 시 cursor 초기화")
-// 스타일: 공통 화면 모양(shared/ui/screen.css). 좁은 화면에서는 표를 가로로 넘겨 봄
-import { useEffect, useRef, useState } from 'react';
-import { generatePath, Link, useSearchParams } from 'react-router';
+// 표의 줄을 누르면 상세(O09)로 이동. 키보드·새 탭은 요청 번호 링크로
+// 스타일: 공통 화면 모양(shared/ui/screen.css) + 이 화면의 배치(O08RefundListPage.css). 좁은 화면에서는 표를 가로로 넘겨 봄
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { generatePath, Link, useNavigate, useSearchParams } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
@@ -19,6 +20,7 @@ import {
   statusLabel,
 } from '../../features/refund/refundFormat';
 import '../../shared/ui/screen.css';
+import './O08RefundListPage.css';
 import type { RefundView } from '../../features/refund/types';
 
 type PageState =
@@ -52,6 +54,7 @@ function shorten(text: string): string {
 }
 
 export function O08RefundListPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const status = knownOrNull(searchParams.get('status'), STATUS_LABELS);
   const kind = knownOrNull(searchParams.get('kind'), KIND_LABELS);
@@ -131,13 +134,23 @@ export function O08RefundListPage() {
     }
   };
 
+  // 링크를 누른 경우는 링크가 처리하고, 글자를 끌어 선택한 경우는 이동하지 않음
+  const openDetail = (
+    event: MouseEvent<HTMLTableRowElement>,
+    detailPath: string,
+  ) => {
+    if ((event.target as HTMLElement).closest('a')) return;
+    if (window.getSelection()?.toString()) return;
+    navigate(detailPath);
+  };
+
   return (
     <section className="screen">
       <header className="screen__header">
-        <h1>환불</h1>
+        <h1>환불 요청 목록</h1>
       </header>
 
-      <div className="screen-card screen__actions">
+      <div className="screen-card o08__filters">
         <div className="screen-field">
           <label htmlFor="o08-status">상태</label>
           <select
@@ -183,37 +196,49 @@ export function O08RefundListPage() {
               <table className="screen-table screen-table--wide">
                 <thead>
                   <tr>
-                    <th scope="col">신청일</th>
-                    <th scope="col">유형</th>
-                    <th scope="col">상태</th>
-                    <th scope="col">신청 사유</th>
+                    <th scope="col">요청 ID</th>
+                    <th scope="col">환불 유형</th>
                     <th scope="col" className="screen-num">
-                      예상 금액
+                      예상 환불액
                     </th>
+                    <th scope="col">상태</th>
                     <th scope="col">결제 건</th>
-                    <th scope="col">상세</th>
+                    <th scope="col">신청일</th>
+                    <th scope="col">신청 사유</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {state.items.map((refund) => (
-                    <tr key={refund.id}>
-                      <td>{formatDateTime(refund.requestedAt)}</td>
-                      <td>{kindLabel(refund.kind)}</td>
-                      <td>{statusLabel(refund.status)}</td>
-                      <td title={refund.reason}>{shorten(refund.reason)}</td>
-                      <td className="screen-num">
-                        {formatWon(refund.estimatedAmount)}
-                      </td>
-                      <td>{refund.items.length}건</td>
-                      <td>
-                        <Link
-                          to={generatePath(paths.O09, { refundId: refund.id })}
-                        >
-                          상세
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
+                  {state.items.map((refund) => {
+                    const detailPath = generatePath(paths.O09, {
+                      refundId: refund.id,
+                    });
+                    return (
+                      <tr
+                        key={refund.id}
+                        className="o08__row"
+                        onClick={(event) => openDetail(event, detailPath)}
+                      >
+                        <td>
+                          <Link
+                            to={detailPath}
+                            aria-label={`환불 요청 ${refund.id} 상세`}
+                          >
+                            #{refund.id}
+                          </Link>
+                        </td>
+                        <td>{kindLabel(refund.kind)}</td>
+                        <td className="screen-num">
+                          <strong>{formatWon(refund.estimatedAmount)}</strong>
+                        </td>
+                        <td>{statusLabel(refund.status)}</td>
+                        <td>{refund.items.length}건</td>
+                        <td>{formatDateTime(refund.requestedAt)}</td>
+                        <td className="o08__reason" title={refund.reason}>
+                          {shorten(refund.reason)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
