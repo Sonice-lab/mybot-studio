@@ -45,7 +45,7 @@ body,
   white-space: nowrap;
 }
 
-/* 로봇 아바타 자리 (일러스트가 생기면 이미지로 교체) */
+/* 챗봇 아바타: 연한 원 안에 로고 이미지 */
 .rw-avatar {
   flex: none;
   display: grid;
@@ -54,8 +54,12 @@ body,
   height: 32px;
   border-radius: 50%;
   background: var(--color-primary-soft);
-  font-size: 18px;
-  line-height: 1;
+}
+
+.rw-avatar img {
+  display: block;
+  width: 24px;
+  height: 24px;
 }
 
 .rw-messages {

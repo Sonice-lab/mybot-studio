@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
+import { BotAvatar } from '../components/BotAvatar';
 import { MessageList } from '../components/MessageList';
 import { QuestionForm, type QuestionFormHandle } from '../components/QuestionForm';
 import { useWidgetChat } from '../hooks/useWidgetChat';
@@ -80,9 +81,7 @@ export function WidgetFrame({ publicId }: { publicId: string }) {
   return (
     <div className="rw-frame" style={accent ? ({ '--rw-accent': accent } as CSSProperties) : undefined}>
       <header className="rw-header">
-        <span className="rw-avatar" aria-hidden="true">
-          🤖
-        </span>
+        <BotAvatar />
         <h1 className="rw-title">{title}</h1>
         <button type="button" className="rw-new" onClick={startNew} disabled={sending || messages.length === 0}>
           새 대화

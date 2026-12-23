@@ -1,0 +1,47 @@
+/* O01 대시보드 배치. 카드·표 모양과 색은 shared/ui/screen.css를 그대로 씀 */
+.o01__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o01__card {
+  text-decoration: none;
+}
+
+.o01__card:hover {
+  border-color: var(--color-primary);
+}
+
+.o01__count {
+  margin-right: 4px;
+  font-size: 28px;
+}
+
+.o01__recent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.o01__recent-head h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--color-text);
+}
+
+.o01__table td,
+.o01__table th {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .o01__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

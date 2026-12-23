@@ -1,6 +1,6 @@
 // C16 회원정보 및 탈퇴 (#70, F-ACC-005·006, API-02-07·08). 탈퇴 신청(API-02-09)은 준비 중
 // 바뀐 칸만 보냄 → 저장 후 /me 다시 조회 (헤더의 이름도 바로 바뀜)
-// 스타일: 공통 화면 모양(shared/ui/screen.css)
+// 스타일: 공통 화면 모양(shared/ui/screen.css) + 이 화면의 배치(C16MyPage.css)
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../../app/providers/useAuth';
 import { apiClient } from '../../shared/api/apiClient';
@@ -9,6 +9,7 @@ import type { MemberView } from '../../shared/types/member';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { WithdrawalSection } from '../../features/account/WithdrawalSection';
 import '../../shared/ui/screen.css';
+import './C16MyPage.css';
 
 type FieldName = 'email' | 'name' | 'phone';
 type Values = Record<FieldName, string>;
@@ -26,6 +27,13 @@ interface FieldInfo {
 // 길이 상한은 서버 검증(ProfileUpdateRequest)과 같음
 const FIELDS: FieldInfo[] = [
   {
+    name: 'email',
+    label: '연락받을 이메일',
+    type: 'email',
+    maxLength: 254,
+    autoComplete: 'email',
+  },
+  {
     name: 'name',
     label: '이름',
     type: 'text',
@@ -39,13 +47,6 @@ const FIELDS: FieldInfo[] = [
     maxLength: 32,
     autoComplete: 'tel',
     hint: '예) 010-1234-5678',
-  },
-  {
-    name: 'email',
-    label: '연락받을 이메일',
-    type: 'email',
-    maxLength: 254,
-    autoComplete: 'email',
   },
 ];
 
@@ -121,7 +122,7 @@ export function C16MyPage() {
   };
 
   return (
-    <section className="screen">
+    <section className="screen c16">
       <header className="screen__header">
         <div>
           <h1>회원정보</h1>
@@ -135,7 +136,10 @@ export function C16MyPage() {
         </p>
       )}
 
-      <form className="screen-card" onSubmit={(event) => void submit(event)}>
+      <form
+        className="screen-card c16__form"
+        onSubmit={(event) => void submit(event)}
+      >
         {FIELDS.map((info) => {
           const error = fieldErrors[info.name];
           const hintId = `${info.name}-hint`;
@@ -145,7 +149,10 @@ export function C16MyPage() {
               .filter(Boolean)
               .join(' ') || undefined;
           return (
-            <div key={info.name} className="screen-field">
+            <div
+              key={info.name}
+              className={`screen-field c16__field--${info.name}`}
+            >
               <label htmlFor={info.name}>{info.label}</label>
               <input
                 id={info.name}
@@ -190,7 +197,7 @@ export function C16MyPage() {
             disabled={!hasChanges}
             pendingText="저장 중…"
           >
-            저장
+            정보 수정 저장
           </SubmitButton>
         </p>
       </form>

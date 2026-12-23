@@ -13,7 +13,7 @@ import { AppFooter } from '../../shared/ui/layouts/AppFooter';
 const CLIENT_MENU: MenuItem[] = [
   { label: '내 챗봇', to: paths.C01 },
   { label: '제작 신청', to: paths.C02 },
-  { label: '상담 내역', to: paths.C03 },
+  { label: '문의', to: paths.C03 },
   { label: '토큰 결제', to: paths.C10 },
   { label: '결제 및 환불', to: paths.C11 },
   { label: '회원정보', to: paths.C16 }, // C16 (1차는 수정만)
