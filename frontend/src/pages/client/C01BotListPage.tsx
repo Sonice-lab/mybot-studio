@@ -30,12 +30,18 @@ export function C01BotListPage() {
 
   return (
     <section className="bot-page">
-      <header className="bot-page__header">
-        <h1>내 챗봇 공방</h1>
-        <p className="bot-muted">
-          챗봇의 운영 상태와 토큰 잔액을 확인하고, 설치 코드를 복사할 수
-          있습니다.
-        </p>
+      <header className="bot-page__header bot-page__header--split">
+        <div>
+          <h1>내 챗봇 공방</h1>
+          <p className="bot-muted">
+            챗봇의 운영 상태와 토큰 잔액을 확인하고, 설치 코드를 복사할 수
+            있습니다.
+          </p>
+        </div>
+        {/* 진행 중인 최초 제작이 있으면 C02가 새로 만들지 않고 기존 상담방으로 보냄 */}
+        <Link className="button button--primary" to={paths.C02}>
+          + 새 챗봇 제작 신청
+        </Link>
       </header>
 
       {state.status === 'loading' && <LoadingView />}
@@ -53,16 +59,15 @@ function Ready({ bots, jobs }: { bots: BotView[]; jobs: JobSummary[] | null }) {
   return (
     <>
       {inProgress.map((job) => (
-        <div key={job.id} className="bot-notice" role="status">
-          <span className="bot-avatar" aria-hidden="true">
-            🛠️
-          </span>
+        <div
+          key={job.id}
+          className="bot-notice bot-notice--progress"
+          role="status"
+        >
+          <span className="bot-badge bot-badge--progress">제작 진행 중</span>
           <div>
-            <strong>챗봇을 만드는 중입니다</strong>
-            <p>
-              현재 단계: {job.displayStatus}. 진행 상황은 상담방에서 확인하고
-              자료를 제출할 수 있습니다.
-            </p>
+            <strong>현재 단계: {job.displayStatus}</strong>
+            <p>진행 상황은 상담방에서 확인하고 자료를 제출할 수 있습니다.</p>
           </div>
           <div className="bot-notice__actions">
             <Link
@@ -72,7 +77,7 @@ function Ready({ bots, jobs }: { bots: BotView[]; jobs: JobSummary[] | null }) {
               상담방으로 이동
             </Link>
             <Link className="button" to={paths.C03}>
-              상담 목록
+              문의 목록
             </Link>
           </div>
         </div>
@@ -85,7 +90,7 @@ function Ready({ bots, jobs }: { bots: BotView[]; jobs: JobSummary[] | null }) {
       )}
 
       {bots.length > 0 && (
-        <ul className="bot-grid">
+        <ul className="bot-grid bot-grid--cards">
           {bots.map((bot) => (
             <BotCard key={bot.id} initial={bot} />
           ))}
