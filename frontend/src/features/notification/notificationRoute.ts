@@ -30,6 +30,7 @@ const CLIENT_BY_TYPE: Record<string, Resolver> = {
   TOKEN_LOW: (id) => generatePath(paths.C09, { botId: id }),
   TOKEN_EMPTY: (id) => generatePath(paths.C09, { botId: id }),
   REFUND_RESULT: (id) => generatePath(paths.C12, { refundId: id }),
+  PRODUCTION_IMPOSSIBLE: () => paths.C03, // 상담방 번호를 얻지 못하면 상담 내역으로
 };
 
 // 대상 종류가 기대와 다르면 이동하지 않음 (예: 예전에 견적 ID로 저장된 QUOTE 알림은
@@ -50,6 +51,7 @@ const EXPECTED_RESOURCE: Record<string, string> = {
   TOKEN_LOW: 'BOT',
   TOKEN_EMPTY: 'BOT',
   REFUND_RESULT: 'REFUND_REQUEST',
+  PRODUCTION_IMPOSSIBLE: 'PRODUCTION_JOB',
 };
 
 export function notificationPath(
@@ -71,8 +73,12 @@ export function notificationPath(
   return resolve(item.resourceId);
 }
 
-// 고객의 자료 제출 요청·보완 요청 알림은 해당 상담방(C04)으로 이동 (대상은 작업 번호라 상담방 번호는 작업 조회로 얻음)
-const CLIENT_ROOM_TYPES = new Set(['SUBMISSION_REQUESTED', 'REVISION_REQUESTED']);
+// 고객의 자료 제출 요청·보완 요청·제작 불가 안내 알림은 해당 상담방(C04)으로 이동 (대상은 작업 번호라 상담방 번호는 작업 조회로 얻음)
+const CLIENT_ROOM_TYPES = new Set([
+  'SUBMISSION_REQUESTED',
+  'REVISION_REQUESTED',
+  'PRODUCTION_IMPOSSIBLE',
+]);
 
 export function roomLookupJobId(
   role: Role,

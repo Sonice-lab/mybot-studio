@@ -72,6 +72,14 @@ export const jobDetailApi = {
   requestRevision: (jobId: string, reason: string) =>
     apiClient.post<unknown>(`${jobPath(jobId)}/revision-request`, { reason }),
 
+  // API-05-09 제작 불가 판정 (#80): 작업 IMPOSSIBLE + 환불 요청 자동 등록, 성공 후 get으로 다시 조회
+  markImpossible: (jobId: string, reason: string) =>
+    apiClient.post<unknown>(`${jobPath(jobId)}/impossible`, { reason }),
+
+  // API-05-10 제작 불가 판정 철회 (#80): 환불(PG) 시작 전에만 가능
+  withdrawImpossible: (jobId: string, reason: string) =>
+    apiClient.post<unknown>(`${jobPath(jobId)}/impossible-withdrawal`, { reason }),
+
   // API-03-11
   cancel: (jobId: string, reason: string) =>
     apiClient.post<unknown>(`${jobPath(jobId)}/cancel`, { reason: reason || null }),
