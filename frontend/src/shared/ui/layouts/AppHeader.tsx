@@ -35,7 +35,7 @@ export function AppHeader({
   return (
     <header className="app-header">
       <Link to={homeTo} className="app-header__brand">
-        <img src="/mybot-logo-temp.png" alt="" className="app-header__logo" />
+        <img src="/mybot-logo.png" alt="" className="app-header__logo" />
         <span className="app-header__brand-text">
           <span className="app-header__brand-name">MyBot Studio</span>
           <span className="app-header__tagline">

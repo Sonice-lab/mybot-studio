@@ -60,7 +60,7 @@ function BlockerItem({ blocker }: { blocker: WithdrawalBlocker }) {
       return (
         <li>
           {target(blocker, '제작')}진행 중인 제작 업무가 있습니다.{' '}
-          <Link to={paths.C03}>상담 내역 보기</Link>
+          <Link to={paths.C03}>문의 보기</Link>
         </li>
       );
     case 'SETTLEMENT_PENDING':
