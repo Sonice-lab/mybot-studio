@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-// PG 실행 전 최초 환불의 예상 금액 중 충전 몫 (#69). 잠그지 않는 조회 → 화면 표시용, 실행 때 잠근 뒤 다시 계산
+// PG 실행 전 최초 환불의 예상 금액 중 충전 몫 (#69): 충전 결제마다 미환불액 전액. 잠그지 않는 조회 → 화면 표시용, 실행 때 잠근 뒤 다시 계산
 // hold: 예약 중이거나 환불 잠금인 묶음이 있어 지금은 실행을 건너뜀 (RefundExecutionTx.settlePaidTokens와 같은 조건)
 @Component
 public class InitialSettlementEstimator {
@@ -38,12 +38,8 @@ public class InitialSettlementEstimator {
 
         Map<Long, Estimate> result = new HashMap<>();
         for (LotSummary lot : paidLots) {
-            long amount = 0;
             PaymentAmount payment = amounts.get(lot.paymentId());
-            if (payment != null && lot.available() > 0) {
-                amount = PaidTokenSettlement.amount(payment.amount(), lot.available(), lot.initialQty(),
-                    payment.refundableAmount());
-            }
+            long amount = payment == null ? 0 : payment.refundableAmount(); // 사용한 토큰 포함 전액
             boolean hold = lot.reserved() > 0 || lot.refundLocked();
             result.merge(lot.botId(), new Estimate(amount, hold), Estimate::plus);
         }

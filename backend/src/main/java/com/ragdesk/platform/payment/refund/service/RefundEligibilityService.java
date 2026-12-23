@@ -66,14 +66,15 @@ public class RefundEligibilityService {
         if (!"INITIAL".equals(payment.jobKind())) {
             return new Eligibility(IneligibleReason.NOT_INITIAL_PRODUCTION);
         }
+        // 진행 중인 환불을 먼저 봄: 제작 불가 판정(#80)으로 자동 등록된 환불은 제작 완료 전이라도 "환불 진행 중"으로 안내
+        if (hasBlockingRequest) {
+            return new Eligibility(IneligibleReason.REFUND_REQUEST_BLOCKS_APPLICATION);
+        }
         if (!"COMPLETED".equals(payment.jobStatus())) {
             return new Eligibility(IneligibleReason.PRODUCTION_NOT_COMPLETED);
         }
         if (payment.refundedAmount() != 0) {
             return new Eligibility(IneligibleReason.PAYMENT_ALREADY_REFUNDED);
-        }
-        if (hasBlockingRequest) {
-            return new Eligibility(IneligibleReason.REFUND_REQUEST_BLOCKS_APPLICATION);
         }
         return new Eligibility(null);
     }

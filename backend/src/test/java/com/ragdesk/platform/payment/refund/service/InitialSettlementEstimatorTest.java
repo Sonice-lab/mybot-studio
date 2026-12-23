@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-// DB 없이 계산만 확인: 비례 내림, 미환불액 상한, 기본 토큰 제외, 보류 조건
+// DB 없이 계산만 확인: 충전 결제 미환불액 전액(사용분 포함), 기본 토큰 제외, 보류 조건
 class InitialSettlementEstimatorTest {
 
     private final TokenWalletQueryService wallet = mock(TokenWalletQueryService.class);
@@ -23,20 +23,32 @@ class InitialSettlementEstimatorTest {
     private final InitialSettlementEstimator estimator = new InitialSettlementEstimator(wallet, payments);
 
     @Test
-    void 남은_유료_토큰을_충전_건마다_비례해_내림하고_기본_토큰은_뺀다() {
+    void 충전_결제마다_사용한_토큰까지_전액을_더하고_기본_토큰은_뺀다() {
         given(wallet.findLotSummaries(List.of(7L))).willReturn(List.of(
-            paid(7L, 100L, 500, 350, 0, false),   // 10,000원 × 350/500 = 7,000원
-            paid(7L, 101L, 300, 100, 0, false),   // 9,999원 × 100/300 = 3,333원 (내림)
+            paid(7L, 100L, 500, 350, 0, false),   // 150개 사용해도 10,000원 전액
+            paid(7L, 101L, 300, 0, 0, false),     // 모두 써도 9,999원 전액
             new LotSummary(7L, 1L, TokenLotKind.BASIC, null, 100, 80, 0, 20, false)));
         given(payments.findAmounts(List.of(100L, 101L))).willReturn(Map.of(
             100L, new PaymentAmount(100L, 10_000L, 0L),
             101L, new PaymentAmount(101L, 9_999L, 0L)));
 
-        assertThat(estimator.estimate(List.of(7L))).containsEntry(7L, new Estimate(10_333L, false));
+        assertThat(estimator.estimate(List.of(7L))).containsEntry(7L, new Estimate(19_999L, false));
     }
 
     @Test
-    void 이미_일부_환불된_결제는_미환불액을_넘지_않는다() {
+    void 일반_환불이_끝난_충전_건은_0원으로_뺀다() {
+        given(wallet.findLotSummaries(List.of(7L))).willReturn(List.of(
+            paid(7L, 100L, 500, 0, 0, false),     // 일반 토큰 환불 완료: 회수되어 0개, 미환불액 0원
+            paid(7L, 101L, 500, 200, 0, false)));
+        given(payments.findAmounts(List.of(100L, 101L))).willReturn(Map.of(
+            100L, new PaymentAmount(100L, 10_000L, 10_000L),
+            101L, new PaymentAmount(101L, 10_000L, 0L)));
+
+        assertThat(estimator.estimate(List.of(7L))).containsEntry(7L, new Estimate(10_000L, false));
+    }
+
+    @Test
+    void 이미_일부_환불된_결제는_미환불액만_더한다() {
         given(wallet.findLotSummaries(List.of(7L))).willReturn(List.of(paid(7L, 100L, 500, 350, 0, false)));
         given(payments.findAmounts(List.of(100L)))
             .willReturn(Map.of(100L, new PaymentAmount(100L, 10_000L, 8_000L)));
@@ -50,7 +62,7 @@ class InitialSettlementEstimatorTest {
         given(payments.findAmounts(List.of(100L)))
             .willReturn(Map.of(100L, new PaymentAmount(100L, 10_000L, 0L)));
 
-        assertThat(estimator.estimate(List.of(7L))).containsEntry(7L, new Estimate(6_800L, true));
+        assertThat(estimator.estimate(List.of(7L))).containsEntry(7L, new Estimate(10_000L, true));
     }
 
     @Test
