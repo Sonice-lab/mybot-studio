@@ -183,6 +183,10 @@ class PaymentCompletionRaceIntegrationTest {
             jdbc.update("DELETE FROM payment_orders WHERE id = ?", orderId);
             jdbc.update("DELETE FROM quotes WHERE id = ?", quoteId);
 
+            // 결제 완료 시 운영자에게 저장된 알림(PAYMENT_RECEIVED)을 먼저 지운다
+            jdbc.update("DELETE FROM notifications WHERE target_type = 'PRODUCTION_JOB' AND target_id = ?", jobId);
+            jdbc.update("DELETE FROM notifications WHERE member_id = ?", adminId);
+
             customer.delete();
 
             jdbc.update("DELETE FROM members WHERE id = ?", adminId);

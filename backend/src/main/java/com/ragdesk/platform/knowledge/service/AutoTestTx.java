@@ -5,6 +5,7 @@ import com.ragdesk.platform.application.entity.ProductionJobStatus;
 import com.ragdesk.platform.application.entity.Submission;
 import com.ragdesk.platform.application.repository.ProductionJobRepository;
 import com.ragdesk.platform.application.repository.SubmissionRepository;
+import com.ragdesk.platform.application.service.JobAdminNotifier;
 import com.ragdesk.platform.application.service.ProductionJobGenerationService;
 import com.ragdesk.platform.application.service.ProductionJobTestQueryService;
 import com.ragdesk.platform.application.service.ProductionJobTestQueryService.TestStartContext;
@@ -24,6 +25,7 @@ import com.ragdesk.platform.knowledge.repository.KnowledgeVersionRepository;
 import com.ragdesk.platform.knowledge.repository.TestResultRepository;
 import com.ragdesk.platform.knowledge.repository.TestRunRepository;
 import com.ragdesk.platform.knowledge.service.AutoTestJudge.Summary;
+import com.ragdesk.platform.notification.service.NotificationType;
 import com.ragdesk.platform.support.service.RoomAssignmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -58,6 +60,7 @@ public class AutoTestTx {
     private final GenerationRunRepository generationRunRepository;
     private final RoomAssignmentService roomAssignmentService;
     private final ApplicationEventPublisher eventPublisher;
+    private final JobAdminNotifier jobAdminNotifier;
     private final Clock clock;
 
     public record Started(Long testRunId, Long knowledgeVersionId, Long settingId, List<TestRun.QuestionSnapshot> questions) {}
@@ -133,6 +136,13 @@ public class AutoTestTx {
         run.complete(summary.customerTotal(), summary.customerPass(), summary.outsidePass(), summary.passed(), clock.instant());
         if (summary.passed()) {
             productionJobGenerationService.markInspection(jobId);
+            // 운영자에게 검수 대기 알림 (테스트 실행마다 1건)
+            jobAdminNotifier.notifyAssignedOrAll(
+                jobId,
+                "INSPECTION_READY:testrun:" + testRunId,
+                NotificationType.INSPECTION_READY,
+                "자동 테스트를 통과했습니다. 검수를 진행해 주세요."
+            );
         } else {
             productionJobGenerationService.markTestFailed(jobId);
         }

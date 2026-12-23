@@ -44,6 +44,7 @@ class ProductionJobServiceTest {
     @Mock private ProductionJobRepository productionJobRepository;
     @Mock private WorkEventRepository workEventRepository;
     @Mock private NotificationService notificationService;
+    @Mock private JobNotificationLabeler jobNotificationLabeler;
 
     @InjectMocks private ProductionJobService service;
 
@@ -60,6 +61,8 @@ class ProductionJobServiceTest {
             return job;
         });
 
+        when(jobNotificationLabeler.label(51L, 31L)).thenReturn("홍길동 · 제작 #51");
+
         JobView result = service.apply(customer);
 
         assertThat(result.id()).isEqualTo("51");
@@ -71,7 +74,7 @@ class ProductionJobServiceTest {
             "job-applied:51",
             NotificationType.PRODUCTION_REQUESTED,
             new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, 51L),
-            "새로운 제작 신청이 접수되었습니다."
+            "새로운 제작 신청이 접수되었습니다. (홍길동 · 제작 #51)"
         );
     }
 

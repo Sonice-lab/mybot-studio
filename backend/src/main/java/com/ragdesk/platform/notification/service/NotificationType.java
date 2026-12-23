@@ -10,7 +10,9 @@ public enum NotificationType {
     SUBMISSION_COMPLETED,   // 자료 제출 완료 (#34)
     GENERATION_FAILED,      // 지식 생성 실패 (#42)
     AUTO_TEST_FAILED,       // 자동 테스트 미통과 (#45)
-    REFUND_REQUESTED,       // 최초 환불 신청 (#31)
+    REFUND_REQUESTED,       // 환불 신청 (#31)
+    PAYMENT_RECEIVED,       // 제작 결제 완료 → 챗봇 생성 시작 (운영자용, 고객용 PAYMENT_COMPLETED와 분리)
+    INSPECTION_READY,       // 자동 테스트 통과 → 검수 대기
 
     // 고객 대상
     SUBMISSION_REQUESTED,   // 자료 제출 요청 (#34)

@@ -82,7 +82,13 @@ export function NotificationBell() {
           </span>
         )}
       </button>
-      {open && <NotificationPanel id={panelId} onAcknowledged={refresh} />}
+      {open && (
+        <NotificationPanel
+          id={panelId}
+          onAcknowledged={refresh}
+          onNavigate={() => close(false)}
+        />
+      )}
     </div>
   );
 }
