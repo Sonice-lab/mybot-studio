@@ -1,0 +1,86 @@
+/* C10 토큰 결제 배치. 카드·입력칸·선택지 모양과 색은 shared/ui/screen.css를 그대로 씀 */
+.c10 {
+  max-width: 768px;
+}
+
+.c10__form {
+  gap: 20px;
+}
+
+.c10__form select {
+  max-width: none;
+}
+
+/* 상품 카드: 한 줄에 3칸. 선택은 테두리·배경색으로 표시하고 라디오는 눈에만 안 보이게 둠 (키보드 선택 유지) */
+.c10__products {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.c10__products legend {
+  margin-bottom: 8px;
+}
+
+.c10__product {
+  position: relative;
+  padding: 16px 20px;
+  border-width: 2px;
+  border-radius: var(--radius-md);
+}
+
+.c10__product input {
+  position: absolute;
+  opacity: 0;
+}
+
+.c10__product:has(input:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.c10__product-text {
+  display: grid;
+  gap: 8px;
+}
+
+.c10__tag {
+  color: var(--color-accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.c10__quantity {
+  font-size: 20px;
+}
+
+.c10__price {
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
+.c10__form .c10__total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.c10__amount {
+  font-size: 20px;
+}
+
+.c10__submit {
+  width: 100%;
+  padding-block: 12px;
+}
+
+@media (max-width: 600px) {
+  .c10__products {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
