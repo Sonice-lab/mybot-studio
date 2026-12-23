@@ -513,7 +513,7 @@ export function P01ServiceIntroPage() {
                   제작이 불가능하면 환불해 드려요
                 </h3>
                 <p className="intro__card-text">
-                  제작 불가 시 제작비 전액 환불, 유료 잔여 토큰은 비례 환불
+                  제작 불가 시 제작비 전액 환불
                 </p>
               </div>
             </div>
