@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { ChatMessage } from '../hooks/useWidgetChat';
+import { BotAvatar } from './BotAvatar';
 
 interface Props {
   welcome: string;
@@ -54,15 +55,11 @@ export function MessageList({ welcome, messages, sending, onRetry }: Props) {
   );
 }
 
-// 챗봇 말풍선 앞에 로봇 아바타 (일러스트가 생기기 전까지 이모지 자리 표시)
+// 챗봇 말풍선 앞에 아바타
 function Row({ role, children }: { role: 'user' | 'bot'; children: ReactNode }) {
   return (
     <div className={`rw-row rw-row-${role}`}>
-      {role === 'bot' && (
-        <span className="rw-avatar" aria-hidden="true">
-          🤖
-        </span>
-      )}
+      {role === 'bot' && <BotAvatar />}
       {children}
     </div>
   );
