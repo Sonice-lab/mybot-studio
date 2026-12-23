@@ -22,5 +22,6 @@ public enum NotificationType {
     PRODUCTION_COMPLETED,   // 제작 완료 (#46)
     TOKEN_LOW,              // 토큰 10개 이하 진입 (#71, BR-TOK-04)
     TOKEN_EMPTY,            // 토큰 0개 도달 (#71, BR-TOK-04)
-    REFUND_RESULT           // 환불 결과 (#31)
+    REFUND_RESULT,          // 환불 결과 (#31)
+    PRODUCTION_IMPOSSIBLE   // 제작 불가 판정·철회 안내 (#80)
 }
