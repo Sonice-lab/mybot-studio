@@ -170,6 +170,7 @@
   .c11-table tr,
   .c11-table td {
     display: block;
+    box-sizing: border-box; /* 안쪽 여백(12px×2)이 100% 폭에 더해져 오른쪽이 잘리던 문제 */
     width: 100%;
   }
 
