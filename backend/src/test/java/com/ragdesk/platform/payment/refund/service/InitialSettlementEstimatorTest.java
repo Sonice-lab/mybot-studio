@@ -38,7 +38,7 @@ class InitialSettlementEstimatorTest {
     @Test
     void 일반_환불이_끝난_충전_건은_0원으로_뺀다() {
         given(wallet.findLotSummaries(List.of(7L))).willReturn(List.of(
-            paid(7L, 100L, 500, 0, 0, false),     // 일반 토큰 환불 완료: 회수되어 0개, 미환불액 0원
+            paid(7L, 100L, 500, 0, 0, true),      // 일반 토큰 환불 완료: 회수되어 0개, 미환불액 0원, 잠금 표시 남음
             paid(7L, 101L, 500, 200, 0, false)));
         given(payments.findAmounts(List.of(100L, 101L))).willReturn(Map.of(
             100L, new PaymentAmount(100L, 10_000L, 10_000L),

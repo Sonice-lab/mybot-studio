@@ -40,6 +40,9 @@ public class InitialSettlementEstimator {
         for (LotSummary lot : paidLots) {
             PaymentAmount payment = amounts.get(lot.paymentId());
             long amount = payment == null ? 0 : payment.refundableAmount(); // 사용한 토큰 포함 전액
+            if (payment != null && amount == 0 && lot.reserved() == 0) {
+                continue; // 일반 환불이 끝난 건: 잠금 표시가 남아 있어도 보류가 아님 (실행과 같은 순서)
+            }
             boolean hold = lot.reserved() > 0 || lot.refundLocked();
             result.merge(lot.botId(), new Estimate(amount, hold), Estimate::plus);
         }

@@ -251,13 +251,15 @@ export function O09RefundDetailPage() {
           {hasAction(state.refund.allowedActions, 'APPROVE') && (
             <>
               <h2>승인</h2>
-              {hasAction(state.refund.allowedActions, 'REJECT') && (
-                <p>
-                  운영자 귀책으로 서비스를 제공하지 못한 경우에만 승인해 주세요.
-                  제작비와 토큰 충전 결제를 사용분까지 모두 환불하고, 완료되면
-                  챗봇이 종료됩니다. 단순 변심 등 고객 사유는 반려합니다.
-                </p>
-              )}
+              {state.refund.kind === 'INITIAL' &&
+                hasAction(state.refund.allowedActions, 'REJECT') && (
+                  <p>
+                    운영자 귀책으로 서비스를 제공하지 못한 경우에만 승인해
+                    주세요. 제작비와 토큰 충전 결제를 사용분까지 모두 환불하고,
+                    완료되면 챗봇이 종료됩니다. 단순 변심 등 고객 사유는
+                    반려합니다.
+                  </p>
+                )}
               <p>
                 승인하면 승인 기록이 먼저 남고, 실제 환불(결제 취소)은 다음
                 단계에서 처리됩니다.
