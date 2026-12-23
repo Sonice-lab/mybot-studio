@@ -22,23 +22,16 @@ const STATE_RELOAD_FAILED = `${STATE_CHANGED} 최신 상태를 불러오지 못�
 
 function PageHeader({
   title,
-  status,
   backTo,
   backLabel,
 }: {
   title: string;
-  status?: string;
   backTo: string;
   backLabel: string;
 }) {
   return (
     <header className="c05-header">
       <h1>{title}</h1>
-      {status && (
-        <p className="c05-status">
-          현재 상태 <span className="c05-badge">{status}</span>
-        </p>
-      )}
       <Link className="button c05-back" to={backTo}>
         {backLabel}
       </Link>
@@ -72,10 +65,20 @@ function SubmissionView({
     <PageShell>
       <PageHeader
         title={revision ? '자료 재제출' : '자료 제출'}
-        status={job.displayStatus}
         backTo={backTo}
-        backLabel="상담방으로 돌아가기"
+        backLabel="상담방으로 이동"
       />
+
+      <dl className="c05-status">
+        <div>
+          <dt>작업</dt>
+          <dd>#{job.id}</dd>
+        </div>
+        <div>
+          <dt>상태</dt>
+          <dd><span className="c05-badge">{job.displayStatus}</span></dd>
+        </div>
+      </dl>
 
       {notice && (
         <p className="c05-notice" role="status">
@@ -93,7 +96,7 @@ function SubmissionView({
           />
         </>
       ) : (
-        <p className="c05-note" role="status">
+        <p className="c05-note c05-unavailable" role="status">
           현재 상담방의 제출 또는 보완 요청 카드에서 자료 제출을 진행해 주세요.
         </p>
       )}
@@ -109,7 +112,7 @@ export function C05SubmissionPage() {
   const entryBackTo = roomId && /^[1-9]\d*$/.test(roomId)
     ? generatePath(paths.C04, { roomId })
     : paths.C03;
-  const entryBackLabel = entryBackTo === paths.C03 ? '상담 내역으로 돌아가기' : '상담방으로 돌아가기';
+  const entryBackLabel = entryBackTo === paths.C03 ? '상담 내역으로 이동' : '상담방으로 이동';
   const load = useCallback(async () => {
     const job = await submissionApi.getJob(jobId);
     if (!eventId || roomId !== job.roomId || !job.allowedActions.includes('SUBMIT_MATERIALS')) {
