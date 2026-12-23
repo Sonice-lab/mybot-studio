@@ -1,5 +1,5 @@
 // C12 환불 신청 폼 (#31, F-REF-001, API-07-01)
-// 1차는 최초 제작비 전액 환불만. 자격(제작 완료·플랫폼 귀책·진행 중 환불 없음)은 서버가 판단
+// 최초 환불: 제작비와 토큰 충전 결제 전액(사용분 포함). 자격(제작 완료·플랫폼 귀책·진행 중 환불 없음)은 서버가 판단
 // 신청 즉시 챗봇 답변·충전이 멈추므로(BR-REF-05) 보내기 전에 안내
 import { useEffect, useState } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router';
@@ -8,6 +8,7 @@ import { ApiError } from '../../shared/api/ApiError';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { refundApi } from './refundApi';
 import type { RefundTargetPayment } from './types.ts';
+import '../../shared/ui/screen.css';
 
 const MAX_REASON = 1000;
 
@@ -22,7 +23,7 @@ function toMessage(error: unknown): string {
       case 'RESOURCE_NOT_FOUND':
         return '결제를 찾을 수 없습니다. 결제 내역에서 다시 신청해 주세요.';
       case 'VALIDATION_FAILED':
-        return `환불 사유를 ${MAX_REASON.toLocaleString('ko-KR')}자 이하로 입력해 주세요.`;
+        return `신청 사유를 ${MAX_REASON.toLocaleString('ko-KR')}자 이하로 입력해 주세요.`;
       default:
         return error.message;
     }
@@ -36,7 +37,7 @@ function ineligibleMessage(reason: string | null): string {
     case 'TOKENS_USED':
       return '이미 사용했거나 사용 중인 토큰이 있어 환불할 수 없습니다. 한 개도 쓰지 않은 충전 건만 환불할 수 있습니다.';
     case 'REFUND_REQUEST_BLOCKS_APPLICATION':
-      return '이 챗봇에 진행 중인 환불이 있거나 환불로 서비스가 종료되어 신청할 수 없습니다.';
+      return '이 결제는 환불이 진행 중이거나 끝났습니다.';
     case 'PRODUCTION_NOT_COMPLETED':
       return '제작이 끝나지 않은 결제는 신청할 수 없습니다. 상담방에서 문의해 주세요.';
     case 'NOT_INITIAL_PRODUCTION':
@@ -114,10 +115,10 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
   };
 
   return (
-    <section>
-      <header>
+    <section className="screen">
+      <header className="screen__header">
         <h1>환불 신청</h1>
-        <p>
+        <p className="screen__actions">
           <Link className="button" to={paths.C11}>
             결제 내역으로
           </Link>
@@ -125,35 +126,42 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
       </header>
 
       {!paymentId ? (
-        <p role="alert">
+        <p className="screen-alert" role="alert">
           환불할 결제를 찾을 수 없습니다. 결제 내역에서 다시 신청해 주세요.
         </p>
       ) : (
         <form
+          className="screen-card"
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
         >
           {paymentState.status === 'loading' && (
-            <p role="status">결제 정보를 불러오는 중…</p>
+            <p className="screen-note" role="status">
+              결제 정보를 불러오는 중…
+            </p>
           )}
           {paymentState.status === 'error' && (
-            <p role="alert">
+            <p className="screen-alert" role="alert">
               결제 정보를 불러오지 못했습니다. 결제 내역에서 다시 신청해 주세요.
             </p>
           )}
 
           {payment && (
             <>
-              <dl>
+              <dl className="screen-dl">
                 <dt>결제</dt>
                 <dd>
                   {payment.productName} ·{' '}
                   {payment.amount.toLocaleString('ko-KR')}원
                 </dd>
                 <dt>환불 유형</dt>
-                <dd>{isToken ? '토큰 충전 건 전액' : '최초 제작비 전액'}</dd>
+                <dd>
+                  {isToken
+                    ? '토큰 충전 건 전액'
+                    : '제작비와 토큰 충전 결제 전액'}
+                </dd>
               </dl>
 
               {isToken ? (
@@ -171,16 +179,15 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
               )}
 
               {!payment.refundEligible && (
-                <p role="alert">
+                <p className="screen-alert" role="alert">
                   {ineligibleMessage(payment.refundIneligibleReason)}
                 </p>
               )}
             </>
           )}
 
-          <p>
-            <label htmlFor="c12-reason">환불 사유</label>
-            <br />
+          <div className="screen-field">
+            <label htmlFor="c12-reason">신청 사유</label>
             <textarea
               id="c12-reason"
               rows={6}
@@ -190,15 +197,14 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
               onChange={(event) => setReason(event.target.value)}
               aria-describedby="c12-reason-count"
             />
-            <br />
-            <small id="c12-reason-count">
+            <small id="c12-reason-count" className="screen-note">
               {reason.length.toLocaleString('ko-KR')} /{' '}
               {MAX_REASON.toLocaleString('ko-KR')}자
             </small>
-          </p>
+          </div>
 
           {payment && (
-            <p role="note">
+            <p className="screen-status" role="note">
               {isToken ? (
                 <>
                   신청하면 승인 전이라도{' '}
@@ -216,9 +222,13 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
             </p>
           )}
 
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="screen-alert" role="alert">
+              {error}
+            </p>
+          )}
 
-          <p>
+          <p className="screen__actions">
             <SubmitButton
               type="submit"
               pending={pending}

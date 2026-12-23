@@ -1,0 +1,224 @@
+/* 토큰·환불·회원정보 화면(C09·C10·C12·C16·O08·O09) 공통 모양
+   결제 내역(C11)·필수정보(P04)와 같은 카드·표·입력칸. 색·모서리·그림자는 index.css 토큰만 사용 */
+.screen {
+  display: grid;
+  gap: 16px;
+  max-width: 960px;
+}
+
+.screen__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.screen__header h1 {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.screen__sub {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+}
+
+.screen__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.screen-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+}
+
+.screen-card > h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--color-text);
+}
+
+.screen-card p {
+  margin: 0;
+}
+
+.screen-dl {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.screen-dl dt {
+  color: var(--color-text-muted);
+}
+
+.screen-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.screen-note {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* 안내(파랑)·경고(빨강) 상자 */
+.screen-status,
+.screen-alert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.screen-status {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.screen-alert {
+  border: 1px solid var(--color-error);
+  background: var(--color-surface);
+  color: var(--color-error);
+}
+
+/* 표: 좁은 화면에서는 칸을 줄이지 않고 가로로 넘겨 봄 */
+.screen-table-wrap {
+  overflow-x: auto;
+}
+
+.screen-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.screen-table--wide {
+  min-width: 720px;
+}
+
+/* 넓은 표(O08)는 칸 안에서 줄을 바꾸지 않음 (사유는 화면에서 줄여 보여 줌) */
+.screen-table--wide td {
+  white-space: nowrap;
+}
+
+.screen-table th,
+.screen-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.screen-table th {
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.screen-table .screen-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 입력칸 */
+.screen-field {
+  display: grid;
+  gap: 4px;
+}
+
+.screen-field > label,
+.screen-field > span {
+  font-weight: 600;
+}
+
+.screen-field input,
+.screen-field select,
+.screen-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.screen-field input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.screen-error {
+  color: var(--color-error);
+}
+
+.screen-field textarea {
+  max-width: none;
+  resize: vertical;
+}
+
+/* 선택지(라디오·체크박스)를 카드처럼 */
+.screen-options {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.screen-options legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.screen-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.screen-option:has(input:checked) {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.screen-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+@media (max-width: 600px) {
+  .screen-card {
+    padding: 16px;
+  }
+
+  .screen-dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .screen-dl dd {
+    margin-bottom: 8px;
+  }
+}

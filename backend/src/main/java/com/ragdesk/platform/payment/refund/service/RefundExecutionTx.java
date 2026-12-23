@@ -146,7 +146,7 @@ public class RefundExecutionTx {
                 if (refundingJobId == null && !"COMPLETED".equals(appliedPayment.jobStatus())) {
                     throw new IllegalStateException("실행 조건과 다른 제작 결제: refund " + refundId);
                 }
-                // 최초 환불 정산: 남은 유료 토큰을 충전 건마다 비례 환불 (예약이 남아 있으면 다음에 다시)
+                // 최초 환불 정산: 충전 결제마다 아직 환불하지 않은 금액 전액 (예약이 남아 있으면 다음에 다시)
                 Optional<List<Settlement>> settled = settlePaidTokens(botId, payments);
                 if (settled.isEmpty()) {
                     return skip(refundId, refundingJobId);
@@ -248,27 +248,28 @@ public class RefundExecutionTx {
             .toList();
     }
 
-    // 최초 환불 정산 금액 (BR-REF-02): 충전 건마다 내림(실결제액 × 남은 수량 ÷ 처음 수량), 미환불액이 상한
+    // 최초 환불 정산 금액 (BR-REF-02): 충전 결제마다 아직 환불하지 않은 금액 전액 (사용한 토큰 포함)
+    // 미환불액이 0원인 충전 건(일반 환불이 끝난 건)은 건너뜀
     // 비어 있음 = 아직 정산할 수 없음 (예약 중인 토큰, 진행 중인 일반 환불, 방금 생긴 충전)
     // payments: start()가 요청 행보다 먼저 ID 순으로 잠근 결제 (payment → refund_request → wallet → lot)
     private Optional<List<Settlement>> settlePaidTokens(long botId, Map<Long, RefundablePayment> payments) {
         List<Settlement> settlements = new ArrayList<>();
         for (PaidLot lot : tokenLotRefundService.findPaidLots(botId)) { // 지갑 → 묶음 잠금 읽기 (최신 값)
             if (lot.reserved() > 0) {
-                return Optional.empty(); // 질문 처리 중인 토큰: 확정·반환된 뒤 남은 수량으로 정산
-            }
-            if (lot.available() == 0) {
-                continue;
-            }
-            if (lot.refundLocked() || !payments.containsKey(lot.paymentId())) {
-                return Optional.empty(); // 진행 중인 일반 환불, 잠금 없이 읽은 뒤 생긴 충전 → 정리된 뒤 다시
+                return Optional.empty(); // 질문 처리 중인 토큰: 확정·반환된 뒤 정산
             }
             RefundablePayment payment = payments.get(lot.paymentId());
-            long amount = PaidTokenSettlement.amount(payment.amount(), lot.available(), lot.initialQty(),
-                payment.refundableAmount());
-            if (amount > 0) {
-                settlements.add(new Settlement(lot, payment, amount));
+            if (payment == null) {
+                return Optional.empty(); // 잠금 없이 읽은 뒤 생긴 충전 → 다음 주기에 다시
             }
+            long amount = payment.refundableAmount();
+            if (amount == 0) {
+                continue; // 이미 전액 환불된 충전 건 (일반 환불 완료)
+            }
+            if (lot.refundLocked()) {
+                return Optional.empty(); // 진행 중인 일반 환불 → 정리된 뒤 다시
+            }
+            settlements.add(new Settlement(lot, payment, amount));
         }
         // TODO(#75): 미확정 충전 주문(결제 대기) 정리 후 정산. 지금은 최초 환불 접수 후 새 주문만 막혀 있음
         return Optional.of(settlements);

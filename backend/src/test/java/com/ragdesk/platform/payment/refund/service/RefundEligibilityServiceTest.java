@@ -88,6 +88,11 @@ class RefundEligibilityServiceTest {
             Arguments.of(
                 new PaymentFacts("PRODUCTION", "PAID", 100, 0, "INITIAL", "COMPLETED"),
                 true, IneligibleReason.REFUND_REQUEST_BLOCKS_APPLICATION
+            ),
+            // 제작 불가 판정(#80)으로 자동 등록된 환불: 제작 완료 전이라도 "환불 진행 중"이 먼저
+            Arguments.of(
+                new PaymentFacts("PRODUCTION", "PAID", 100, 0, "INITIAL", "IN_PROGRESS"),
+                true, IneligibleReason.REFUND_REQUEST_BLOCKS_APPLICATION
             )
         );
     }

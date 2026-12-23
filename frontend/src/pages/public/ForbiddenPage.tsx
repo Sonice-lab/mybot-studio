@@ -10,7 +10,7 @@ export function ForbiddenPage() {
   return (
     <section className="state-view">
       <h1>접근할 수 없는 화면입니다</h1>
-      <p>권한이 없거나 이용할 수 없는 계정입니다.</p>
+      <p>권한이 없거나, 탈퇴했거나 이용이 제한된 계정입니다.</p>
       <p>
         {me ? (
           <Link to={homePath(me.role)}>첫 화면으로</Link>
