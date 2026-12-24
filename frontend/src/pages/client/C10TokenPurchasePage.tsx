@@ -160,7 +160,7 @@ export function C10TokenPurchasePage() {
           orderName:
             order.tokenQuantity === null
               ? '토큰 충전'
-              : `토큰 ${order.tokenQuantity}개`,
+              : `토큰 ${order.tokenQuantity.toLocaleString('ko-KR')}개`,
           amount: order.amount,
         });
         if (result.kind === 'canceled') {
