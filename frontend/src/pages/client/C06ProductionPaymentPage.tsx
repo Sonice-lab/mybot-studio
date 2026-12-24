@@ -124,18 +124,10 @@ export function C06ProductionPaymentPage() {
       />
       <JobInfo job={detail} />
 
-      {notice && (
-        <p
-          className={`c06-notice c06-notice--${notice.kind}`}
-          role={notice.kind === 'alert' ? 'alert' : 'status'}
-        >
-          {notice.text}
-        </p>
-      )}
-
       <QuoteSummaryCard quote={detail.latestQuote} />
       <QuotePaymentActions
         job={detail}
+        notice={notice}
         onNotice={setNotice}
         onRefresh={refreshAll}
         onPaid={() => navigate(backTo, { replace: true })}

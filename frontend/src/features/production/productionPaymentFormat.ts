@@ -18,11 +18,11 @@ export const AGREED_MESSAGE =
 export const CHECKING_MESSAGE =
   '결제 결과를 확인 중입니다. 서버에서 결제가 확정되기 전에는 완료 처리되지 않으며, 확인이 끝날 때까지 새 결제를 시작할 수 없습니다.';
 export const UNCONFIRMED_MESSAGE =
-  '아직 결제가 확정되지 않았습니다. 최신 상태를 불러왔습니다.';
+  '아직 결제가 확정되지 않았습니다. 잠시 후 다시 확인해 주세요.';
 export const PG_CANCELED_MESSAGE =
-  '결제를 취소했습니다. 주문은 30분 동안 유지되니 다시 결제할 수 있습니다.';
+  '결제가 완료되지 않았습니다. 주문 만료 전까지 다시 결제할 수 있습니다.';
 export const PG_FAILED_MESSAGE =
-  '결제창을 열지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  '결제창을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
 export const PG_NO_TOKEN_MESSAGE =
   '결제 정보를 받지 못했습니다. 잠시 후 다시 시도해 주세요.';
 export const STATE_CHANGED_MESSAGE =

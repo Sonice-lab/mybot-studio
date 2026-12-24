@@ -69,17 +69,6 @@ function SubmissionView({
         backLabel="상담방으로 이동"
       />
 
-      <dl className="c05-status">
-        <div>
-          <dt>작업</dt>
-          <dd>#{job.id}</dd>
-        </div>
-        <div>
-          <dt>상태</dt>
-          <dd><span className="c05-badge">{job.displayStatus}</span></dd>
-        </div>
-      </dl>
-
       {notice && (
         <p className="c05-notice" role="status">
           {notice}

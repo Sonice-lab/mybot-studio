@@ -56,8 +56,8 @@ export function QuestionForm({ ref, sending, onSend }: Props) {
       />
       <div className="rw-form-row">
         <span id="rw-question-help" className={tooLong ? 'rw-help rw-help-error' : 'rw-help'} aria-live="polite">
-          {tooLong ? `${QUESTION_MAX_LENGTH}자 이하로 줄여 주세요. ` : ''}
-          {length}/{QUESTION_MAX_LENGTH}
+          {tooLong ? `${QUESTION_MAX_LENGTH} 자 이하로 줄여 주세요. ` : ''}
+          {length}/{QUESTION_MAX_LENGTH} 자
         </span>
         <button type="submit" className="rw-send" disabled={!canSend}>
           {sending ? '보내는 중' : '보내기'}

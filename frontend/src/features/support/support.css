@@ -633,6 +633,7 @@ small.support-message-status {
 
 .support-character-count {
   justify-self: end;
+  margin-inline-end: calc(0.35rem + 1px);
   font-size: 0.75rem;
 }
 

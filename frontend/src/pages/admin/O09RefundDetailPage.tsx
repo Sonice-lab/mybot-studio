@@ -355,7 +355,7 @@ export function O09RefundDetailPage() {
               <h2>반려</h2>
               <div className="screen-field">
                 <label htmlFor="o09-reject-reason">
-                  반려 사유 (고객에게 안내됩니다, 최대 {REASON_MAX}자)
+                  반려 사유 (고객에게 안내됩니다, 최대 {REASON_MAX} 자)
                 </label>
                 <textarea
                   id="o09-reject-reason"

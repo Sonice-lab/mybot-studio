@@ -177,8 +177,8 @@ function InspectionChat({ jobId }: { jobId: string }) {
           id="inspection-question-help"
           className={tooLong ? 'bot-error' : 'bot-muted'}
         >
-          {tooLong ? `${INSPECTION_QUESTION_MAX}자 이하로 줄여 주세요. ` : ''}
-          {length}/{INSPECTION_QUESTION_MAX}
+          {tooLong ? `${INSPECTION_QUESTION_MAX} 자 이하로 줄여 주세요. ` : ''}
+          {length}/{INSPECTION_QUESTION_MAX} 자
         </p>
       </form>
     </section>

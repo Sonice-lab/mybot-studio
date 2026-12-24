@@ -20,6 +20,7 @@ export interface JobDetail {
   status: string; // ProductionJobStatus. 문구는 displayStatus를 그대로 보여 줌
   displayStatus: string;
   assignedAdminId: string | null;
+  allowedActions: string[];
   latestSubmission: {
     id: string;
     version: number;

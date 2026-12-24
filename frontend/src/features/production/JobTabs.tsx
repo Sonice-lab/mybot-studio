@@ -37,16 +37,16 @@ export function JobTabs({
   > = {
     materials: {
       to: generatePath(paths.O05, { jobId: job.id }),
-      label: '자료 검토(O05)로 이동',
+      label: '자료 검토로 이동',
     },
     payment: { to: paths.O08, label: '환불 관리로 이동' },
     generation: {
       to: generationPath,
-      label: '생성·자동 테스트·검수(O07)로 이동',
+      label: '생성 관리로 이동',
     },
     inspection: {
-      to: generationPath,
-      label: '생성·자동 테스트·검수(O07)로 이동',
+      to: `${generationPath}?tab=inspection#o07-tab-inspection`,
+      label: '생성 관리로 이동',
     },
   };
   if (hasAction(actions, 'REGISTER_QUOTE')) {
@@ -57,6 +57,10 @@ export function JobTabs({
     };
   }
   const activeLink = tabLinks[active];
+  const orderId = job.pendingOrder?.id ?? job.paymentSummary?.orderId;
+  const paymentSearch = orderId
+    ? new URLSearchParams({ jobId: job.id }).toString()
+    : '';
 
   const select = (key: TabKey) => {
     if (onModalTabChange) {
@@ -104,6 +108,11 @@ export function JobTabs({
           ))}
         </div>
         <div className="o03-tab-actions">
+          {active === 'payment' && (
+            <Link className="button" to={{ pathname: orderId ? generatePath(paths.O10_DETAIL, { orderId }) : paths.O10, search: paymentSearch }}>
+              결제 관리로 이동
+            </Link>
+          )}
           {activeLink && (
             <Link
               className={`button${activeLink.primary ? ' o03-primary' : ''}`}

@@ -99,7 +99,9 @@
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
   color: var(--color-error);
+  font-family: var(--font-sans);
   font-size: 0.875rem;
+  font-weight: 400;
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -114,6 +116,18 @@
 .c05-fieldset legend {
   color: var(--color-text);
   font-weight: 600;
+}
+
+.c05-label {
+  font-size: 1.125rem;
+}
+
+.c05-fieldset .c05-label {
+  font-size: 1rem;
+}
+
+.c05-label-detail {
+  font-weight: 400;
 }
 
 .c05-input {
@@ -131,14 +145,23 @@
   border-color: var(--color-error);
 }
 
+.c05-input:-webkit-autofill,
+.c05-input:-webkit-autofill:hover,
+.c05-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--color-surface) inset;
+  -webkit-text-fill-color: var(--color-text);
+  caret-color: var(--color-text);
+}
+
 .c05-input[type='file']::file-selector-button {
   margin-inline-end: 12px;
   padding: 6px 12px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -152,14 +175,15 @@
   display: none;
 }
 
-.c05-count {
-  margin-inline-start: auto;
-}
-
 .c05-help {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.875rem;
+}
+
+.c05-field-feedback .c05-count {
+  margin-inline-start: auto;
+  text-align: end;
 }
 
 .c05-error {
@@ -181,6 +205,7 @@
 
 .c05-fieldset legend {
   padding: 0 8px;
+  font-weight: 400;
 }
 
 .c05-questions {
@@ -200,13 +225,23 @@
 
 .c05-question-row {
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
   gap: 8px;
 }
 
-.c05-question-row .c05-input {
+.c05-question-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.c05-question-input {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .c05-question-row .button,
@@ -218,6 +253,9 @@
 
 .c05-add {
   align-self: flex-start;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  color: var(--color-text);
 }
 
 .c05-submit {

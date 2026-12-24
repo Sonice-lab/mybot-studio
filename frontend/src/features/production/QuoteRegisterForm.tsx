@@ -218,7 +218,7 @@ export function QuoteRegisterForm({
             </p>
           )}
           <p className="o06-muted o06-field-end">
-            ({reason.length}/{REASON_MAX}자)
+            ({reason.length}/{REASON_MAX} 자)
           </p>
         </div>
       </div>
@@ -245,11 +245,13 @@ export function QuoteRegisterForm({
         title="견적을 등록하시겠습니까?"
         message={preview.ok ? (
           <>
-            {`작업 : (#${jobId}) ${submission.siteName}\n견적 금액 : `}
+            <strong>작업 : </strong>{`(#${jobId}) ${submission.siteName}\n\n`}
+            <strong>견적 금액 : </strong>
             <strong>
               {preview.value.toLocaleString('ko-KR')} 원 ({formatAmountInKorean(preview.value, ' ')})
             </strong>
-            {`\n산정 사유 : ${reason.trim()}\n\n등록 후 견적을 수정할 수 없습니다.`}
+            {'\n'}<strong>산정 사유 : </strong>{`${reason.trim()}\n\n`}
+            <strong>견적 등록 후에는 수정할 수 없습니다.</strong>
           </>
         ) : ''}
         confirmLabel="견적 등록"

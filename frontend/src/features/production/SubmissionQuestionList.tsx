@@ -44,71 +44,74 @@ export function SubmissionQuestionList({
   };
 
   return (
-    <fieldset
-      className="c05-fieldset"
-      aria-describedby={
-        listError ? 'c05-questions-help c05-questions-error' : 'c05-questions-help'
-      }
-    >
-      <legend>테스트 질문</legend>
+    <div className="c05-field">
+      <div className="c05-question-heading">
+        <div id="c05-questions-title" className="c05-label">테스트 질문</div>
+        {listError && <p id="c05-questions-error" className="c05-error" role="alert">{listError}</p>}
+      </div>
       <p id="c05-questions-help" className="c05-help">
-        제출한 자료로 챗봇이 답할 수 있는지 확인할 질문을 {MIN_QUESTIONS}개
-        이상 입력해 주세요. 질문당 최대 {MAX_QUESTION_LENGTH}자.
+        챗봇이 제출한 자료를 기반으로 대답이 가능한 지 확인합니다. <strong>최소 5개 이상</strong> 입력해 주세요.
       </p>
-      <ol className="c05-questions">
-        {rows.map((row, index) => {
-          const error = rowErrors[row.key];
-          const inputId = `c05-question-${row.key}`;
-          return (
-            <li key={row.key} className="c05-question">
-              <label className="c05-label" htmlFor={inputId}>
-                질문 {index + 1}
-              </label>
-              <div className="c05-question-row">
-                <input
-                  id={inputId}
-                  className="c05-input"
-                  type="text"
-                  value={row.text}
-                  maxLength={MAX_QUESTION_LENGTH}
-                  disabled={disabled}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? `${inputId}-error` : undefined}
-                  onChange={(event) => onChange(event.target.value, row.key)}
-                />
-                <button
-                  type="button"
-                  className="button"
-                  aria-label={`질문 ${index + 1} 삭제`}
-                  disabled={disabled || rows.length <= MIN_QUESTIONS}
-                  onClick={() => remove(index)}
-                >
-                  삭제
-                </button>
-              </div>
-              <div className="c05-field-feedback">
-                {error && (
-                  <p id={`${inputId}-error`} className="c05-error">{error}</p>
-                )}
-                <span className="c05-help c05-count">({row.text.length}/{MAX_QUESTION_LENGTH}자)</span>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      {listError && (
-        <p id="c05-questions-error" className="c05-error">
-          {listError}
-        </p>
-      )}
-      <button
-        type="button"
-        className="button c05-add"
-        disabled={disabled}
-        onClick={onAdd}
+      <fieldset
+        className="c05-fieldset"
+        aria-labelledby="c05-questions-title"
+        aria-describedby={
+          listError ? 'c05-questions-help c05-questions-error' : 'c05-questions-help'
+        }
       >
-        질문 추가
-      </button>
-    </fieldset>
+        <ol className="c05-questions">
+          {rows.map((row, index) => {
+            const error = rowErrors[row.key];
+            const inputId = `c05-question-${row.key}`;
+            return (
+              <li key={row.key} className="c05-question">
+                <label className="c05-label" htmlFor={inputId}>
+                  질문 {index + 1}
+                </label>
+                <div className="c05-question-row">
+                  <div className="c05-question-input">
+                  <input
+                    id={inputId}
+                    className="c05-input"
+                    type="text"
+                    value={row.text}
+                    placeholder={index === 0 ? '예. 서비스 이용 방법은 어떻게 되나요?' : undefined}
+                    maxLength={MAX_QUESTION_LENGTH}
+                    disabled={disabled}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? `${inputId}-error` : undefined}
+                    onChange={(event) => onChange(event.target.value, row.key)}
+                  />
+                  <div className="c05-field-feedback">
+                    {error && (
+                      <p id={`${inputId}-error`} className="c05-error">{error}</p>
+                    )}
+                    <span className="c05-help c05-count">({row.text.length}/{MAX_QUESTION_LENGTH} 자)</span>
+                  </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="button"
+                    aria-label={`질문 ${index + 1} 삭제`}
+                    disabled={disabled || rows.length <= MIN_QUESTIONS}
+                    onClick={() => remove(index)}
+                  >
+                    삭제
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <button
+          type="button"
+          className="button c05-add"
+          disabled={disabled}
+          onClick={onAdd}
+        >
+          + 질문 추가
+        </button>
+      </fieldset>
+    </div>
   );
 }

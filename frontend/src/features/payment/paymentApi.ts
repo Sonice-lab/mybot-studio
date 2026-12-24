@@ -15,6 +15,7 @@ export interface PaymentView {
   refundedAmount: number;
   refundEligible: boolean;
   refundIneligibleReason: string | null;
+  productionJobId?: string | null;
 }
 
 export interface PaymentPage {

@@ -447,7 +447,7 @@ function ChatContent({
                 }}
               >
                 <span className="support-character-count">
-                  {text.length} / 2,000자
+                  {text.length} / 2,000 자
                 </span>
                 <div className="support-compose-input">
                   <textarea
