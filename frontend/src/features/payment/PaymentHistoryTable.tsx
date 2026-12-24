@@ -171,11 +171,23 @@ export function PaymentHistoryTable({
                           환불 신청
                         </button>
                       ) : (
-                        <span className="c11-sub">
-                          {refundIneligibleSummary(
-                            payment.refundIneligibleReason,
+                        <>
+                          <span className="c11-sub">
+                            {refundIneligibleSummary(
+                              payment.refundIneligibleReason,
+                            )}
+                          </span>
+                          {payment.refundRequestId && (
+                            <Link
+                              className="c11-detail-link"
+                              to={generatePath(paths.C12, {
+                                refundId: payment.refundRequestId,
+                              })}
+                            >
+                              환불 상세
+                            </Link>
                           )}
-                        </span>
+                        </>
                       )}
                       <button
                         type="button"

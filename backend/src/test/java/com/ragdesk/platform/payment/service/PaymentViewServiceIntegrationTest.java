@@ -10,9 +10,11 @@ import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.payment.ProductionPaymentFixture;
 import com.ragdesk.platform.payment.dto.PaymentView;
 import com.ragdesk.platform.payment.refund.RefundErrorCode;
+import com.ragdesk.platform.payment.refund.entity.RefundItem;
 import com.ragdesk.platform.payment.refund.entity.RefundKind;
 import com.ragdesk.platform.payment.refund.entity.RefundRequest;
 import com.ragdesk.platform.payment.refund.entity.RefundStatus;
+import com.ragdesk.platform.payment.refund.repository.RefundItemRepository;
 import com.ragdesk.platform.payment.refund.repository.RefundRequestRepository;
 import com.ragdesk.platform.payment.refund.service.RefundApplyService;
 import com.ragdesk.platform.token.TokenTestFixture;
@@ -42,6 +44,9 @@ class PaymentViewServiceIntegrationTest {
 
     @Autowired
     private RefundRequestRepository refundRequests;
+
+    @Autowired
+    private RefundItemRepository refundItems;
 
     @Autowired
     private RefundApplyService refundApplyService;
@@ -174,6 +179,53 @@ class PaymentViewServiceIntegrationTest {
         assertThat(view.refundedAmount()).isEqualTo(15000L);
         assertThat(view.refundEligible()).isFalse();
         assertThat(view.refundIneligibleReason()).isEqualTo("NO_REFUNDABLE_BALANCE");
+    }
+
+    @Test
+    void 환불_신청이_없으면_환불_요청_ID는_없다() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+
+        assertThat(assertListAndDetailMatch(owner, paymentId).refundRequestId()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RefundStatus.class, names = {"REQUESTED", "PROCESSING", "FAILED", "COMPLETED"})
+    void 진행_중이거나_끝난_환불은_요청_ID를_내려준다(RefundStatus status) {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        long refundId = saveExistingRefundWithItem(owner, paymentId, status);
+
+        assertThat(assertListAndDetailMatch(owner, paymentId).refundRequestId())
+            .isEqualTo(Long.toString(refundId));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RefundStatus.class, names = {"REJECTED", "CANCELED", "WITHDRAWN"})
+    void 반려_취소_철회된_환불은_요청_ID를_내려주지_않는다(RefundStatus status) {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        saveExistingRefundWithItem(owner, paymentId, status);
+
+        assertThat(assertListAndDetailMatch(owner, paymentId).refundRequestId()).isNull();
+    }
+
+    @Test
+    void 취소_후_다시_신청하면_새_요청_ID를_내려준다() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        saveExistingRefundWithItem(owner, paymentId, RefundStatus.CANCELED);
+        long newRefundId = saveExistingRefundWithItem(owner, paymentId, RefundStatus.REQUESTED);
+
+        assertThat(assertListAndDetailMatch(owner, paymentId).refundRequestId())
+            .isEqualTo(Long.toString(newRefundId));
+    }
+
+    private long saveExistingRefundWithItem(TokenTestFixture owner, long paymentId, RefundStatus status) {
+        long refundId = saveExistingRefund(owner, paymentId, status);
+        refundItems.saveAndFlush(RefundItem.create(
+            refundId, paymentId, 15000, "query-test:" + UUID.randomUUID(), Instant.now()));
+        return refundId;
     }
 
     private long saveExistingRefund(
