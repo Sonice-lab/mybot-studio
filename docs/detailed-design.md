@@ -795,7 +795,7 @@ v1 (2026-12-08): 5장에 업무 카드 이력 조회 및 변경 알림(support�
 | `spring.servlet.multipart` | 20MB / 요청 25MB | PDF 제출 |
 | `app.auth.*` | `jwt-secret`(=`JWT_SECRET`), `jwt-issuer: ragdesk`, `access-token-ttl: 30m`, `refresh-absolute-ttl: 7d`, `cookie-secure: true` | `AuthProperties` |
 | `app.widget.*` | `token-secret`(JWT_SECRET 공유 후 용도별 파생), `token-ttl: 10m`, `base-url`(local `http://localhost:8080`, prod `${WIDGET_BASE_URL:https://mybot-studio.duckdns.org}`), `local-assets-dir`(선택) | `WidgetProperties`, `BotManagementService` |
-| `app.token.products` | `TOKEN_500`: 500개·10,000원 | `TokenProductCatalog` |
+| `app.token.products` | `TOKEN_500`: 500개·10,000원, `TOKEN_100`: 100개·3,000원, `TOKEN_1000`: 1,000개·18,000원 | `TokenProductCatalog` |
 | `app.generation.scheduler.enabled` · `app.token.recovery.enabled` | 기본 true (테스트에서 끔) | 스케줄러 |
 | `rag.chunk` | `size: 800`, `overlap: 100` | `ChunkProperties`, 지식 버전 `chunk_config` |
 | 환경 변수 (코드에서 직접) | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `AWS_REGION`, `S3_BUCKET` | `prod` 빈 (AI 키는 없어도 기동하고 호출 때 실패 / S3는 리전·버킷이 없으면 기동 실패) |

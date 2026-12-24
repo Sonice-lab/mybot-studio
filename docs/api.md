@@ -1018,7 +1018,7 @@
 ### 공통 처리 계약
 
 - P0: 서비스 토큰은 AI 모델 과금 토큰과 별개. 정상 답변당 1개, 근거 부족·오류·검수·자동 테스트는 차감하지 않음. 기본 100개 먼저 사용, 이후 유료 충전 건 먼저 충전된 건부터 사용(FIFO). 챗봇별 지갑, 이동 불가, 유효기간 없음.
-- P0: 최초 제작 완료 후 충전 가능. 단일 상품 500개/10,000원은 임시 개발 기준. 클라이언트 수동 비활성 상태에서도 충전 가능. 충전 후 토큰 부족 제한은 자동 해제하되 이전 질문은 자동 재전송하지 않으며 방문자가 직접 재전송한다. 수동 비활성·환불 제한은 유지한다.
+- P0: 최초 제작 완료 후 충전 가능. 충전 상품은 3종(100개/3,000원, 500개/10,000원, 1,000개/18,000원). 클라이언트 수동 비활성 상태에서도 충전 가능. 충전 후 토큰 부족 제한은 자동 해제하되 이전 질문은 자동 재전송하지 않으며 방문자가 직접 재전송한다. 수동 비활성·환불 제한은 유지한다.
 - P0: 예약→확정/반환, 잔액 음수 방지, 1분마다 만료 예약 회수, 늦은 응답 중복 확정 금지. 충전·사용·반환·환불 이력 보존. 잔액 부족 시 공식 문의처 및 이용 불가 안내.
 - P1: 잔액 10개 이하 진입 및 0개 도달 시 각각 1회 사이트 알림, 충전으로 해당 기준 초과 시 재설정. 일별 사용량 조회. 운영자 직접 조정·자동 충전·구독 제외.
 충전 주문은 6장 참조.
@@ -1538,7 +1538,7 @@ JobView: id,kind,botId,roomId,status,displayStatus,assignedAdminId,createdAt,upd
 
 ### 14.3 도메인 3
 
-OrderView: id,botId,quoteId,kind,amount,currency,pgPaymentId,status,expiresAt,tokenQuantity,paymentId(nullable),pgCheckout(공개 설정만). PaymentView: id,orderId,botId,kind,productName,amount,currency,paidAt,status,refundedAmount,refundEligible,refundIneligibleReason. 상품 500/10000 임시, 서버 가격 고정. 주문 30분, PG 미확정이면 UNKNOWN/PENDING 유지, 시간만으로 실패 처리 금지. 서버 조회 금액·통화·거래 ID·상태 일치 확인 후 결제/생성 또는 충전 원장 원자 반영. 콜백·웹훅·대조 동일 서비스, 중복/역순 방어. 늦은 성공 업무 정책 확정, PG SDK 필드·서명·수동 승인·결과 대조·취소 지원은 외부 연동 기술 검증 필요. 환불 접수 전 진행 충전은 대조 완료 후 정산 대상으로 포함한다.
+OrderView: id,botId,quoteId,kind,amount,currency,pgPaymentId,status,expiresAt,tokenQuantity,paymentId(nullable),pgCheckout(공개 설정만). PaymentView: id,orderId,botId,kind,productName,amount,currency,paidAt,status,refundedAmount,refundEligible,refundIneligibleReason. 상품 100/3000·500/10000·1000/18000, 서버 가격 고정. 주문 30분, PG 미확정이면 UNKNOWN/PENDING 유지, 시간만으로 실패 처리 금지. 서버 조회 금액·통화·거래 ID·상태 일치 확인 후 결제/생성 또는 충전 원장 원자 반영. 콜백·웹훅·대조 동일 서비스, 중복/역순 방어. 늦은 성공 업무 정책 확정, PG SDK 필드·서명·수동 승인·결과 대조·취소 지원은 외부 연동 기술 검증 필요. 환불 접수 전 진행 충전은 대조 완료 후 정산 대상으로 포함한다.
 
 ### 14.4 도메인 4
 
@@ -1717,7 +1717,7 @@ C-12 중 발급·갱신·폐기 및 STOMP 인증에는 이 절을 적용한다. 
 
 | API | 현재 동작·차이 |
 |---|---|
-| 04-02 `GET /token-products` | `TokenProductController`. 로그인만 필요. `{products:[{code,quantity,amount}]}` — 값은 `application.yml`의 `app.token.products`(TOKEN_500: 500개·10,000원) |
+| 04-02 `GET /token-products` | `TokenProductController`. 로그인만 필요. `{products:[{code,quantity,amount}]}` — 값은 `application.yml`의 `app.token.products`(TOKEN_500: 500개·10,000원, TOKEN_100: 100개·3,000원, TOKEN_1000: 1,000개·18,000원) |
 | 04-01, 04-03~09 | 미구현. `PaymentGateway` 인터페이스와 `FakePaymentGateway`(local·test)만 있고 포트원 실제 구현·`prod` 빈은 없음 |
 
 ### B.5 RAG 생성·검수
