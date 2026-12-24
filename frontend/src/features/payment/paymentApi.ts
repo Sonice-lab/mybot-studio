@@ -15,7 +15,7 @@ export interface PaymentView {
   refundedAmount: number;
   refundEligible: boolean;
   refundIneligibleReason: string | null;
-  refundRequestId: string | null; // 진행 중이거나 끝난 환불 요청 (환불 상세 링크용)
+  refundRequestId: string | null; // 가장 최근 환불 요청 (환불 상세 링크용, 취소·철회 제외)
 }
 
 export interface PaymentPage {

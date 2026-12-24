@@ -588,7 +588,7 @@
 |---|---|
 | 접근 대상·우선순위 | C/O P0 |
 | 요청 | cursor,limit; P1 kind,status,기간 |
-| 응답 및 조건 | PaymentView 목록. refundRequestId(nullable): 진행 중이거나 끝난 환불 요청 ID, 환불 상세(C12) 링크용. 반려·취소·철회된 요청은 제외 |
+| 응답 및 조건 | PaymentView 목록. refundRequestId(nullable): 가장 최근 환불 요청 ID, 환불 상세(C12) 링크용. 반려 포함, 고객 취소·판정 철회된 요청은 제외 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
 | 기능 | [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) / [F-PAY-004](./functional-spec.md#f-pay-004-전체-결제환불-내역-p1) |
 | 업무 규칙·완료 기준 | BR-PAY-03 · AC-47 · AC-67 · BR-PAY-01 · BR-PAY-02 · AC-29 |
@@ -601,7 +601,7 @@
 |---|---|
 | 접근 대상·우선순위 | C/O P0 |
 | 요청 | 없음 |
-| 응답 및 조건 | PaymentView. refundRequestId(nullable): 진행 중이거나 끝난 환불 요청 ID, 환불 상세(C12) 링크용. 반려·취소·철회된 요청은 제외 |
+| 응답 및 조건 | PaymentView. refundRequestId(nullable): 가장 최근 환불 요청 ID, 환불 상세(C12) 링크용. 반려 포함, 고객 취소·판정 철회된 요청은 제외 |
 | 성공 상태 | 원본 계약 참조; 미표기 시 공통 상태 규칙 적용 |
 | 기능 | [F-PAY-003](./functional-spec.md#f-pay-003-최소-결제-조회-p0) |
 | 업무 규칙·완료 기준 | BR-PAY-03 · AC-47 · AC-67 |

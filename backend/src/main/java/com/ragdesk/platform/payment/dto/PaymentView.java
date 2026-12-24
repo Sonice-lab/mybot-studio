@@ -15,5 +15,5 @@ public record PaymentView(
     long refundedAmount,
     boolean refundEligible,
     String refundIneligibleReason,
-    String refundRequestId // 환불 상세(C12) 링크용. 진행 중이거나 끝난 환불 요청, 없으면 null (#69)
+    String refundRequestId // 환불 상세(C12) 링크용. 취소·철회를 뺀 가장 최근 환불 요청, 없으면 null (#69)
 ) {}
