@@ -268,6 +268,14 @@
   gap: 0.5rem 1rem;
 }
 
+.support-list-page--customer .support-list-heading {
+  min-block-size: 42px;
+}
+
+.support-list-page--customer:not(:has(> .support-pagination)) .support-room-results {
+  margin-block-end: calc(42px + 0.65rem);
+}
+
 .support-list-refresh {
   margin-inline-start: auto;
   justify-content: flex-end;
@@ -509,8 +517,13 @@
 
 .support-transcript {
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   min-height: 0;
   padding: 0.25rem;
+}
+
+.support-transcript:focus-visible {
+  outline: none;
 }
 
 .support-transcript-empty {

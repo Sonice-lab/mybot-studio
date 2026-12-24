@@ -86,11 +86,12 @@ export function SubmissionQuestionList({
                   삭제
                 </button>
               </div>
-              {error && (
-                <p id={`${inputId}-error`} className="c05-error">
-                  {error}
-                </p>
-              )}
+              <div className="c05-field-feedback">
+                {error && (
+                  <p id={`${inputId}-error`} className="c05-error">{error}</p>
+                )}
+                <span className="c05-help c05-count">({row.text.length}/{MAX_QUESTION_LENGTH}자)</span>
+              </div>
             </li>
           );
         })}

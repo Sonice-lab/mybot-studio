@@ -1,0 +1,19 @@
+.google-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-family: 'Plus Jakarta Sans Variable', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* 주황 버튼 안에서는 글자도 주황 계열로 */
+.button--brand .google-mark {
+  color: var(--color-accent-strong);
+}

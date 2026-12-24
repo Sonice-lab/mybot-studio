@@ -33,7 +33,7 @@
 }
 
 .app-header__logo {
-  height: 32px;
+  height: 42px;
   width: auto;
 }
 
@@ -79,10 +79,65 @@
   cursor: not-allowed;
 }
 
+/* 맨 위 접이식 묶음: 이용 안내(고객)·서비스 페이지(운영자) */
+.side-menu__guide {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.side-menu__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 24px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.side-menu__toggle:hover,
+.side-menu__toggle[aria-expanded='true'] {
+  color: var(--text-h);
+}
+
+.side-menu__link--sub {
+  padding-left: 36px;
+  font-size: 15px;
+}
+
+.side-menu__link--sub:hover {
+  color: var(--text-h);
+}
+
 .layout__main {
   flex: 1;
   min-width: 0;
   padding: 24px;
+}
+
+/* 제작·문의 페이지 본문을 상단 로그아웃 버튼의 왼쪽 기준선까지 확장한다. */
+.layout__main > :is(
+    .support-list-page,
+    .o02-page,
+    .o03-page,
+    .o05-page,
+    .o06-page,
+    .c05-page,
+    .c06-page
+  ):not(.support-chat-page) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: calc(100% - 5.5rem);
+  margin-inline: 0;
+}
+
+.layout__main > .c05-page {
+  padding-inline: 0;
 }
 
 /* 모바일: 사이드 메뉴를 위쪽 가로 메뉴로 */
@@ -101,6 +156,7 @@
 
   .side-menu ul {
     display: flex;
+    flex-wrap: wrap; /* 약 580px에서 가로 스크롤이 생기던 메뉴를 두 줄로 */
   }
 
   .side-menu__link {
@@ -108,8 +164,31 @@
     white-space: nowrap;
   }
 
+  .side-menu__guide {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .side-menu__toggle {
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 10px 16px;
+  }
+
   .layout__main {
     padding: 16px;
+  }
+
+  .layout__main > :is(
+      .support-list-page,
+      .o02-page,
+      .o03-page,
+      .o05-page,
+      .o06-page,
+      .c05-page,
+      .c06-page
+    ):not(.support-chat-page) {
+    max-inline-size: 100%;
   }
 }
 
@@ -212,5 +291,31 @@
 
   .app-footer__links {
     justify-content: flex-start;
+  }
+}
+
+/* ---- 좁은 화면 헤더: 이름·로그아웃이 두 줄로 꺾이지 않게 ---- */
+.app-header__actions .button {
+  white-space: nowrap;
+}
+
+.app-header__user {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .app-header {
+    padding: 12px 16px;
+  }
+
+  .app-header__actions {
+    gap: 8px;
+  }
+
+  /* 긴 이름은 말줄임 (전체 이름은 회원정보에서 확인) */
+  .app-header__user {
+    max-width: 5em;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

@@ -1,4 +1,4 @@
-// C01 "내 챗봇 공방" 카드 한 장: 이름·운영 상태·잔액·켜기/끄기·설치 코드 복사·상세 이동
+// C01 "내 챗봇 공방" 카드 한 장: 이름·운영 상태·잔액·켜기/끄기·설치 코드 복사·충전·상세 이동
 import { useState } from 'react';
 import { generatePath, Link } from 'react-router';
 import { paths } from '../../app/router/paths';
@@ -37,20 +37,19 @@ export function BotCard({ initial }: { initial: BotView }) {
   };
 
   return (
-    <li className="bot-card">
+    <li className="bot-card bot-card--summary">
       <div className="bot-card__head">
-        <span className="bot-avatar" aria-hidden="true">
-          🤖
-        </span>
         <div className="bot-card__title">
-          <h2>{botTitle(bot)}</h2>
+          <div className="bot-card__name">
+            <h2>{botTitle(bot)}</h2>
+            <BotStatusBadge bot={bot} />
+          </div>
           {bot.siteName && <p className="bot-muted">{bot.siteName}</p>}
         </div>
-        <BotStatusBadge bot={bot} />
       </div>
 
-      <dl className="bot-facts">
-        <dt>토큰 잔액</dt>
+      <dl className="bot-stat">
+        <dt>남은 토큰 잔액</dt>
         <dd>
           <WalletSummary botId={botId} />
         </dd>
@@ -58,10 +57,10 @@ export function BotCard({ initial }: { initial: BotView }) {
 
       <div className="bot-card__actions">
         <Link
-          className="button button--primary"
+          className="button button--primary bot-card__main-action"
           to={generatePath(paths.C07, { botId })}
         >
-          관리
+          관리하기
         </Link>
         {isIssued(bot) && (
           <button
@@ -73,8 +72,16 @@ export function BotCard({ initial }: { initial: BotView }) {
             설치 코드 복사
           </button>
         )}
-        <ActivationControl bot={bot} onChanged={setBot} />
+        {isIssued(bot) && (
+          <Link
+            className="button"
+            to={`${paths.C10}?botId=${encodeURIComponent(botId)}`}
+          >
+            토큰 충전
+          </Link>
+        )}
       </div>
+      <ActivationControl bot={bot} onChanged={setBot} />
       <p className="bot-copy-result" role="status">
         {copy === 'done' && '설치 코드를 복사했습니다.'}
         {copy === 'failed' && copyError}

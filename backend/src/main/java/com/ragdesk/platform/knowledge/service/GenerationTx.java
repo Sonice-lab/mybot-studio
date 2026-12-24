@@ -1,5 +1,6 @@
 package com.ragdesk.platform.knowledge.service;
 
+import com.ragdesk.platform.application.service.JobNotificationLabeler;
 import com.ragdesk.platform.application.service.ProductionJobGenerationService;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
@@ -29,6 +30,7 @@ public class GenerationTx {
     private final KnowledgeVersionRepository knowledgeVersionRepository;
     private final ProductionJobGenerationService productionJobGenerationService;
     private final NotificationService notificationService;
+    private final JobNotificationLabeler jobNotificationLabeler;
     private final Clock clock;
 
     // QUEUED → RUNNING + 작업 GENERATING. 이 호출만 실행권을 얻으면 true, 이미 누가 가져갔거나 종료됐으면 false
@@ -83,7 +85,7 @@ public class GenerationTx {
             "GENERATION_FAILED:run:" + run.getId(),
             NotificationType.GENERATION_FAILED,
             new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, run.getJobId()),
-            "지식 생성 실패 (작업 " + run.getJobId() + ", " + run.getAttempt() + "회차): " + errorCode);
+            "지식 생성 실패 (" + jobNotificationLabeler.label(run.getJobId()) + ", " + run.getAttempt() + "회차): " + errorCode);
     }
 
     private GenerationRun findRun(Long runId) {

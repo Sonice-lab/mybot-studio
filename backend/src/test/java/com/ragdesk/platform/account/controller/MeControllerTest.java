@@ -1,5 +1,6 @@
 package com.ragdesk.platform.account.controller;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -14,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import com.ragdesk.platform.account.dto.MemberView;
+import com.ragdesk.platform.account.dto.ProfileRequest;
 import com.ragdesk.platform.account.entity.MemberStatus;
 import com.ragdesk.platform.account.service.ProfileService;
 import com.ragdesk.platform.global.auth.LoginUser;
@@ -126,6 +128,22 @@ class MeControllerTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors[*].field", containsInAnyOrder("name", "phone")));
+        verifyNoInteractions(profileService);
+    }
+
+    @Test
+    void invalidPhoneShowsGuideMessageInsteadOfPattern() throws Exception {
+        // 정규식이 담긴 기본 문구 대신 안내 문구 (PUT·PATCH 모두)
+        String putBody = "{\"email\":\"c@example.com\",\"name\":\"테스트고객\",\"phone\":\"12345\"}";
+        mockMvc.perform(put("/api/v1/me/profile").with(csrf()).header("X-Dev-User-Id", "7")
+                .contentType(MediaType.APPLICATION_JSON).content(putBody))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors[?(@.field == 'phone')].message", contains(ProfileRequest.PHONE_MESSAGE)));
+
+        mockMvc.perform(patch("/api/v1/me/profile").with(csrf()).header("X-Dev-User-Id", "7")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"12345\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors[?(@.field == 'phone')].message", contains(ProfileRequest.PHONE_MESSAGE)));
         verifyNoInteractions(profileService);
     }
 

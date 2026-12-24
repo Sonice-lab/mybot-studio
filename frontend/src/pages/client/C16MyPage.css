@@ -1,0 +1,35 @@
+/* C16 회원정보 배치. 카드·입력칸 모양과 색은 shared/ui/screen.css를 그대로 씀 */
+.c16 {
+  max-width: 672px;
+}
+
+/* 이메일은 한 줄 전체, 이름·전화번호는 나란히 */
+.c16__form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.c16__form > * {
+  grid-column: 1 / -1;
+  align-content: start;
+}
+
+.c16__form > .c16__field--name,
+.c16__form > .c16__field--phone {
+  grid-column: auto;
+}
+
+.c16__form input {
+  max-width: none;
+}
+
+/* 탈퇴 버튼이 카드 너비만큼 늘어나지 않게 */
+.c16 > .screen-card > .button {
+  justify-self: start;
+}
+
+@media (max-width: 600px) {
+  .c16__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

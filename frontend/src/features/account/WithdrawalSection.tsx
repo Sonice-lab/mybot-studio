@@ -5,6 +5,7 @@ import { generatePath, Link, useNavigate } from 'react-router';
 import { useAuth } from '../../app/providers/useAuth';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
+import { setLogoutReason } from '../../shared/api/logoutNotice';
 import { withdrawalApi } from './withdrawalApi';
 import type {
   ForfeitSummary,
@@ -17,13 +18,19 @@ type State =
   | { status: 'error' }
   | { status: 'ready'; eligibility: WithdrawalEligibility };
 
+// 어느 챗봇·결제 건인지 (같은 문장이 여러 줄 나와도 구분되게). 금액은 응답에 없어 결제 번호로 표시
+function target(blocker: WithdrawalBlocker, refLabel: string): string {
+  const bot = blocker.botId ? `챗봇 #${blocker.botId} · ` : '';
+  return `[${bot}${refLabel} #${blocker.refId}] `;
+}
+
 // 막는 조건 한 줄: 이유 + 해결하러 갈 화면
 function BlockerItem({ blocker }: { blocker: WithdrawalBlocker }) {
   switch (blocker.type) {
     case 'OPEN_REFUND':
       return (
         <li>
-          진행 중인 환불이 있습니다.{' '}
+          {target(blocker, '환불')}진행 중인 환불이 있습니다.{' '}
           <Link to={generatePath(paths.C12, { refundId: blocker.refId })}>
             환불 상세 보기
           </Link>
@@ -32,8 +39,8 @@ function BlockerItem({ blocker }: { blocker: WithdrawalBlocker }) {
     case 'REFUNDABLE_CHARGE':
       return (
         <li>
-          사용하지 않은 충전 토큰이 있습니다. 환불을 신청하거나 사용한 뒤 탈퇴할
-          수 있습니다.{' '}
+          {target(blocker, '결제')}사용하지 않은 충전 토큰이 있습니다. 환불을
+          신청하거나 사용한 뒤 탈퇴할 수 있습니다.{' '}
           <Link
             to={`${generatePath(paths.C12, { refundId: 'new' })}?paymentId=${encodeURIComponent(blocker.refId)}`}
           >
@@ -44,22 +51,23 @@ function BlockerItem({ blocker }: { blocker: WithdrawalBlocker }) {
     case 'PENDING_CHARGE':
       return (
         <li>
-          결과를 확인 중인 충전 결제가 있습니다. 결제 결과가 확정된 뒤 탈퇴할 수
-          있습니다. <Link to={paths.C11}>결제 내역 보기</Link>
+          {target(blocker, '주문')}결과를 확인 중인 충전 결제가 있습니다. 결제
+          결과가 확정된 뒤 탈퇴할 수 있습니다.{' '}
+          <Link to={paths.C11}>결제 내역 보기</Link>
         </li>
       );
     case 'OPEN_JOB':
       return (
         <li>
-          진행 중인 제작 업무가 있습니다.{' '}
-          <Link to={paths.C03}>상담 내역 보기</Link>
+          {target(blocker, '제작')}진행 중인 제작 업무가 있습니다.{' '}
+          <Link to={paths.C03}>문의 보기</Link>
         </li>
       );
     case 'SETTLEMENT_PENDING':
       return (
         <li>
-          환불이 끝난 챗봇에 정산되지 않은 충전 토큰이 남아 있습니다. 운영자가
-          남은 금액을 정산한 뒤 탈퇴할 수 있습니다.{' '}
+          {target(blocker, '결제')}환불이 끝난 챗봇에 정산되지 않은 충전 토큰이
+          남아 있습니다. 운영자가 남은 금액을 정산한 뒤 탈퇴할 수 있습니다.{' '}
           <Link to={paths.C11}>결제 내역 보기</Link>
         </li>
       );
@@ -134,7 +142,11 @@ function WithdrawalDialog({
           disabled={submitting}
           onChange={(event) => setAgreed(event.target.checked)}
         />{' '}
-        남은 토큰을 환불 없이 포기하는 데 동의합니다.
+        {eligibility.forfeitSummary.basicTokens +
+          eligibility.forfeitSummary.paidTokens >
+        0
+          ? '남은 토큰을 환불 없이 포기하는 데 동의합니다.'
+          : '탈퇴에 동의합니다.'}
       </label>
       {error && <p role="alert">{error}</p>}
       <div>
@@ -202,9 +214,10 @@ export function WithdrawalSection({
     setDialogError(null);
     try {
       await withdrawalApi.withdraw();
-      // 서버 세션은 이미 폐기됨 → 화면의 로그인 정보만 지우고 첫 화면으로
+      // 서버 세션은 이미 폐기됨 → 화면의 로그인 정보만 지우고 로그인 화면에서 완료 안내
+      setLogoutReason('withdrawn');
       await logout();
-      navigate(paths.P01, { replace: true });
+      navigate(paths.P02, { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'WITHDRAWAL_BLOCKED') {
         // 신청은 접수됨 → 회원 상태(WITHDRAWAL_REQUESTED)와 막는 조건을 다시 불러옴
@@ -230,7 +243,7 @@ export function WithdrawalSection({
     state.status === 'ready' && !(withdrawalRequested && blockers.length > 0);
 
   return (
-    <section aria-labelledby="withdrawal-title">
+    <section className="screen-card" aria-labelledby="withdrawal-title">
       <h2 id="withdrawal-title">회원 탈퇴</h2>
       <p>
         탈퇴를 신청하면 철회할 수 없습니다. 신청 후에는 새 제작·교체·충전을 할
@@ -238,12 +251,16 @@ export function WithdrawalSection({
       </p>
 
       {withdrawalRequested && (
-        <p role="status">
+        <p className="screen-status" role="status">
           탈퇴가 신청된 상태입니다. 아래 조건이 정리되면 탈퇴를 완료할 수
           있습니다.
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="screen-status" role="status">
+          {notice}
+        </p>
+      )}
 
       {state.status === 'loading' && (
         <p role="status">탈퇴 조건을 확인하는 중…</p>
@@ -263,7 +280,7 @@ export function WithdrawalSection({
           {blockers.length > 0 ? (
             <>
               <p>먼저 아래 항목을 정리해야 탈퇴할 수 있습니다.</p>
-              <ul>
+              <ul className="screen-list">
                 {blockers.map((blocker) => (
                   <BlockerItem
                     key={`${blocker.type}-${blocker.refId}`}
@@ -276,6 +293,10 @@ export function WithdrawalSection({
             <p>탈퇴를 막는 항목이 없습니다.</p>
           )}
           <p>{forfeitText(state.eligibility.forfeitSummary)}</p>
+          <p className="screen-note">
+            환불할 수 있는 충전분(쓰지 않은 충전 건)은 포기 대상에서 제외됩니다.
+            먼저 환불을 신청해 주세요.
+          </p>
         </>
       )}
 

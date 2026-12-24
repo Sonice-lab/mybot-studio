@@ -117,7 +117,12 @@ export function isOtherAdmin(
 
 export function hasAction(
   actions: readonly string[],
-  action: 'REQUEST_SUBMISSION' | 'REQUEST_REVISION' | 'REGISTER_QUOTE',
+  action:
+    | 'REQUEST_SUBMISSION'
+    | 'REQUEST_REVISION'
+    | 'REGISTER_QUOTE'
+    | 'MARK_IMPOSSIBLE'
+    | 'WITHDRAW_IMPOSSIBLE',
 ): boolean {
   return actions.includes(action);
 }

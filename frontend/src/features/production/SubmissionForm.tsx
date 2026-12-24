@@ -311,16 +311,10 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
         void submit();
       }}
     >
-      {formError && (
-        <p id={SUMMARY_ID} className="c05-summary" role="alert" tabIndex={-1}>
-          {formError}
-        </p>
-      )}
-
       {resubmit && previous && (
         <p className="c05-note">
-          직전 제출: {previous.version}차 · {previous.fileName} ·{' '}
-          {previous.pageCount}쪽. 이전 입력값을 채워 두었습니다. PDF 파일은
+          직전 제출: v{previous.version} · {previous.fileName} ·{' '}
+          {previous.pageCount} 페이지. 이전 입력값을 채워 두었습니다. PDF 파일은
           다시 선택해 주세요.
         </p>
       )}
@@ -329,6 +323,9 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
         <label className="c05-label" htmlFor="c05-file">
           PDF 파일
         </label>
+        <p id="c05-file-help" className="c05-help">
+          {FILE_HELP}
+        </p>
         <input
           id="c05-file"
           className="c05-input"
@@ -348,15 +345,12 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
             }));
           }}
         />
-        <p id="c05-file-help" className="c05-help">
-          {FILE_HELP}
-          {file && ` (선택: ${file.name}, ${formatSize(file.size)})`}
-        </p>
-        {errors.file && (
-          <p id="c05-file-error" className="c05-error">
-            {errors.file}
-          </p>
-        )}
+        <div className="c05-field-feedback">
+          {errors.file && (
+            <p id="c05-file-error" className="c05-error">{errors.file}</p>
+          )}
+          {file && <span className="c05-help c05-count">{formatSize(file.size)}</span>}
+        </div>
       </div>
 
       <div className="c05-field">
@@ -466,6 +460,12 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
         onAdd={() => setRows((current) => [...current, makeRow()])}
         onRemove={removeRow}
       />
+
+      {formError && (
+        <p id={SUMMARY_ID} className="c05-summary" role="alert" tabIndex={-1}>
+          {formError}
+        </p>
+      )}
 
       <SubmitButton
         type="submit"

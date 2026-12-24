@@ -3,12 +3,9 @@
 // 가운데 메뉴(navItems)는 서비스 소개(P01)처럼 한 화면 안에서 구역으로 이동할 때만 레이아웃이 넘겨줌
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { GoogleMark } from '../GoogleMark';
+import type { MenuItem } from './SideMenu';
 import './AppHeader.css';
-
-export interface HeaderNavItem {
-  label: string;
-  href: string; // 같은 화면 안의 구역 주소 (예: #intro-fields)
-}
 
 interface AppHeaderProps {
   homeTo: string;
@@ -20,7 +17,8 @@ interface AppHeaderProps {
   // (필수정보 미입력 상태에서 알림 API를 부르면 403 PROFILE_REQUIRED가 반복될 수 있음)
   showNotification?: boolean;
   notification?: ReactNode; // N01 헤더 알림 (#91, features/notification)
-  navItems?: readonly HeaderNavItem[];
+  navItems?: readonly MenuItem[];
+  menu?: ReactNode; // 이름 오른쪽의 드롭다운 (서비스 소개에서 내 작업 화면으로 이동)
 }
 
 export function AppHeader({
@@ -31,11 +29,12 @@ export function AppHeader({
   showNotification = true,
   notification,
   navItems,
+  menu,
 }: AppHeaderProps) {
   return (
     <header className="app-header">
       <Link to={homeTo} className="app-header__brand">
-        <img src="/mybot-logo-temp.png" alt="" className="app-header__logo" />
+        <img src="/mybot-logo.png" alt="" className="app-header__logo" />
         <span className="app-header__brand-text">
           <span className="app-header__brand-name">MyBot Studio</span>
           <span className="app-header__tagline">
@@ -46,13 +45,9 @@ export function AppHeader({
       {navItems && navItems.length > 0 && (
         <nav className="app-header__nav" aria-label="서비스 소개 메뉴">
           {navItems.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="app-header__nav-link"
-            >
+            <Link key={item.to} to={item.to} className="app-header__nav-link">
               {item.label}
-            </a>
+            </Link>
           ))}
         </nav>
       )}
@@ -63,6 +58,7 @@ export function AppHeader({
             <div className="app-header__notification">{notification}</div>
           )}
           {userName && <span className="app-header__user">{userName}</span>}
+          {menu}
           <button type="button" className="button" onClick={onLogout}>
             로그아웃
           </button>
@@ -70,8 +66,12 @@ export function AppHeader({
       ) : (
         loginTo && (
           <div className="app-header__actions">
-            <Link to={loginTo} className="button button--brand">
-              Google로 시작하기
+            <Link
+              to={loginTo}
+              className="button button--brand app-header__login"
+            >
+              <GoogleMark />
+              Google로 로그인
             </Link>
           </div>
         )

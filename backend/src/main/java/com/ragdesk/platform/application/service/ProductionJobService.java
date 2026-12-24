@@ -31,6 +31,7 @@ public class ProductionJobService {
     private final ProductionJobRepository productionJobRepository;
     private final WorkEventRepository workEventRepository;
     private final NotificationService notificationService;
+    private final JobNotificationLabeler jobNotificationLabeler;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public JobView apply(LoginUser loginUser) {
@@ -54,7 +55,7 @@ public class ProductionJobService {
             "job-applied:" + jobId,
             NotificationType.PRODUCTION_REQUESTED,
             new NotificationTarget(NotificationTargetType.PRODUCTION_JOB, jobId),
-            "새로운 제작 신청이 접수되었습니다."
+            "새로운 제작 신청이 접수되었습니다. (" + jobNotificationLabeler.label(jobId, botId) + ")"
         );
 
         return JobView.fromInitialApplication(job);

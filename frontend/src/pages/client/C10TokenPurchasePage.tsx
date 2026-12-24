@@ -2,9 +2,12 @@
 // 흐름: 챗봇·상품 선택 → 주문 생성 → (포트원 결제창) → 확정 → 성공하면 C09로 이동
 // 주문 응답에 pgCheckout이 있으면 포트원 결제창으로 받은 결제 토큰으로 확정하고,
 // pgCheckout이 null이면(포트원 설정이 없는 local·test) 모의 토큰으로 확정 (Fake PG가 성공 처리)
-// 스타일: 최종 디자인 미확정이라 화면 전용 CSS 없이 공통(index.css)만 사용
+// 선택한 챗봇의 현재 잔액을 보여 주고, 충전이 끝나면 C09에 "N개를 충전했습니다" 안내를 넘김
+// 탈퇴를 신청한 계정은 충전할 수 없으므로 버튼을 미리 끄고 이유를 보여 줌
+// 스타일: 공통 화면 모양(shared/ui/screen.css) + 이 화면의 배치(C10TokenPurchasePage.css)
 import { useEffect, useState } from 'react';
 import { generatePath, useNavigate, useSearchParams } from 'react-router';
+import { useAuth } from '../../app/providers/useAuth';
 import { paths } from '../../app/router/paths';
 import { chatbotApi } from '../../features/chatbot/chatbotApi';
 import type { BotView } from '../../features/chatbot/types';
@@ -23,6 +26,8 @@ import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
+import '../../shared/ui/screen.css';
+import './C10TokenPurchasePage.css';
 
 type PageState =
   | { status: 'loading' }
@@ -61,8 +66,26 @@ function won(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`;
 }
 
+// 상품 카드 위 한 줄 소개 (화면 문구라 서버에 없음). 모르는 상품 코드는 소개 없이 표시
+const PRODUCT_TAGS: Record<string, string> = {
+  TOKEN_100: '소규모 테스트',
+  TOKEN_500: '가장 인기',
+  TOKEN_1000: '대용량 할인',
+};
+
+// 상품 카드는 수량이 적은 것부터 (처음 선택은 서버 목록의 첫 상품 그대로)
+function sortByQuantity(products: TokenProduct[]): TokenProduct[] {
+  return [...products].sort((a, b) => a.quantity - b.quantity);
+}
+
+// 잔액 한 줄: 불러오는 중이거나 실패하면 null (충전은 막지 않음)
+type Balance = { botId: string; available: number } | null;
+
 export function C10TokenPurchasePage() {
   const navigate = useNavigate();
+  const { me } = useAuth();
+  const withdrawalRequested = me?.status === 'WITHDRAWAL_REQUESTED';
+  const [balance, setBalance] = useState<Balance>(null);
   const [searchParams] = useSearchParams();
   const [state, setState] = useState<PageState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -106,6 +129,23 @@ export function C10TokenPurchasePage() {
     setReloadKey((key) => key + 1);
   };
 
+  // 고른 챗봇의 현재 잔액. 다른 챗봇으로 바꾸면 늦게 온 옛 응답은 버림
+  useEffect(() => {
+    if (!botId) return;
+    let cancelled = false;
+    tokenApi.getWallet(botId).then(
+      (wallet) => {
+        if (!cancelled) setBalance({ botId, available: wallet.available });
+      },
+      () => {
+        if (!cancelled) setBalance(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [botId]);
+
   const charge = async () => {
     if (submit.status === 'busy' || !botId || !productCode) return;
     setSubmit({ status: 'busy' });
@@ -141,7 +181,11 @@ export function C10TokenPurchasePage() {
       }
       const confirmed = await tokenApi.confirmOrder(order.id, paymentToken);
       if (confirmed.status === 'PAID') {
-        navigate(generatePath(paths.C09, { botId }));
+        const notice =
+          order.tokenQuantity === null
+            ? '토큰을 충전했습니다.'
+            : `토큰 ${order.tokenQuantity.toLocaleString('ko-KR')}개를 충전했습니다.`;
+        navigate(generatePath(paths.C09, { botId }), { state: { notice } });
         return;
       }
       setSubmit({ status: 'pending' });
@@ -154,12 +198,20 @@ export function C10TokenPurchasePage() {
     state.status === 'ready'
       ? state.bots.find((bot) => bot.id === botId)
       : undefined;
-  const blocked = selectedBot?.refundBlocked ?? false;
+  const selectedProduct =
+    state.status === 'ready'
+      ? state.products.find((product) => product.code === productCode)
+      : undefined;
+  const refundBlocked = selectedBot?.refundBlocked ?? false;
+  const blocked = refundBlocked || withdrawalRequested;
 
   return (
-    <section>
-      <header>
-        <h1>토큰 결제</h1>
+    <section className="screen c10">
+      <header className="screen__header">
+        <div>
+          <h1>토큰 결제</h1>
+          <p className="screen__sub">충전한 토큰은 선택한 챗봇에 적립됩니다.</p>
+        </div>
       </header>
 
       {state.status === 'loading' && <LoadingView />}
@@ -171,19 +223,21 @@ export function C10TokenPurchasePage() {
       )}
       {state.status === 'ready' && state.bots.length > 0 && (
         <form
+          className="screen-card c10__form"
           onSubmit={(event) => {
             event.preventDefault();
             void charge();
           }}
         >
-          <p>
-            <label htmlFor="c10-bot">충전할 챗봇</label>{' '}
+          <div className="screen-field">
+            <label htmlFor="c10-bot">충전할 챗봇 선택</label>
             <select
               id="c10-bot"
               value={botId}
               disabled={submit.status === 'busy'}
               onChange={(event) => {
                 setBotId(event.target.value);
+                setBalance(null);
                 setSubmit({ status: 'idle' });
               }}
             >
@@ -194,55 +248,95 @@ export function C10TokenPurchasePage() {
                 </option>
               ))}
             </select>
-          </p>
+            <span className="screen-note">
+              현재 잔액:{' '}
+              {balance && balance.botId === botId
+                ? `${balance.available.toLocaleString('ko-KR')}개`
+                : '확인 중…'}
+            </span>
+          </div>
 
-          <fieldset disabled={submit.status === 'busy'}>
+          <fieldset
+            className="screen-options c10__products"
+            disabled={submit.status === 'busy'}
+          >
             <legend>상품</legend>
-            {state.products.map((product) => (
-              <p key={product.code}>
-                <label>
-                  <input
-                    type="radio"
-                    name="product"
-                    value={product.code}
-                    checked={productCode === product.code}
-                    onChange={() => setProductCode(product.code)}
-                  />{' '}
-                  토큰 {product.quantity.toLocaleString('ko-KR')}개 ·{' '}
-                  {won(product.amount)}
-                </label>
-              </p>
+            {sortByQuantity(state.products).map((product) => (
+              <label key={product.code} className="screen-option c10__product">
+                <input
+                  type="radio"
+                  name="product"
+                  value={product.code}
+                  checked={productCode === product.code}
+                  onChange={() => setProductCode(product.code)}
+                />
+                <span className="c10__product-text">
+                  {PRODUCT_TAGS[product.code] && (
+                    <span className="c10__tag">
+                      {PRODUCT_TAGS[product.code]}
+                    </span>
+                  )}
+                  <strong className="c10__quantity">
+                    {product.quantity.toLocaleString('ko-KR')} 토큰
+                  </strong>
+                  <span className="c10__price">{won(product.amount)}</span>
+                </span>
+              </label>
             ))}
           </fieldset>
 
-          {blocked && (
-            <p role="alert">환불이 진행 중인 챗봇은 충전할 수 없습니다.</p>
+          {selectedProduct && (
+            <p className="c10__total">
+              <span>최종 결제 금액</span>
+              <strong className="c10__amount">
+                {won(selectedProduct.amount)}
+              </strong>
+            </p>
           )}
 
-          <p>
+          {withdrawalRequested && (
+            <p className="screen-alert" role="alert">
+              탈퇴를 신청한 계정은 토큰을 충전할 수 없습니다.
+            </p>
+          )}
+          {!withdrawalRequested && refundBlocked && (
+            <p className="screen-alert" role="alert">
+              환불이 진행 중인 챗봇은 충전할 수 없습니다.
+            </p>
+          )}
+
+          <p className="screen__actions">
             <button
               type="submit"
-              className="button button--primary"
+              className="button button--primary c10__submit"
               disabled={submit.status === 'busy' || blocked || !productCode}
             >
               {submit.status === 'busy'
                 ? '처리 중…'
                 : mockMode
                   ? '모의 충전'
-                  : '충전하기'}
+                  : selectedProduct
+                    ? `${won(selectedProduct.amount)} 결제하기`
+                    : '결제하기'}
             </button>
           </p>
 
           {submit.status === 'pending' && (
-            <p role="status">
+            <p className="screen-status" role="status">
               결제를 확인하고 있습니다. 잠시 후 토큰 관리 화면에서 잔액을 확인해
               주세요.
             </p>
           )}
           {submit.status === 'canceled' && (
-            <p role="status">{PG_CANCELED_MESSAGE}</p>
+            <p className="screen-status" role="status">
+              {PG_CANCELED_MESSAGE}
+            </p>
           )}
-          {submit.status === 'error' && <p role="alert">{submit.message}</p>}
+          {submit.status === 'error' && (
+            <p className="screen-alert" role="alert">
+              {submit.message}
+            </p>
+          )}
         </form>
       )}
     </section>

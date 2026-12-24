@@ -405,3 +405,101 @@
   display: flex;
   gap: 8px;
 }
+
+/* C01 목록 배치: 제목 줄 오른쪽 버튼, 카드 2열, 잔액 요약 상자 */
+.bot-page__header--split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bot-page__header--split h1 {
+  margin-bottom: 4px;
+}
+
+.bot-page__header--split p {
+  margin: 0;
+}
+
+.bot-grid--cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+}
+
+.bot-card--summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.bot-card--summary .bot-card__head {
+  margin: 0;
+}
+
+.bot-card__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.bot-stat {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.bot-stat dt {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.bot-stat dd {
+  margin: 0;
+}
+
+.bot-stat strong {
+  font-size: 20px;
+}
+
+.bot-card__main-action {
+  flex: 1 1 120px;
+  text-align: center;
+}
+
+/* 복사 결과가 없을 때 카드 아래가 비어 보이지 않게 */
+.bot-card--summary .bot-copy-result {
+  min-height: 0;
+  padding-left: 0;
+}
+
+.bot-card--summary .bot-copy-result:empty {
+  margin-top: -16px;
+}
+
+/* C01 제작 진행 중 안내: 주황 강조 (색은 index.css의 accent 토큰을 바탕색과 섞어 연하게) */
+.bot-notice--progress {
+  border-color: color-mix(
+    in srgb,
+    var(--color-accent) 40%,
+    var(--color-surface)
+  );
+  background: color-mix(
+    in srgb,
+    var(--color-accent-soft) 60%,
+    var(--color-surface)
+  );
+}
+
+.bot-badge--progress {
+  border-color: var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-surface);
+}

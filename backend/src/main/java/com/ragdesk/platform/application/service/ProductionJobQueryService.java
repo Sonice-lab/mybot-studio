@@ -169,6 +169,20 @@ public class ProductionJobQueryService {
                 actions.add("REGISTER_QUOTE");
             }
 
+            // #80 제작 불가 판정: 결제 후 완료 전 작업. 서비스가 같은 규칙으로 다시 검사함
+            if (row.paidPaymentId() != null
+                && JobTransitionPolicy.canJudgeImpossible(row.status())) {
+                actions.add("MARK_IMPOSSIBLE");
+            }
+
+            // #80 판정 철회: 작업이 IMPOSSIBLE인 동안은 PG 시작 전이다 (PG를 시작하면 같은 트랜잭션에서 REFUNDING으로 바뀜).
+            // 자동 등록된 환불 요청이 아직 요청됨·승인됨일 때만 (BR-REF-06)
+            if (JobTransitionPolicy.canWithdrawImpossible(row.status())
+                && row.refundAutoCreated()
+                && ("REQUESTED".equals(row.refundStatus()) || "APPROVED".equals(row.refundStatus()))) {
+                actions.add("WITHDRAW_IMPOSSIBLE");
+            }
+
             return List.copyOf(actions);
         }
 

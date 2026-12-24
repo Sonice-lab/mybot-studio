@@ -64,7 +64,7 @@ export function canRetest(job: JobDetail): boolean {
 }
 
 export function pagesText(pages: number[] | null): string {
-  return pages && pages.length > 0 ? pages.join(', ') : '-';
+  return pages && pages.length > 0 ? pages.map((page) => `${page} 페이지`).join(', ') : '-';
 }
 
 // O07 위쪽의 작업 상태. 서버 표시 문구(displayStatus)는 고객 기준이라 자동 테스트 미통과도 "검수 중"이라
