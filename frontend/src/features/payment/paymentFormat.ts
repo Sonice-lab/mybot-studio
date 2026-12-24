@@ -21,7 +21,7 @@ export const paymentStatusLabel = (status: string) =>
 export function refundIneligibleSummary(reason: string | null): string {
   switch (reason) {
     case 'PRODUCTION_NOT_COMPLETED':
-      return '제작 완료 전';
+      return '제작 완료 전 신청 불가';
     case 'TOKENS_USED':
       return '토큰 사용·예약됨';
     case 'REFUND_REQUEST_BLOCKS_APPLICATION':
@@ -65,23 +65,13 @@ export function formatAmount(amount: number, currency: string): string {
   return currency === 'KRW' ? `${value}원` : `${value} ${currency}`;
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul',
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
+export { formatDateTime } from '../../shared/formatDateTime';
 
-// 서버는 UTC → 한국 시간으로 표시. 값이 없으면 "-"
-export function formatDateTime(iso: string | null | undefined): string {
-  return iso ? DATE_TIME.format(new Date(iso)) : '-';
-}
-
-// 발급 챗봇 이름 맵(botId → 이름)에 없으면 "챗봇 #번호"
 export function botLabel(
   botId: string,
   botNames: Readonly<Record<string, string>>,
 ): string {
-  return botNames[botId] ?? `챗봇 #${botId}`;
+  return botNames[botId] ?? '—';
 }
 
 export interface PaymentListError {

@@ -1,6 +1,6 @@
 // C11 결제 및 환불 내역 (F-PAY-003, API-04-07)
 // 환불 신청 버튼은 서버가 준 refundEligible만 따름. 환불 신청 화면(C12)으로 이동만 함
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { PaymentHistoryTable } from '../../features/payment/PaymentHistoryTable';
 import { usePaymentHistory } from '../../features/payment/usePaymentHistory';
@@ -12,6 +12,11 @@ import { SubmitButton } from '../../shared/ui/SubmitButton';
 
 export function C11PaymentHistoryPage() {
   const { state, botNames, more, reload, loadMore } = usePaymentHistory();
+  const navigate = useNavigate();
+  const linkedRefund = useLocation().state as {
+    refundId: string;
+    paymentIds: string[];
+  } | null;
 
   return (
     <section className="c11-page">
@@ -28,9 +33,8 @@ export function C11PaymentHistoryPage() {
       </header>
 
       <p className="c11-note" role="note">
-        확정된 결제 내역과 환불 반영 상태를 확인할 수 있습니다. 환불 신청이
-        가능한 건은 아래에서 바로 신청할 수 있으며, 환불 처리 결과는 상단
-        알림에서 확인할 수 있습니다.
+        결제 상세에서 환불 신청 가능 여부와 신청이 어려운 사유를 확인할 수
+        있습니다.
       </p>
 
       {state.status === 'loading' && (
@@ -48,10 +52,10 @@ export function C11PaymentHistoryPage() {
         <>
           <EmptyView message="아직 결제 내역이 없습니다. 챗봇 제작 결제나 토큰 충전을 완료하면 이곳에서 확인할 수 있습니다." />
           <div className="c11-empty-links">
-            <Link className="c11-link-button" to={paths.C02}>
+            <Link className="button" to={paths.C02}>
               제작 신청하기
             </Link>
-            <Link className="c11-link-button" to={paths.C10}>
+            <Link className="button" to={paths.C10}>
               토큰 결제
             </Link>
           </div>
@@ -61,7 +65,17 @@ export function C11PaymentHistoryPage() {
       {state.status === 'ready' && state.items.length > 0 && (
         <>
           <div className="c11-table-wrap">
-            <PaymentHistoryTable items={state.items} botNames={botNames} />
+            <PaymentHistoryTable
+              items={state.items}
+              botNames={botNames}
+              linkedRefund={linkedRefund}
+              onRefundCanceled={(refundId) => {
+                if (linkedRefund?.refundId === refundId) {
+                  void navigate(paths.C11, { replace: true, state: null });
+                }
+                reload();
+              }}
+            />
           </div>
 
           {state.nextCursor !== null && (

@@ -12,13 +12,13 @@ export type PaymentHistoryState =
 
 export type MoreState = 'idle' | 'loading' | 'error';
 
-// 발급된 챗봇만 오므로 맵에 없는 botId는 "챗봇 #번호"로 표시됨
+// 발급된 챗봇의 사이트명을 결제 항목과 연결한다.
 async function loadBotNames(): Promise<Record<string, string>> {
   try {
     const page = await chatbotApi.list();
     const names: Record<string, string> = {};
     for (const bot of page.items) {
-      names[bot.id] = bot.botName ?? bot.siteName ?? `챗봇 #${bot.id}`;
+      names[bot.id] = bot.siteName?.trim() || '—';
     }
     return names;
   } catch {
@@ -35,14 +35,15 @@ function mergeById(
 }
 
 export function usePaymentHistory() {
-  const [state, setState] = useState<PaymentHistoryState>({ status: 'loading' });
+  const [state, setState] = useState<PaymentHistoryState>({
+    status: 'loading',
+  });
   const [botNames, setBotNames] = useState<Record<string, string>>({});
   const [more, setMore] = useState<MoreState>('idle');
   const [reloadKey, setReloadKey] = useState(0);
   const generationRef = useRef(0);
 
   useEffect(() => {
-    generationRef.current += 1;
     let cancelled = false;
     void (async () => {
       const [paymentResult, names] = await Promise.all([
@@ -69,18 +70,21 @@ export function usePaymentHistory() {
     })();
     return () => {
       cancelled = true;
+      generationRef.current += 1;
     };
   }, [reloadKey]);
 
   // 새로고침·다시 시도: 첫 페이지부터
   const reload = useCallback(() => {
+    generationRef.current += 1;
     setState({ status: 'loading' });
     setMore('idle');
     setReloadKey((key) => key + 1);
   }, []);
 
   const loadMore = useCallback(async () => {
-    if (state.status !== 'ready' || !state.nextCursor) return;
+    if (state.status !== 'ready' || !state.nextCursor || more === 'loading')
+      return;
     const generation = generationRef.current;
     setMore('loading');
     try {
@@ -100,7 +104,7 @@ export function usePaymentHistory() {
       if (generationRef.current !== generation) return;
       setMore('error');
     }
-  }, [state]);
+  }, [state, more]);
 
   return { state, botNames, more, reload, loadMore };
 }

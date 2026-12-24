@@ -1,7 +1,12 @@
 /* C11 결제 및 환불 내역 — 색·모서리·그림자는 index.css 토큰만 사용 */
 .c11-page {
   display: grid;
-  gap: 16px;
+  inline-size: 100%;
+  max-inline-size: 72rem;
+  min-inline-size: 0;
+  align-self: flex-start;
+  gap: 1rem;
+  font-family: 'Pretendard Variable', Pretendard, var(--font-sans);
 }
 
 .c11-header {
@@ -28,29 +33,20 @@
   gap: 8px;
 }
 
-.c11-link-button {
-  display: inline-block;
-  padding: 8px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
 .c11-table-wrap {
+  min-inline-size: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .c11-table {
   width: 100%;
+  min-width: 54rem;
   border-collapse: collapse;
   color: var(--color-text);
-  text-align: left;
 }
 
 .c11-caption {
@@ -62,18 +58,38 @@
   white-space: nowrap;
 }
 
-.c11-table th,
-.c11-table td {
-  padding: 12px;
+.c11-table :is(th, td) {
+  padding: 10px 8px;
   border-bottom: 1px solid var(--color-border);
-  vertical-align: top;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 
 .c11-table th {
-  background: var(--color-bg);
+  background: var(--color-surface);
   color: var(--color-text-muted);
   font-weight: 600;
-  white-space: nowrap;
+}
+
+.c11-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.c11-site-scroll {
+  max-inline-size: 12rem;
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+
+.c11-site-scroll > span {
+  display: inline-block;
+  min-inline-size: 100%;
+}
+
+.c11-site-scroll:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .c11-sub {
@@ -85,82 +101,104 @@
 .c11-badge {
   display: inline-block;
   padding: 2px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 0.875em;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--code-bg);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .c11-badge--paid {
-  border-color: var(--color-success);
+  background: color-mix(
+    in srgb,
+    var(--color-success) 10%,
+    var(--color-surface)
+  );
   color: var(--color-success);
 }
 
 .c11-badge--partial {
-  border-color: var(--color-warning);
   color: var(--color-warning);
-}
-
-.c11-badge--refunded {
-  background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
 }
 
 .c11-refund {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
 }
 
-.c11-refund-link {
-  display: inline-block;
-  padding: 6px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary-strong);
-  color: var(--color-surface);
+.c11-refund-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.c11-refund-links .c11-refund-error {
+  flex-basis: 100%;
+}
+
+.c11-refund-action,
+.c11-refund-detail,
+.c11-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-decoration: none;
 }
 
-.c11-detail-link {
+.c11-refund-detail {
+  border-color: var(--color-primary-soft);
+  background: var(--color-primary-soft);
   color: var(--color-primary-strong);
-  font-size: 0.875em;
 }
 
-.c11-refund-button {
-  border: 0;
-  font: inherit;
-  cursor: pointer;
+.c11-refund-action {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-strong);
+  color: var(--color-surface);
 }
 
-.c11-notice {
-  max-width: min(420px, calc(100vw - 32px));
-  padding: 20px;
-  border: 1px solid var(--color-border, #ddd);
-  border-radius: var(--radius-sm);
+.c11-refund-error {
+  color: var(--color-error);
+  max-inline-size: 14rem;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.c11-notice__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
+.c11-refunded-amount {
+  color: var(--color-error);
+  font-weight: 600;
 }
 
-.c11-toggle {
-  padding: 4px 10px;
-  font-size: 0.875em;
+.c11-table .c11-detail-row td {
+  background: var(--color-primary-soft);
+  text-align: left;
+  white-space: normal;
 }
 
-.c11-detail-row td {
-  background: var(--color-bg);
+.c11-detail-panel {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding: 0.25rem;
+}
+
+@media (min-width: 761px) {
+  .c11-detail-panel {
+    padding-inline-start: 1.875rem;
+  }
 }
 
 .c11-detail {
+  width: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin: 0;
 }
@@ -190,6 +228,14 @@
 
 /* 좁은 화면: 행을 카드로 */
 @media (max-width: 760px) {
+  .c11-detail {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+
+  .c11-table {
+    min-width: 0;
+  }
+
   .c11-table,
   .c11-table tbody,
   .c11-table tr,
@@ -217,6 +263,7 @@
     gap: 12px;
     border-bottom: 0;
     text-align: right;
+    white-space: normal;
   }
 
   .c11-row td::before {
@@ -228,5 +275,9 @@
 
   .c11-refund {
     align-items: flex-end;
+  }
+
+  .c11-site-scroll {
+    margin-inline: 0;
   }
 }
