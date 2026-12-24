@@ -3,6 +3,7 @@ package com.ragdesk.platform.knowledge.service;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.knowledge.entity.GenerationRun;
+import com.ragdesk.platform.knowledge.entity.TestQuestionKind;
 import com.ragdesk.platform.knowledge.entity.TestReasonCode;
 import com.ragdesk.platform.knowledge.entity.TestResult;
 import com.ragdesk.platform.knowledge.entity.TestRun.QuestionSnapshot;
@@ -10,6 +11,7 @@ import com.ragdesk.platform.knowledge.repository.GenerationRunRepository;
 import com.ragdesk.platform.knowledge.service.AutoTestJudge.Judgement;
 import com.ragdesk.platform.knowledge.service.AutoTestTx.Started;
 import com.ragdesk.platform.knowledge.service.HybridRetriever.SearchResult;
+import com.ragdesk.platform.knowledge.service.RagAnswerService.RagAnswer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,7 @@ import java.util.List;
 
 // 생성 성공 뒤 자동 테스트 1회 (#45, 상세설계 7장)
 // 트랜잭션 없음: 질문마다 검색(임베딩 외부 호출)을 DB 잠금 없이 하고, 상태 변경만 AutoTestTx의 짧은 트랜잭션으로
-// LLM 답변 생성·서비스 토큰 차감 없음 (검색 평가만)
+// 고객 질문은 검색만 평가. 범위 밖 질문은 근거가 있으면 AI 답변까지 받아 거절하는지 봄 (#354). 서비스 토큰 차감 없음
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -28,6 +30,7 @@ public class AutoTestService {
 
     private final AutoTestTx autoTestTx;
     private final HybridRetriever hybridRetriever;
+    private final RagAnswerService ragAnswerService;
     private final GenerationRunRepository generationRunRepository;
     private final Clock clock;
 
@@ -60,7 +63,7 @@ public class AutoTestService {
         return autoTestTx.retest(loginUser, jobId);
     }
 
-    // 시작된 실행의 질문을 하나씩 검색·판정하고 결과를 저장 (생성 뒤 자동 실행과 재테스트가 같이 씀)
+    // 시작된 실행의 질문을 하나씩 채점하고 결과를 저장 (생성 뒤 자동 실행과 재테스트가 같이 씀)
     void execute(Long jobId, Started started) {
         List<TestResult> results = new ArrayList<>();
         for (QuestionSnapshot q : started.questions()) {
@@ -74,9 +77,32 @@ public class AutoTestService {
                 autoTestTx.fail(jobId, started.testRunId(), results);
                 return;
             }
-            results.add(result(started.testRunId(), q, AutoTestJudge.judge(q.kind(), q.expectedPages(), found), evidence(found)));
+            Judgement judgement = q.kind() == TestQuestionKind.OUTSIDE
+                ? judgeOutside(started, q, found)
+                : AutoTestJudge.judgeCustomer(q.expectedPages(), found);
+            results.add(result(started.testRunId(), q, judgement, evidence(found)));
+            if (judgement.code() == TestReasonCode.SEARCH_ERROR || judgement.code() == TestReasonCode.LLM_ERROR) {
+                autoTestTx.fail(jobId, started.testRunId(), results);
+                return;
+            }
         }
         autoTestTx.finish(jobId, started.testRunId(), results);
+    }
+
+    // 근거 점수만으로는 "해외 배송"처럼 자료와 비슷한 주제를 가르지 못함 → 방문자 답변과 같은 흐름의 결과로 판정 (#354)
+    // 근거가 부족하면 방문자 답변도 AI를 부르지 않고 거절하므로 여기서 끝냄 (AI 호출 비용 없음)
+    private Judgement judgeOutside(Started started, QuestionSnapshot q, SearchResult found) {
+        if (!found.evidenceSufficient()) {
+            return AutoTestJudge.judgeOutside(true);
+        }
+        RagAnswer answer = ragAnswerService.answer(started.knowledgeVersionId(), started.settingId(), q.text());
+        return switch (answer.outcome()) {
+            case FALLBACK -> AutoTestJudge.judgeOutside(true);
+            case ANSWERED -> AutoTestJudge.judgeOutside(false);
+            // 오류는 거절이 아님 → 실행 실패. 원인 로그는 RagAnswerService가 남김
+            case ERROR -> new Judgement(RagAnswerService.SEARCH_ERROR.equals(answer.reason())
+                ? TestReasonCode.SEARCH_ERROR : TestReasonCode.LLM_ERROR, false);
+        };
     }
 
     private TestResult result(Long testRunId, QuestionSnapshot q, Judgement j, List<TestResult.Evidence> evidence) {

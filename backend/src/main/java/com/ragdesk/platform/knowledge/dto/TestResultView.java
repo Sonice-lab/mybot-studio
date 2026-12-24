@@ -34,6 +34,7 @@ public record TestResultView(
             case OUTSIDE_FALLBACK -> "범위 밖 질문을 거절했습니다.";
             case OUTSIDE_NOT_FALLBACK -> "범위 밖 질문인데 거절하지 않았습니다.";
             case SEARCH_ERROR -> "검색 중 오류가 났습니다.";
+            case LLM_ERROR -> "AI 답변 중 오류가 났습니다.";
         };
     }
 }

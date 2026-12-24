@@ -358,11 +358,11 @@ AutoTestService --> AutoTestJudge
 
 결제 확정 TX에서 generation_runs QUEUED와 후보 knowledge_versions BUILDING 생성. 커밋 후 bounded executor 신호, DB가 실행 기준. claim은 조건부 QUEUED→RUNNING, running_slot UNIQUE. PDF 다운로드/파싱/임베딩은 TX 밖, 배치 저장은 짧은 TX에서 run 상태 재검증. 부분 실패 후보는 FAILED, 활성화 금지. 수동 재시도는 새 attempt 및 후보 버전, 이전 이력 보존. 모델·차원·청킹 설정 버전 고정. float32 BLOB 직렬화는 byte order 고정 제안, 길이=dimension×4, NaN/Infinity/zero norm 거절. PDF 페이지별 추출 및 제목/조항/Q&A 경계 우선, 긴 단락 길이 분할, heading_path와 page_start/end 보존. 초기 청크 800자/overlap 100자 제안, 실제 평가 후 조정. 임베딩 입력은 제목 경로+본문, 배치 크기는 공급자 한도 검증.
 
-자동 테스트는 고객 질문 스냅샷과 범위 밖 2개를 고정. 검색 통과율 ≥80%, 범위 밖 2/2 fallback, 추출 실패율 ≤10% 모두 충족. LLM 답변 생성 없이 검색 평가, 임베딩 비용 가능. 검수 질문은 후보 버전/설정으로 실제 RAG 실행, 출처 운영자만 표시, 서비스 토큰 미차감. 승인 TX는 bot→room→job 순서, 담당/최신 후보·설정·최신 테스트 통과 재검증, 최초 ISSUED 및 기본 100 grant_key 한 번, 교체 승인 시 bot 락 아래 최신 운영 표시 설정(siteName/contactText/contactUrl/botName/color/welcomeMessage)과 검수 후보 검색 설정을 병합한 새 불변 revision을 생성하고 활성 지식·설정 포인터를 원자 전환한다. 검색 설정 변경 시 재테스트, 표시값만 변경 시 기존 검색 테스트 유효. 후보 설정은 production_jobs.candidate_setting_id로 식별한다.
+자동 테스트는 고객 질문 스냅샷과 범위 밖 2개를 고정. 검색 통과율 ≥80%, 범위 밖 2/2 fallback, 추출 실패율 ≤10% 모두 충족. 고객 질문은 LLM 없이 검색만 평가하고, 범위 밖 질문은 근거 임계값을 넘을 때만 LLM 답변까지 받아 거절하는지 본다(#354). 검수 질문은 후보 버전/설정으로 실제 RAG 실행, 출처 운영자만 표시, 서비스 토큰 미차감. 승인 TX는 bot→room→job 순서, 담당/최신 후보·설정·최신 테스트 통과 재검증, 최초 ISSUED 및 기본 100 grant_key 한 번, 교체 승인 시 bot 락 아래 최신 운영 표시 설정(siteName/contactText/contactUrl/botName/color/welcomeMessage)과 검수 후보 검색 설정을 병합한 새 불변 revision을 생성하고 활성 지식·설정 포인터를 원자 전환한다. 검색 설정 변경 시 재테스트, 표시값만 변경 시 기존 검색 테스트 유효. 후보 설정은 production_jobs.candidate_setting_id로 식별한다.
 
 ### 후속 확정 계약 통합
 
-- BR-GEN-02 / 자동 테스트 판정 / F-GEN-005 / AC-7: 운영자가 최신 제출 PDF의 각 활성 고객 테스트 질문에 기대 근거 페이지(1부터 시작, 복수 가능)를 지정한다. 실제 검색과 동일한 근거 판정 및 최종 상위 3개 청크 중 기대 페이지와 page_start~page_end가 하나라도 겹치면 해당 질문 PASS로 판정한다. 전체 활성 고객 질문 5개 이상, 기대 페이지 누락 시 테스트 준비 불가. 검색 통과율 80% 이상, 범위 밖 2/2 FALLBACK, 추출 실패율 10% 이하 모두 충족해야 한다. LLM 생성 및 서비스 토큰 차감 없음. 페이지 일치가 문장 정확성을 보장하지 않으므로 운영자 실제 답변 검수 필수.
+- BR-GEN-02 / 자동 테스트 판정 / F-GEN-005 / AC-7: 운영자가 최신 제출 PDF의 각 활성 고객 테스트 질문에 기대 근거 페이지(1부터 시작, 복수 가능)를 지정한다. 실제 검색과 동일한 근거 판정 및 최종 상위 3개 청크 중 기대 페이지와 page_start~page_end가 하나라도 겹치면 해당 질문 PASS로 판정한다. 전체 활성 고객 질문 5개 이상, 기대 페이지 누락 시 테스트 준비 불가. 검색 통과율 80% 이상, 범위 밖 2/2 FALLBACK, 추출 실패율 10% 이하 모두 충족해야 한다. LLM은 범위 밖 질문이 근거 임계값을 넘을 때만 호출(#354), 서비스 토큰 차감 없음. 페이지 일치가 문장 정확성을 보장하지 않으므로 운영자 실제 답변 검수 필수.
 - 후보 설정 포인터: production_jobs.candidate_setting_id는 동일 bot의 불변 bot_settings FK. 검수 설정 수정 시 새 revision과 후보 포인터를 같은 TX로 갱신한다. 운영 설정은 승인 전 변경하지 않는다. 승인 시 최신 제출·후보 지식 버전·후보 설정·최신 테스트 통과 및 담당 권한을 재검증하고 활성 포인터를 원자 변경한다. 질문/기대 페이지 변경 시 기존 테스트는 승인 근거로 사용하지 않는다.
 - 테스트 결과 계약: test_results.question_id는 고객 질문 FK, 범위 밖 질문도 운영자 지정 질문 FK 사용. reason_code는 필수 판정 코드; 질문·기대 페이지 스냅샷과 검색 청크/페이지 증거를 보존한다.
 - 교체 승인 시 bot 락 아래 최신 운영 설정의 siteName/contactText/contactUrl/botName/color/welcomeMessage와 검수 후보 검색 설정을 병합하여 새 불변 setting revision 생성, 활성 지식과 함께 전환. 교체 제출의 사이트명·문의처는 검토 자료이며 최신 운영 표시값을 덮어쓰지 않는다. 최초 승인에는 제출값 사용. 검색 설정이 달라지면 재테스트 필수, 표시값만 변경되면 검색 테스트 유효. 질문 시작 스냅샷 유지.
@@ -375,7 +375,7 @@ AutoTestService --> AutoTestJudge
 
 1. RoomAssignmentService: 상담방 잠금 → 현재 담당자 및 활성 대상 확인 → now >= last_admin_action_at + 24h 또는 비활성 확인 → 사유 및 인계 이력 저장 → 담당자/assigned_at/last_admin_action_at 갱신 → commit 후 STOMP. 실패 시 전체 rollback.
 2. AutoTestService: 최신 제출의 활성 질문과 기대 페이지를 스냅샷 → 후보 버전/설정 고정 → HybridRetriever 호출 → 근거 판정 및 페이지 교집합 확인 → 결과 저장 → 3개 기준 집계. 외부 호출은 TX 밖, 결과 저장 시 후보 변경 여부 확인.
-3. 판정 코드 초기 계약: EXPECTED_PAGE_MATCH, EXPECTED_PAGE_MISSING, INSUFFICIENT_EVIDENCE, OUTSIDE_FALLBACK, OUTSIDE_NOT_FALLBACK, SEARCH_ERROR. 검색 장애는 정상 품질 실패와 구분하며 승인 불가.
+3. 판정 코드 초기 계약: EXPECTED_PAGE_MATCH, EXPECTED_PAGE_MISSING, INSUFFICIENT_EVIDENCE, OUTSIDE_FALLBACK, OUTSIDE_NOT_FALLBACK, SEARCH_ERROR, LLM_ERROR(#354). 검색·AI 장애는 정상 품질 실패와 구분하며 승인 불가.
 4. 예: 기대 [3], 최종 청크 페이지 [6,3,7] 및 근거 충분이면 PASS. [6,7,8]이면 FAIL. 5문항 중 4개 PASS이면 검색 기준 통과. 복수 기대 페이지는 하나 이상 일치 기준(구현 세부 제안).
 5. QA: 23:59:59 강제 인계 거절, 24:00:00 허용, 성공 업무와 인계 경합은 잠금 후 재검증; 비활성 예외; 후보 변경 후 과거 PASS 승인 거절; 기대 페이지 누락/범위 초과 거절; 4/5와 3/5 경계 검사.
 
