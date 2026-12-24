@@ -285,6 +285,8 @@ export function C10TokenPurchasePage() {
       : undefined;
   const refundBlocked = selectedBot?.refundBlocked ?? false;
   const blocked = refundBlocked || withdrawalRequested;
+  // 결제 중이거나 결과를 확인하는 동안에는 챗봇·상품도 바꾸지 못하게 함 (바꾸면 확인할 주문을 잃어버림)
+  const locked = submit.status === 'busy' || submit.status === 'pending';
 
   return (
     <section className="screen c10">
@@ -315,7 +317,7 @@ export function C10TokenPurchasePage() {
             <select
               id="c10-bot"
               value={botId}
-              disabled={submit.status === 'busy'}
+              disabled={locked}
               onChange={(event) => {
                 setBotId(event.target.value);
                 setBalance(null);
@@ -337,10 +339,7 @@ export function C10TokenPurchasePage() {
             </span>
           </div>
 
-          <fieldset
-            className="screen-options c10__products"
-            disabled={submit.status === 'busy'}
-          >
+          <fieldset className="screen-options c10__products" disabled={locked}>
             <legend>상품</legend>
             {sortByQuantity(state.products).map((product) => (
               <label key={product.code} className="screen-option c10__product">
@@ -390,12 +389,7 @@ export function C10TokenPurchasePage() {
             <button
               type="submit"
               className="button button--primary c10__submit"
-              disabled={
-                submit.status === 'busy' ||
-                submit.status === 'pending' ||
-                blocked ||
-                !productCode
-              }
+              disabled={locked || blocked || !productCode}
             >
               {submit.status === 'busy'
                 ? '처리 중…'
