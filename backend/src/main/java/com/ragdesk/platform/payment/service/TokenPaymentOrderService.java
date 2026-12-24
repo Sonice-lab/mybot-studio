@@ -52,7 +52,7 @@ public class TokenPaymentOrderService {
             product.currency(),
             "pay-" + UUID.randomUUID(),
             product.quantity(),
-            "토큰 " + product.quantity() + "개",
+            product.productName(),
             clock.instant().truncatedTo(ChronoUnit.MICROS)
         );
         return orderRepository.save(order);

@@ -2,6 +2,7 @@ package com.ragdesk.platform.payment.refund.repository;
 
 import com.ragdesk.platform.payment.refund.entity.RefundExecutionStatus;
 import com.ragdesk.platform.payment.refund.entity.RefundItem;
+import com.ragdesk.platform.payment.refund.entity.RefundStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -48,4 +49,19 @@ public interface RefundItemRepository extends JpaRepository<RefundItem, Long> {
                                       @Param("processing") RefundExecutionStatus processing,
                                       @Param("staleBefore") Instant staleBefore, Limit limit);
 
+    // 결제 내역(C11)의 환불 상세 링크 (#69): 결제별 가장 최근 환불 요청 ID를 한 번에. excluded 상태의 요청은 제외
+    @Query("""
+        select i.paymentId as paymentId, max(i.refundId) as refundId
+        from RefundItem i join RefundRequest r on r.id = i.refundId
+        where i.paymentId in :paymentIds and r.status not in :excluded
+        group by i.paymentId
+        """)
+    List<PaymentRefundRow> findLatestRefundIds(@Param("paymentIds") Collection<Long> paymentIds,
+                                               @Param("excluded") Collection<RefundStatus> excluded);
+
+    interface PaymentRefundRow {
+        Long getPaymentId();
+
+        Long getRefundId();
+    }
 }

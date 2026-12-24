@@ -33,9 +33,10 @@ export const tokenApi = {
     }),
 
   // API-04-05 결제 확정 (결제 모듈 API). 202면 아직 확인 중 → status로 판단
-  confirmOrder: (orderId: string, paymentToken: string) =>
+  // 결제 토큰이 없으면 새로 결제하지 않고 결과만 다시 확인 (본문 {})
+  confirmOrder: (orderId: string, paymentToken?: string) =>
     apiClient.post<OrderView>(
       `/payment-orders/${encodeURIComponent(orderId)}/confirm`,
-      { paymentToken },
+      paymentToken === undefined ? {} : { paymentToken },
     ),
 };

@@ -109,6 +109,8 @@ class PaymentQueryControllerIntegrationTest {
             .andExpect(jsonPath("$.data.refundEligible").value(true))
             .andExpect(jsonPath("$.data.refundIneligibleReason").hasJsonPath())
             .andExpect(jsonPath("$.data.refundIneligibleReason").value(nullValue()))
+            .andExpect(jsonPath("$.data.refundRequestId").hasJsonPath())
+            .andExpect(jsonPath("$.data.refundRequestId").value(nullValue()))
             .andReturn().getResponse().getContentAsString();
 
         Map<String, Object> item = JsonPath.read(listBody, "$.data.items[0]");

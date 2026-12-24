@@ -22,6 +22,8 @@ public class RefundViewAssembler {
 
     public enum Viewer { CUSTOMER, ADMIN }
 
+    static final String IMPOSSIBLE_REASON_FOR_CUSTOMER = "제작을 진행할 수 없어 자동으로 접수된 환불입니다.";
+
     private final RefundItemRepository itemRepository;
     private final InitialSettlementEstimator estimator;
 
@@ -92,7 +94,7 @@ public class RefundViewAssembler {
             String.valueOf(request.getBotId()),
             request.getKind(),
             request.getStatus(),
-            request.getReason(),
+            reasonFor(request, viewer),
             request.getCreatedAt(),
             estimated,
             finalAmount,
@@ -100,6 +102,12 @@ public class RefundViewAssembler {
             settlementHold,
             items.stream().map(i -> toItemView(request, i, viewer)).toList(),
             allowedActions(request, viewer));
+    }
+
+    // 제작 불가 사유는 운영자만 보는 정보 (#80) → 고객에게는 정해진 문구로 대신함. 지연 결제 사유는 고정 문구라 그대로
+    private static String reasonFor(RefundRequest request, Viewer viewer) {
+        boolean impossible = request.isAutoCreated() && request.getKind() != RefundKind.LATE_PAYMENT;
+        return viewer == Viewer.CUSTOMER && impossible ? IMPOSSIBLE_REASON_FOR_CUSTOMER : request.getReason();
     }
 
     private static List<String> allowedActions(RefundRequest request, Viewer viewer) {

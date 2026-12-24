@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Optional;
 
-// 충전 상품 목록 (#28, BR-TOK-03 "500개/10,000원 임시 기준")
+// 충전 상품 목록 (#28, BR-TOK-03 상품 3종)
 // 가격·수량은 application.yml의 app.token.products에서 읽음 (상세설계 부록 PAY-D08)
 // → 기준이 바뀌면 코드가 아니라 설정만 수정. 이미 만든 주문은 주문에 저장된 금액을 그대로 씀
 //

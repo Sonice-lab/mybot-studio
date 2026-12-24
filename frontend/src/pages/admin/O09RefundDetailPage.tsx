@@ -37,6 +37,8 @@ const REASON_MAX = 1000;
 const POLL_STATUSES: readonly string[] = ['APPROVED', 'PROCESSING', 'UNKNOWN'];
 const POLL_INTERVAL_MS = 3000;
 const POLL_LIMIT = 40;
+// 승인 뒤 1분(3초 × 20번)이 지나도 시작되지 않으면 지연 안내 (정상이면 10초 안에 시작)
+const START_DELAY_COUNT = 20;
 // 승인 전 상태 (금액이 바뀔 수 있다는 안내는 이때만)
 const ACTIVE_STATUSES: readonly string[] = ['REQUESTED', 'APPROVED'];
 // 반려·취소·철회로 끝나 결제사 환불을 하지 않은 상태: 항목 상태 "대기" 대신 "-"
@@ -72,6 +74,7 @@ export function O09RefundDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [delayedRefundId, setDelayedRefundId] = useState<string | null>(null);
 
   // 다른 환불로 이동하면 늦게 온 옛 응답은 버림
   useEffect(() => {
@@ -106,6 +109,9 @@ export function O09RefundDetailPage() {
       if (count > POLL_LIMIT) {
         window.clearInterval(timer);
         return;
+      }
+      if (count === START_DELAY_COUNT && pollStatus === 'APPROVED') {
+        setDelayedRefundId(refundId);
       }
       refundApi.get(refundId).then(
         (refund) => {
@@ -259,6 +265,14 @@ export function O09RefundDetailPage() {
                 처리 중인 질문의 토큰이 정리되는 대로 환불을 진행합니다.
               </p>
             )}
+            {refund.status === 'APPROVED' &&
+              !refund.settlementHold &&
+              delayedRefundId === refund.id && (
+                <p className="screen-alert" role="alert">
+                  승인한 환불이 1분 넘게 시작되지 않았습니다. 새로고침해도
+                  그대로면 서버 로그를 확인해 주세요.
+                </p>
+              )}
             {/* 재시도 버튼이 없는 것은 설계대로: 실패하면 잠금을 풀고 고객이 다시 신청 */}
             {refund.kind === 'GENERAL_TOKEN' && refund.status === 'FAILED' && (
               <p className="screen-status" role="status">

@@ -63,10 +63,10 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
                                           @Param("generalDone") Collection<RefundStatus> generalDone);
 
     // 실행 대기 (#31 4차): 승인됐고 아직 시작하지 않은 요청, 오래된 순 (스케줄러가 한 번에 정해진 수만큼)
-    // 자동 등록 건(#69)은 실행 연결 전까지 제외: 1차 실행 조건(제작 완료·고객 신청)과 달라 매번 오류가 남
+    // 고객 신청과 자동 등록(제작 불가 등)을 구분하지 않음: 둘 다 운영자가 승인한 뒤에만 실행 (#69, #80)
     @Query("""
         select r.id from RefundRequest r
-        where r.status = :status and r.pgStartedAt is null and r.autoCreated = false
+        where r.status = :status and r.pgStartedAt is null
         order by r.id
         """)
     List<Long> findExecutableIds(@Param("status") RefundStatus status, Limit limit);

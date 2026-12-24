@@ -6,19 +6,10 @@ import { useAuth } from '../providers/useAuth';
 import { useLogout } from '../router/useLogout';
 import { NotificationBell } from '../../features/notification/NotificationBell';
 import { AppHeader } from '../../shared/ui/layouts/AppHeader';
-import { SideMenu, type MenuItem } from '../../shared/ui/layouts/SideMenu';
+import { SideMenu } from '../../shared/ui/layouts/SideMenu';
+import { CLIENT_MENU, INTRO_MENU } from './menus';
 import './layout.css';
 import { AppFooter } from '../../shared/ui/layouts/AppFooter';
-
-const CLIENT_MENU: MenuItem[] = [
-  { label: '내 챗봇', to: paths.C01 },
-  { label: '제작 신청', to: paths.C02 },
-  { label: '문의', to: paths.C03 },
-  { label: '토큰 결제', to: paths.C10 },
-  { label: '결제 및 환불', to: paths.C11 },
-  { label: '회원정보', to: paths.C16 }, // C16 (1차는 수정만)
-  { label: '공지', to: paths.C18 }, // C18 (#227)
-];
 
 export function ClientLayout() {
   const { me } = useAuth();
@@ -33,7 +24,11 @@ export function ClientLayout() {
           notification={<NotificationBell />}
         />
         <div className="layout__body">
-          <SideMenu label="고객 메뉴" items={CLIENT_MENU} />
+          <SideMenu
+            label="고객 메뉴"
+            items={CLIENT_MENU}
+            guide={{ label: '이용 안내', items: INTRO_MENU }}
+          />
           <main className="layout__main">
             <Outlet />
           </main>

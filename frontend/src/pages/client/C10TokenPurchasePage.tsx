@@ -3,6 +3,7 @@
 // 주문 응답에 pgCheckout이 있으면 포트원 결제창으로 받은 결제 토큰으로 확정하고,
 // pgCheckout이 null이면(포트원 설정이 없는 local·test) 모의 토큰으로 확정 (Fake PG가 성공 처리)
 // 선택한 챗봇의 현재 잔액을 보여 주고, 충전이 끝나면 C09에 "N개를 충전했습니다" 안내를 넘김
+// 결제 결과가 바로 나오지 않으면 결제 버튼을 끄고(두 번 결제 방지) 결과만 다시 확인하는 버튼을 보여 줌
 // 탈퇴를 신청한 계정은 충전할 수 없으므로 버튼을 미리 끄고 이유를 보여 줌
 // 스타일: 공통 화면 모양(shared/ui/screen.css) + 이 화면의 배치(C10TokenPurchasePage.css)
 import { useEffect, useState } from 'react';
@@ -21,11 +22,12 @@ import {
   PG_NO_TOKEN_MESSAGE,
 } from '../../features/production/productionPaymentFormat';
 import { tokenApi } from '../../features/token/tokenApi';
-import type { TokenProduct } from '../../features/token/orderTypes';
+import type { OrderView, TokenProduct } from '../../features/token/orderTypes';
 import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
+import { SubmitButton } from '../../shared/ui/SubmitButton';
 import '../../shared/ui/screen.css';
 import './C10TokenPurchasePage.css';
 
@@ -37,7 +39,7 @@ type PageState =
 type Submit =
   | { status: 'idle' }
   | { status: 'busy' }
-  | { status: 'pending' } // 결제는 요청했지만 아직 확인 중 (202)
+  | { status: 'pending'; order: OrderView; checking: boolean; message: string } // 결제는 요청했지만 아직 확인 중 (202)
   | { status: 'canceled' } // 사용자가 결제창을 닫음
   | { status: 'error'; message: string };
 
@@ -60,6 +62,22 @@ function toMessage(error: unknown): string {
     }
   }
   return '충전을 처리하지 못했습니다. 다시 시도해 주세요.';
+}
+
+const PENDING_MESSAGE =
+  '결제를 확인하고 있습니다. 다시 결제하지 말고 잠시 후 결과를 확인해 주세요.';
+const STILL_PENDING_MESSAGE =
+  '아직 결제 결과가 나오지 않았습니다. 다시 결제하지 말고 잠시 후 다시 확인해 주세요.';
+const CHECK_FAILED_MESSAGE =
+  '결제 결과를 확인하지 못했습니다. 다시 결제하지 말고 잠시 후 다시 확인해 주세요.';
+
+// 확정 요청의 응답을 못 받은 경우(연결 끊김·서버 오류): 결제됐을 수 있으므로 실패로 단정하지 않음
+function isResultUnknown(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.code !== 'PAYMENT_GATEWAY_UNAVAILABLE' &&
+    (error.status === 0 || error.status >= 500)
+  );
 }
 
 function won(amount: number): string {
@@ -147,7 +165,13 @@ export function C10TokenPurchasePage() {
   }, [botId]);
 
   const charge = async () => {
-    if (submit.status === 'busy' || !botId || !productCode) return;
+    if (
+      submit.status === 'busy' ||
+      submit.status === 'pending' ||
+      !botId ||
+      !productCode
+    )
+      return;
     setSubmit({ status: 'busy' });
     try {
       const order = await tokenApi.createOrder(botId, productCode);
@@ -160,7 +184,7 @@ export function C10TokenPurchasePage() {
           orderName:
             order.tokenQuantity === null
               ? '토큰 충전'
-              : `토큰 ${order.tokenQuantity}개`,
+              : `토큰 ${order.tokenQuantity.toLocaleString('ko-KR')}개`,
           amount: order.amount,
         });
         if (result.kind === 'canceled') {
@@ -179,18 +203,75 @@ export function C10TokenPurchasePage() {
         }
         paymentToken = result.paymentToken;
       }
-      const confirmed = await tokenApi.confirmOrder(order.id, paymentToken);
-      if (confirmed.status === 'PAID') {
-        const notice =
-          order.tokenQuantity === null
-            ? '토큰을 충전했습니다.'
-            : `토큰 ${order.tokenQuantity.toLocaleString('ko-KR')}개를 충전했습니다.`;
-        navigate(generatePath(paths.C09, { botId }), { state: { notice } });
-        return;
-      }
-      setSubmit({ status: 'pending' });
+      await confirm(order, paymentToken);
     } catch (error) {
       setSubmit({ status: 'error', message: toMessage(error) });
+    }
+  };
+
+  const goToTokens = (order: OrderView) => {
+    const notice =
+      order.tokenQuantity === null
+        ? '토큰을 충전했습니다.'
+        : `토큰 ${order.tokenQuantity.toLocaleString('ko-KR')}개를 충전했습니다.`;
+    navigate(generatePath(paths.C09, { botId: order.botId }), {
+      state: { notice },
+    });
+  };
+
+  const confirm = async (order: OrderView, paymentToken: string) => {
+    let message = PENDING_MESSAGE;
+    try {
+      const confirmed = await tokenApi.confirmOrder(order.id, paymentToken);
+      if (confirmed.status === 'PAID') {
+        goToTokens(order);
+        return;
+      }
+    } catch (error) {
+      if (!isResultUnknown(error)) throw error;
+      message = CHECK_FAILED_MESSAGE;
+    }
+    setSubmit({ status: 'pending', order, checking: false, message });
+  };
+
+  // 새로 결제하지 않고 같은 주문의 결과만 다시 확인
+  const recheck = async (order: OrderView) => {
+    setSubmit({
+      status: 'pending',
+      order,
+      checking: true,
+      message: PENDING_MESSAGE,
+    });
+    try {
+      const checked = await tokenApi.confirmOrder(order.id);
+      if (checked.status === 'PAID') {
+        goToTokens(order);
+        return;
+      }
+      setSubmit({
+        status: 'pending',
+        order,
+        checking: false,
+        message: STILL_PENDING_MESSAGE,
+      });
+    } catch (error) {
+      if (isResultUnknown(error)) {
+        setSubmit({
+          status: 'pending',
+          order,
+          checking: false,
+          message: CHECK_FAILED_MESSAGE,
+        });
+        return;
+      }
+      // 확정 요청이 서버에 닿지 않은 주문은 토큰 없이 확인할 수 없음(400) → 결제되지 않은 상태
+      setSubmit({
+        status: 'error',
+        message:
+          error instanceof ApiError && error.code === 'VALIDATION_FAILED'
+            ? '결제가 완료되지 않았습니다. 다시 결제해 주세요.'
+            : toMessage(error),
+      });
     }
   };
 
@@ -309,7 +390,12 @@ export function C10TokenPurchasePage() {
             <button
               type="submit"
               className="button button--primary c10__submit"
-              disabled={submit.status === 'busy' || blocked || !productCode}
+              disabled={
+                submit.status === 'busy' ||
+                submit.status === 'pending' ||
+                blocked ||
+                !productCode
+              }
             >
               {submit.status === 'busy'
                 ? '처리 중…'
@@ -322,10 +408,22 @@ export function C10TokenPurchasePage() {
           </p>
 
           {submit.status === 'pending' && (
-            <p className="screen-status" role="status">
-              결제를 확인하고 있습니다. 잠시 후 토큰 관리 화면에서 잔액을 확인해
-              주세요.
-            </p>
+            <>
+              <p className="screen-status" role="status">
+                {submit.message}
+              </p>
+              <p className="screen__actions">
+                <SubmitButton
+                  type="button"
+                  className="button"
+                  pending={submit.checking}
+                  pendingText="확인 중…"
+                  onClick={() => void recheck(submit.order)}
+                >
+                  결제 결과 다시 확인
+                </SubmitButton>
+              </p>
+            </>
           )}
           {submit.status === 'canceled' && (
             <p className="screen-status" role="status">
