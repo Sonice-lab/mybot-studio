@@ -1,11 +1,12 @@
 // O07 생성·자동 테스트·검수 (#103, F-GEN-005~008·010, API-05-01~05-08)
 // 생성 이력·다시 생성, 3기준 결과표·질문별 판정·재테스트, 검수 채팅·최종 승인
 // 생성·테스트가 도는 동안에는 4초마다 조용히 다시 불러옴 (끝나면 멈춤)
-import { useCallback, useEffect, useState } from 'react';
-import { generatePath, Link, useParams } from 'react-router';
+import { useCallback, useEffect, useRef } from 'react';
+import { generatePath, Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { useAuth } from '../../app/providers/useAuth';
-import { assigneeText } from '../../features/production/jobDetailFormat';
+import { assigneeText, isOtherAdmin } from '../../features/production/jobDetailFormat';
+import { ImpossiblePanel } from '../../features/production/ImpossiblePanel';
 import { useLoad } from '../../shared/hooks/useLoad';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
@@ -21,6 +22,7 @@ import { TestRunSection } from '../../features/knowledge/TestRunSection';
 import type { TestRun } from '../../features/knowledge/types';
 import '../../features/chatbot/chatbot.css';
 import '../../features/knowledge/knowledge.css';
+import '../../features/production/jobDetail.css';
 import './O07GenerationPage.css';
 
 const POLL_INTERVAL_MS = 4000;
@@ -48,7 +50,16 @@ async function listAllTestRuns(jobId: string): Promise<TestRun[]> {
 export function O07GenerationPage() {
   const { jobId = '' } = useParams();
   const { me } = useAuth();
-  const [activeTab, setActiveTab] = useState<(typeof managementTabs)[number]['key']>('test');
+  const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
+  const inspectionTabRef = useRef<HTMLButtonElement>(null);
+  const activeTab = params.get('tab') === 'inspection' ? 'inspection' : 'test';
+  const setActiveTab = (tab: (typeof managementTabs)[number]['key']) => {
+    const next = new URLSearchParams(params);
+    if (tab === 'inspection') next.set('tab', tab);
+    else next.delete('tab');
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
   const load = useCallback(async () => {
     const [job, generationRuns, testRuns] = await Promise.all([
       knowledgeApi.getJob(jobId),
@@ -65,6 +76,14 @@ export function O07GenerationPage() {
     load,
     '생성·테스트 정보를 불러오지 못했습니다.',
   );
+
+  const ready = state.status === 'ready';
+  useEffect(() => {
+    if (!ready || activeTab !== 'inspection' || hash !== '#o07-tab-inspection') return;
+    const tab = inspectionTabRef.current;
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: 'start' });
+  }, [activeTab, hash, jobId, ready]);
 
   const polling =
     state.status === 'ready' &&
@@ -140,12 +159,19 @@ export function O07GenerationPage() {
             runs={state.data.generationRuns}
             onChanged={refresh}
           />
+          <ImpossiblePanel
+            key={state.data.job.id}
+            jobId={state.data.job.id}
+            actions={isOtherAdmin(state.data.job.assignedAdminId, me?.id) ? [] : state.data.job.allowedActions}
+            onChanged={refresh}
+          />
           <section className="bot-card o07-tabs-card">
             <div className="o07-tabs" role="tablist" aria-label="테스트 및 검수">
               {managementTabs.map((tab) => (
                 <button
                   key={tab.key}
                   id={`o07-tab-${tab.key}`}
+                  ref={tab.key === 'inspection' ? inspectionTabRef : undefined}
                   type="button"
                   role="tab"
                   aria-selected={activeTab === tab.key}

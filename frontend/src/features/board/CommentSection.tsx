@@ -108,7 +108,7 @@ export function CommentSection({
       return;
     }
     if (content.length > COMMENT_MAX) {
-      setPostError(`댓글은 ${COMMENT_MAX}자 이하로 입력해 주세요.`);
+      setPostError(`댓글은 ${COMMENT_MAX} 자 이하로 입력해 주세요.`);
       return;
     }
     setPosting(true);
@@ -238,7 +238,7 @@ export function CommentSection({
               onChange={(event) => setDraft(event.target.value)}
             />
             <span className="board-form__count">
-              {draft.length}/{COMMENT_MAX}
+              {draft.length}/{COMMENT_MAX} 자
             </span>
           </label>
           {postError && (

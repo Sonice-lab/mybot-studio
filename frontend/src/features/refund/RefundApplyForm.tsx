@@ -23,7 +23,7 @@ function toMessage(error: unknown): string {
       case 'RESOURCE_NOT_FOUND':
         return '결제를 찾을 수 없습니다. 결제 내역에서 다시 신청해 주세요.';
       case 'VALIDATION_FAILED':
-        return `신청 사유를 ${MAX_REASON.toLocaleString('ko-KR')}자 이하로 입력해 주세요.`;
+        return `신청 사유를 ${MAX_REASON.toLocaleString('ko-KR')} 자 이하로 입력해 주세요.`;
       default:
         return error.message;
     }
@@ -199,7 +199,7 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
             />
             <small id="c12-reason-count" className="screen-note">
               {reason.length.toLocaleString('ko-KR')} /{' '}
-              {MAX_REASON.toLocaleString('ko-KR')}자
+              {MAX_REASON.toLocaleString('ko-KR')} 자
             </small>
           </div>
 

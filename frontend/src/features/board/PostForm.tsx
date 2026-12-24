@@ -25,10 +25,10 @@ function validate(input: BoardPostInput): FieldErrors {
   const errors: FieldErrors = {};
   if (!input.title.trim()) errors.title = '제목을 입력해 주세요.';
   else if (input.title.length > TITLE_MAX)
-    errors.title = `제목은 ${TITLE_MAX}자 이하로 입력해 주세요.`;
+    errors.title = `제목은 ${TITLE_MAX} 자 이하로 입력해 주세요.`;
   if (!input.content.trim()) errors.content = '본문을 입력해 주세요.';
   else if (input.content.length > CONTENT_MAX)
-    errors.content = `본문은 ${CONTENT_MAX.toLocaleString()}자 이하로 입력해 주세요.`;
+    errors.content = `본문은 ${CONTENT_MAX.toLocaleString()} 자 이하로 입력해 주세요.`;
   return errors;
 }
 
@@ -133,7 +133,7 @@ function FormBody({ post }: { post?: BoardPostDetail }) {
           onChange={(event) => setTitle(event.target.value)}
         />
         <span className="board-form__count">
-          {title.length}/{TITLE_MAX}
+          {title.length}/{TITLE_MAX} 자
         </span>
         {fieldErrors.title && (
           <p className="board-form__error" role="alert">
@@ -153,7 +153,7 @@ function FormBody({ post }: { post?: BoardPostDetail }) {
           onChange={(event) => setContent(event.target.value)}
         />
         <span className="board-form__count">
-          {content.length.toLocaleString()}/{CONTENT_MAX.toLocaleString()}
+          {content.length.toLocaleString()}/{CONTENT_MAX.toLocaleString()} 자
         </span>
         {fieldErrors.content && (
           <p className="board-form__error" role="alert">

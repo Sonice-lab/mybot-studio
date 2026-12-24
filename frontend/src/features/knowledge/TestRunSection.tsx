@@ -93,7 +93,7 @@ export function TestRunSection({ job, runs, onChanged }: Props) {
             className="button button--primary"
             onClick={() => void retest()}
           >
-            재테스트
+            재실행
           </SubmitButton>{' '}
           <span className="bot-muted">
             질문이나 설정을 고친 뒤 같은 자료로 다시 채점합니다.

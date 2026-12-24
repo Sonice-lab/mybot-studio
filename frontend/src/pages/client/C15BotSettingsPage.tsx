@@ -75,7 +75,7 @@ function validate(values: FormValues): FormErrors {
     const value = values[key].trim();
     if (!value) errors[key] = `${label}을(를) 입력해 주세요.`;
     else if (value.length > LIMIT[key]) {
-      errors[key] = `${label}은(는) ${LIMIT[key]}자 이하로 입력해 주세요.`;
+      errors[key] = `${label}은(는) ${LIMIT[key]} 자 이하로 입력해 주세요.`;
     }
   }
   if (!HEX_COLOR.test(values.color)) {
@@ -84,10 +84,10 @@ function validate(values: FormValues): FormErrors {
   const text = values.contactText.trim();
   const url = values.contactUrl.trim();
   if (text.length > LIMIT.contactText) {
-    errors.contactText = `문의처 안내 문구는 ${LIMIT.contactText}자 이하로 입력해 주세요.`;
+    errors.contactText = `문의처 안내 문구는 ${LIMIT.contactText} 자 이하로 입력해 주세요.`;
   }
   if (url.length > LIMIT.contactUrl) {
-    errors.contactUrl = `문의처 주소는 ${LIMIT.contactUrl}자 이하로 입력해 주세요.`;
+    errors.contactUrl = `문의처 주소는 ${LIMIT.contactUrl} 자 이하로 입력해 주세요.`;
   } else if (url && !isAbsoluteHttpUrl(url)) {
     errors.contactUrl =
       '문의처 주소는 https://로 시작하는 전체 주소로 입력해 주세요.';
@@ -327,7 +327,7 @@ function Field({
         <input {...common} type="text" inputMode={inputMode} />
       )}
       <p className="bot-muted bot-settings__count">
-        {value.trim().length} / {maxLength}
+        {value.trim().length} / {maxLength} 자
       </p>
       {error && (
         <p id={`${id}-error`} className="bot-error" role="alert">

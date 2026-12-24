@@ -12,13 +12,13 @@ import org.springframework.util.StringUtils;
 // API-03-05 multipart 요청의 metadata JSON
 public record SubmissionMetadata(
     @NotBlank(message = "사이트명을 입력해 주세요.")
-    @Size(max = 200, message = "사이트명은 200자 이하여야 합니다.")
+    @Size(max = 200, message = "사이트명은 200 자 이하여야 합니다.")
     String siteName,
 
-    @Size(max = 500, message = "문의처 텍스트는 500자 이하여야 합니다.")
+    @Size(max = 500, message = "문의처 텍스트는 500 자 이하여야 합니다.")
     String contactText,
 
-    @Size(max = 2048, message = "문의처 URL은 2048자 이하여야 합니다.")
+    @Size(max = 2048, message = "문의처 URL은 2048 자 이하여야 합니다.")
     String contactUrl,
 
     @NotNull(message = "테스트 질문을 입력해 주세요.")

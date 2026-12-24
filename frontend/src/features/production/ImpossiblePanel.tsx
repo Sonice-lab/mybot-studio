@@ -1,11 +1,13 @@
-// O03 제작 불가 판정·철회 (#80, API-05-09·10). 버튼은 서버가 준 allowedActions로만 보여 줌
+// O07 제작 불가 판정·철회 (#80, API-05-09·10). 버튼은 서버가 준 allowedActions로만 보여 줌
 // - [제작 불가]: 사유 필수 → 확인 단계(환불 승인 후에는 철회가 어려울 수 있음 안내) → 판정
 // - [판정 철회]: 서버가 환불 시작 전이라고 판단할 때만 보임, 사유 필수
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../shared/api/ApiError';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { jobDetailApi } from './jobDetailApi';
 import { hasAction } from './jobDetailFormat';
+import { ReviewConfirmDialog } from './ReviewConfirmDialog';
+import './submissionReview.css';
 
 type Pending = 'none' | 'impossible' | 'withdraw';
 
@@ -51,7 +53,7 @@ export function ImpossiblePanel({
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const confirmDialog = useRef<HTMLDialogElement>(null);
   const [withdrawReason, setWithdrawReason] = useState('');
   const [withdrawReasonError, setWithdrawReasonError] = useState<string | null>(
     null,
@@ -81,27 +83,29 @@ export function ImpossiblePanel({
       if (failure.refetch) onChanged();
     } finally {
       setPending('none');
-      setConfirming(false);
     }
   };
 
   // 사유가 있어야 확인 단계로 넘어감
   const askImpossible = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!canImpossible || busy) return;
     if (reason.trim().length === 0) {
-      setReasonError('제작 불가 사유를 입력해 주세요.');
+      setReasonError('판정 사유를 입력해 주세요.');
       return;
     }
     setReasonError(null);
-    setConfirming(true);
+    confirmDialog.current?.showModal();
   };
 
-  const markImpossible = () =>
+  const markImpossible = () => {
+    if (!canImpossible || busy || !reason.trim()) return;
     void run(
       'impossible',
       () => jobDetailApi.markImpossible(jobId, reason.trim()),
       '제작 불가로 판정했습니다. 환불 요청이 자동 등록되었으니 환불 화면에서 승인해 주세요.',
     );
+  };
 
   const withdrawImpossible = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -121,7 +125,10 @@ export function ImpossiblePanel({
   if (!canImpossible && !canWithdraw && !notice && !error) return null;
 
   return (
-    <section className="o03-card" aria-labelledby="o03-impossible-title">
+    <section
+      className="bot-card o03-card o07-impossible-panel"
+      aria-labelledby="o03-impossible-title"
+    >
       <h2 id="o03-impossible-title">제작 불가 판정</h2>
 
       {notice && <p role="status">{notice}</p>}
@@ -133,9 +140,7 @@ export function ImpossiblePanel({
 
       {canImpossible && (
         <form className="o03-form" onSubmit={askImpossible} noValidate>
-          <label htmlFor="o03-impossible-reason">
-            제작 불가 사유 (운영자만 볼 수 있습니다, 최대 {REASON_MAX}자)
-          </label>
+          <label htmlFor="o03-impossible-reason">판정 사유</label>
           <textarea
             id="o03-impossible-reason"
             className="o03-input"
@@ -149,63 +154,55 @@ export function ImpossiblePanel({
             }
             onChange={(event) => {
               setReason(event.target.value);
-              setConfirming(false); // 사유를 고치면 확인을 다시 받음
             }}
           />
-          {reasonError && (
-            <p
-              id="o03-impossible-reason-error"
-              className="o03-error"
-              role="alert"
+          <div className="o07-impossible-feedback">
+            {reasonError && (
+              <p
+                id="o03-impossible-reason-error"
+                className="o03-error"
+                role="alert"
+              >
+                {reasonError}
+              </p>
+            )}
+            <span className="o03-muted o07-impossible-count">
+              {reason.length}/{REASON_MAX} 자
+            </span>
+          </div>
+          <div className="o07-impossible-actions">
+            <SubmitButton
+              type="submit"
+              className="button"
+              pending={pending === 'impossible'}
+              disabled={busy}
+              pendingText="판정 중…"
             >
-              {reasonError}
-            </p>
-          )}
-          {!confirming ? (
-            <p>
-              <button type="submit" className="button" disabled={busy}>
-                제작 불가
-              </button>
-            </p>
-          ) : (
-            <div role="group" aria-label="제작 불가 판정 확인">
-              <p role="alert">
-                <strong>
-                  제작 불가로 판정하면 제작이 중단되고 환불 요청이 자동
-                  등록됩니다. 환불을 승인하면 약 10초 안에 환불이 시작되어,
-                  승인 후에는 철회가 어려울 수 있습니다. 판정할까요?
-                </strong>
-              </p>
-              <p>
-                <SubmitButton
-                  type="button"
-                  className="button o03-primary"
-                  pending={pending === 'impossible'}
-                  disabled={busy}
-                  pendingText="판정 중…"
-                  onClick={markImpossible}
-                >
-                  판정 확인
-                </SubmitButton>{' '}
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  onClick={() => setConfirming(false)}
-                >
-                  취소
-                </button>
-              </p>
-            </div>
-          )}
+              제작 불가
+            </SubmitButton>
+          </div>
+          <ReviewConfirmDialog
+            dialog={confirmDialog}
+            title="제작 불가로 판정하시겠습니까?"
+            message={
+              <>
+                {'판정 사유는 고객에게 보여지지 않습니다.\n'}
+                <strong>판정 사유:</strong>{' '}{reason.trim()}
+                {'\n\n제작 불가 판정 시, '}
+                <strong>제작 중단 후 환불 요청이 자동으로 진행</strong>
+                {'됩니다.\n환불 승인 후에는 '}
+                <strong>판정 철회가 불가능</strong>합니다.
+              </>
+            }
+            confirmLabel="판정 확인"
+            onConfirm={markImpossible}
+          />
         </form>
       )}
 
       {canWithdraw && (
         <form className="o03-form" onSubmit={withdrawImpossible} noValidate>
-          <label htmlFor="o03-withdraw-reason">
-            판정 철회 사유 (운영자만 볼 수 있습니다, 최대 {REASON_MAX}자)
-          </label>
+          <label htmlFor="o03-withdraw-reason">판정 철회 사유</label>
           <textarea
             id="o03-withdraw-reason"
             className="o03-input"
@@ -219,29 +216,34 @@ export function ImpossiblePanel({
             }
             onChange={(event) => setWithdrawReason(event.target.value)}
           />
-          {withdrawReasonError && (
-            <p
-              id="o03-withdraw-reason-error"
-              className="o03-error"
-              role="alert"
-            >
-              {withdrawReasonError}
-            </p>
-          )}
+          <div className="o07-impossible-feedback">
+            {withdrawReasonError && (
+              <p
+                id="o03-withdraw-reason-error"
+                className="o03-error"
+                role="alert"
+              >
+                {withdrawReasonError}
+              </p>
+            )}
+            <span className="o03-muted o07-impossible-count">
+              {withdrawReason.length}/{REASON_MAX} 자
+            </span>
+          </div>
           <p className="o03-muted">
             환불이 시작되기 전에만 철회할 수 있습니다. 철회하면 환불 요청이
             종료되고 판정 전 상태로 제작이 이어집니다.
           </p>
-          <p>
+          <div className="o07-impossible-actions">
             <SubmitButton
-              className="button o03-primary"
+              className="button button--primary o03-primary"
               pending={pending === 'withdraw'}
               disabled={busy}
               pendingText="철회 중…"
             >
               판정 철회
             </SubmitButton>
-          </p>
+          </div>
         </form>
       )}
     </section>

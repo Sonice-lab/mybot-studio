@@ -77,6 +77,25 @@
   padding-top: 0;
 }
 
+.o07-impossible-feedback,
+.o07-impossible-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.o07-impossible-count {
+  margin-inline-start: auto;
+  text-align: end;
+}
+.o07-impossible-actions {
+  justify-content: flex-end;
+}
+
+.o07-impossible-panel .o03-form {
+  margin-bottom: 0;
+}
+
 .o07-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -87,6 +106,7 @@
 }
 
 .o07-tabs > button {
+  scroll-margin-block-start: 24px;
   padding: 8px 16px;
   border: 0;
   border-bottom: 3px solid transparent;

@@ -25,6 +25,8 @@ export interface OrderView {
   tokenQuantity: number | null;
   paymentId: string | null;
   pgCheckout: PgCheckout | null;
+  productionJobId?: string | null;
+  verificationStatus?: string | null;
 }
 
 // 고객용 작업 상세 (원시 상태값은 받지 않음: 화면 판단은 displayStatus·allowedActions만)

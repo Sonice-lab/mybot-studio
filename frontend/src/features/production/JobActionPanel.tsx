@@ -155,7 +155,7 @@ export function JobActionPanel({
       {canRevision && (
         <form className="o03-form" onSubmit={requestRevision} noValidate>
           <label htmlFor="o03-reason">
-            보완 사유 (고객에게 안내됩니다, 최대 {REASON_MAX}자)
+            보완 사유 (고객에게 안내됩니다, 최대 {REASON_MAX} 자)
           </label>
           <textarea
             id="o03-reason"

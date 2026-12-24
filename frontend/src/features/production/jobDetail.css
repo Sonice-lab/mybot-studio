@@ -276,6 +276,8 @@
 
 .o03-tab-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   flex: 0 1 18rem;
   min-inline-size: min(18rem, 100%);
   min-block-size: 62px;
@@ -337,6 +339,69 @@
   color: var(--color-text-muted);
   font-weight: 600;
   white-space: nowrap;
+}
+
+.o03-quote-history-table td:not(.o03-quote-history-reason) {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.o03-quote-history-table .o03-quote-history-amount {
+  min-width: 13ch;
+}
+
+.o03-quote-history-reason {
+  min-width: 12rem;
+  max-width: 0;
+  width: 100%;
+}
+
+.o03-quote-reason-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.o03-quote-reason-scroll:hover,
+.o03-quote-reason-scroll:focus {
+  scrollbar-color: color-mix(in srgb, var(--text) 30%, transparent) transparent;
+}
+
+.o03-quote-reason-scroll:focus {
+  outline: none;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .o03-quote-reason-scroll,
+  .o03-quote-reason-scroll:hover,
+  .o03-quote-reason-scroll:focus {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .o03-quote-reason-scroll::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .o03-quote-reason-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  .o03-quote-reason-scroll:hover::-webkit-scrollbar-thumb,
+  .o03-quote-reason-scroll:focus::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text) 30%, transparent);
+  }
+
+  .o03-quote-reason-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .o03-quote-reason-scroll::-webkit-scrollbar-button {
+    display: none;
+  }
 }
 
 .o03-events {

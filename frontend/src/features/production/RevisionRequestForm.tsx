@@ -130,7 +130,7 @@ export function RevisionRequestForm({
           </p>
         )}
         <p className="o05-muted o05-reason-count">
-          ({reason.length}/{REASON_MAX}자)
+          ({reason.length}/{REASON_MAX} 자)
         </p>
       </div>
       {error && (

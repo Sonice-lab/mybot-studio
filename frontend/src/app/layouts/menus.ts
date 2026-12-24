@@ -13,11 +13,12 @@ export const CLIENT_MENU: MenuItem[] = [
   { label: '공지', to: paths.C18 }, // C18 (#227)
 ];
 
-// 운영자 사이드 메뉴 5개 (화면 설계 2장, 업무 규칙 3.3, 공지 O16 추가 #227)
+// 운영자 사이드 메뉴 6개 (화면 설계 2장, 업무 규칙 3.3, 공지 O16 추가 #227)
 export const ADMIN_MENU: MenuItem[] = [
   { label: '대시보드', to: paths.O01, end: true },
   { label: '제작', to: paths.O02 },
   { label: '문의', to: paths.O13 },
+  { label: '결제', to: paths.O10 },
   { label: '환불', to: paths.O08 },
   { label: '공지', to: paths.O16 }, // O16 (#227)
 ];

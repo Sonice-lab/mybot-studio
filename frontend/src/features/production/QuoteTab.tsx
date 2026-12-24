@@ -90,7 +90,7 @@ export function QuoteTab({
           )}
           {history && history.length > 0 && (
             <div className="o03-table-wrap">
-              <table className="o03-table">
+              <table className="o03-table o03-quote-history-table">
                 <thead>
                   <tr>
                     <th scope="col">견적 ID</th>
@@ -107,8 +107,10 @@ export function QuoteTab({
                     <tr key={item.id}>
                       <td>{item.id}</td>
                       <td>{item.submissionId}</td>
-                      <td>{formatAmount(item.amount, item.currency)}</td>
-                      <td>{textOrDash(item.reason)}</td>
+                      <td className="o03-quote-history-amount">{formatAmount(item.amount, item.currency)}</td>
+                      <td className="o03-quote-history-reason">
+                        <div className="o03-quote-reason-scroll" tabIndex={0}>{textOrDash(item.reason)}</div>
+                      </td>
                       <td><JobDetailStatusBadge status={item.status}>{quoteStatusLabel(item.status)}</JobDetailStatusBadge></td>
                       <td>{formatDateTime(item.expiresAt)}</td>
                       <td>{formatDateTime(item.agreedAt)}</td>
