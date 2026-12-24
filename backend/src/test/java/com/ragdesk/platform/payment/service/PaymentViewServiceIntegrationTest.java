@@ -190,8 +190,8 @@ class PaymentViewServiceIntegrationTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = RefundStatus.class, names = {"REQUESTED", "PROCESSING", "FAILED", "COMPLETED"})
-    void 진행_중이거나_끝난_환불은_요청_ID를_내려준다(RefundStatus status) {
+    @EnumSource(value = RefundStatus.class, names = {"REQUESTED", "PROCESSING", "FAILED", "COMPLETED", "REJECTED"})
+    void 진행_중이거나_끝나거나_반려된_환불은_요청_ID를_내려준다(RefundStatus status) {
         var owner = TokenTestFixture.create(jdbc);
         long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
         long refundId = saveExistingRefundWithItem(owner, paymentId, status);
@@ -201,8 +201,8 @@ class PaymentViewServiceIntegrationTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = RefundStatus.class, names = {"REJECTED", "CANCELED", "WITHDRAWN"})
-    void 반려_취소_철회된_환불은_요청_ID를_내려주지_않는다(RefundStatus status) {
+    @EnumSource(value = RefundStatus.class, names = {"CANCELED", "WITHDRAWN"})
+    void 취소_철회된_환불은_요청_ID를_내려주지_않는다(RefundStatus status) {
         var owner = TokenTestFixture.create(jdbc);
         long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
         saveExistingRefundWithItem(owner, paymentId, status);
@@ -215,6 +215,17 @@ class PaymentViewServiceIntegrationTest {
         var owner = TokenTestFixture.create(jdbc);
         long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
         saveExistingRefundWithItem(owner, paymentId, RefundStatus.CANCELED);
+        long newRefundId = saveExistingRefundWithItem(owner, paymentId, RefundStatus.REQUESTED);
+
+        assertThat(assertListAndDetailMatch(owner, paymentId).refundRequestId())
+            .isEqualTo(Long.toString(newRefundId));
+    }
+
+    @Test
+    void 반려_후_다시_신청하면_새_요청_ID를_내려준다() {
+        var owner = TokenTestFixture.create(jdbc);
+        long paymentId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        saveExistingRefundWithItem(owner, paymentId, RefundStatus.REJECTED);
         long newRefundId = saveExistingRefundWithItem(owner, paymentId, RefundStatus.REQUESTED);
 
         assertThat(assertListAndDetailMatch(owner, paymentId).refundRequestId())
