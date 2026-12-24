@@ -112,6 +112,22 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
                                        @Param("released") Collection<RefundStatus> released,
                                        @Param("general") RefundKind general);
 
+    // 결제 내역 링크용 (#69): 위와 같은 기준으로, 챗봇별 가장 최근 차단 요청 ID
+    @Query("""
+        select r.botId as botId, max(r.id) as refundId from RefundRequest r
+        where r.botId in :botIds and r.status not in :released and r.kind <> :general
+        group by r.botId
+        """)
+    List<BotRefundRow> findBlockingRefundIds(@Param("botIds") Collection<Long> botIds,
+                                             @Param("released") Collection<RefundStatus> released,
+                                             @Param("general") RefundKind general);
+
+    interface BotRefundRow {
+        Long getBotId();
+
+        Long getRefundId();
+    }
+
     // 운영자 목록 (API-07-02). 조건이 null이면 그 조건은 안 씀. 최신순, cursorId보다 작은 id만
     @Query("""
         select r from RefundRequest r
