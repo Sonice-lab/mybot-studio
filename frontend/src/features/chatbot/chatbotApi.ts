@@ -21,7 +21,7 @@ export const chatbotApi = {
     return { ...page, items: page.items.filter(isIssued) };
   },
 
-  // API-06-01 환불로 종료된 챗봇까지 (C01 내 챗봇, #359)
+  // API-06-01 환불로 종료된 챗봇까지 (#359). 내 챗봇 화면(C01)에서 쓸 것
   listWithEnded: () => apiClient.get<Page<BotView>>('/bots'),
 
   // API-06-02
