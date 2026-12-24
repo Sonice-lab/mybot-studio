@@ -1,7 +1,7 @@
 // P02 공통 Google 로그인 (#10)
 // 로그인 실패·거절 시 서버가 /login?error=failed|blocked|email 로 보냄 (백엔드 account/auth/LoginRedirects)
 // URL 값을 그대로 출력하지 않고 정해 둔 문구만 보여 줌 (주소 조작으로 가짜 안내를 띄우지 못하게)
-// 화면 디자인은 기본 범위 완료 후 확장 작업 — 지금은 시연에 필요한 안내와 로그인 버튼만
+// 화면은 가운데 카드 하나 (로고·안내·로그인 버튼). 오류와 로그아웃 안내는 버튼 위에 표시
 // 로그아웃 이유(탈퇴 완료, 세션 종료)는 logoutNotice에 남은 값으로 한 번만 안내
 // Google 로그인 시작 주소는 API-02-01 (GET /oauth2/authorization/google, /api/v1 아님)
 import { useEffect, useState } from 'react';
@@ -11,7 +11,9 @@ import {
   readLogoutReason,
   type LogoutReason,
 } from '../../shared/api/logoutNotice';
+import { GoogleMark } from '../../shared/ui/GoogleMark';
 import { DevLoginPanel } from './DevLoginPanel';
+import './P02LoginPage.css';
 
 const ERROR_MESSAGES: Record<string, string> = {
   // 서버는 탈퇴·비활성 계정을 구분하지 않고 blocked로 보냄
@@ -41,15 +43,32 @@ export function P02LoginPage() {
     error === null ? null : (ERROR_MESSAGES[error] ?? ERROR_MESSAGES.failed);
 
   return (
-    <section className="state-view">
-      <h1>로그인</h1>
-      {logoutReason && !message && (
-        <p role="status">{LOGOUT_MESSAGES[logoutReason]}</p>
-      )}
-      {message && <p role="alert">{message}</p>}
-      <a className="button button--primary" href="/oauth2/authorization/google">
-        Google로 로그인
-      </a>
+    <section className="login-page">
+      <div className="login-card">
+        <img src="/mybot-logo.png" alt="" className="login-card__logo" />
+        <div>
+          <h1>MyBot Studio 로그인</h1>
+          <p className="login-card__sub">
+            Google 계정으로 간편하게 시작하고
+            <br />
+            우리 일터 맞춤 챗봇을 관리하세요.
+          </p>
+        </div>
+        {logoutReason && !message && (
+          <p role="status" className="login-card__message">
+            {LOGOUT_MESSAGES[logoutReason]}
+          </p>
+        )}
+        {message && (
+          <p role="alert" className="login-card__message">
+            {message}
+          </p>
+        )}
+        <a className="login-card__button" href="/oauth2/authorization/google">
+          <GoogleMark />
+          Google 계정으로 계속하기
+        </a>
+      </div>
       <DevLoginPanel />
     </section>
   );

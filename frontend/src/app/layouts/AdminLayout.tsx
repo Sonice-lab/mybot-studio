@@ -7,17 +7,10 @@ import { useAuth } from '../providers/useAuth';
 import { useLogout } from '../router/useLogout';
 import { NotificationBell } from '../../features/notification/NotificationBell';
 import { AppHeader } from '../../shared/ui/layouts/AppHeader';
-import { SideMenu, type MenuItem } from '../../shared/ui/layouts/SideMenu';
+import { SideMenu } from '../../shared/ui/layouts/SideMenu';
+import { ADMIN_MENU, INTRO_MENU } from './menus';
 import './layout.css';
 import { AppFooter } from '../../shared/ui/layouts/AppFooter';
-
-const ADMIN_MENU: MenuItem[] = [
-  { label: '대시보드', to: paths.O01, end: true },
-  { label: '제작', to: paths.O02 },
-  { label: '문의', to: paths.O13 },
-  { label: '환불', to: paths.O08 },
-  { label: '공지', to: paths.O16 }, // O16 (#227)
-];
 
 export function AdminLayout() {
   const { me } = useAuth();
@@ -32,7 +25,11 @@ export function AdminLayout() {
           notification={<NotificationBell />}
         />
         <div className="layout__body">
-          <SideMenu label="운영자 메뉴" items={ADMIN_MENU} />
+          <SideMenu
+            label="운영자 메뉴"
+            items={ADMIN_MENU}
+            guide={{ label: '서비스 페이지', items: INTRO_MENU }}
+          />
           <main className="layout__main">
             <Outlet />
           </main>
