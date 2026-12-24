@@ -37,14 +37,14 @@ class AutoTestJudgeTest {
 
     @Test
     void 최종_청크_중_하나가_기대_페이지면_통과() {
-        Judgement j = AutoTestJudge.judge(CUSTOMER, List.of(3), found(true, page(6), page(3), page(7)));
+        Judgement j = AutoTestJudge.judgeCustomer(List.of(3), found(true, page(6), page(3), page(7)));
 
         assertThat(j).isEqualTo(new Judgement(TestReasonCode.EXPECTED_PAGE_MATCH, true));
     }
 
     @Test
     void 기대_페이지가_없으면_실패() {
-        Judgement j = AutoTestJudge.judge(CUSTOMER, List.of(3), found(true, page(6), page(7), page(8)));
+        Judgement j = AutoTestJudge.judgeCustomer(List.of(3), found(true, page(6), page(7), page(8)));
 
         assertThat(j).isEqualTo(new Judgement(TestReasonCode.EXPECTED_PAGE_MISSING, false));
     }
@@ -52,42 +52,42 @@ class AutoTestJudgeTest {
     // 청크가 2~4쪽에 걸쳐 있으면 3쪽도 포함
     @Test
     void 여러_쪽에_걸친_청크도_겹치면_통과() {
-        Judgement j = AutoTestJudge.judge(CUSTOMER, List.of(3), found(true, new int[] {2, 4}));
+        Judgement j = AutoTestJudge.judgeCustomer(List.of(3), found(true, new int[] {2, 4}));
 
         assertThat(j.passed()).isTrue();
     }
 
     @Test
     void 기대_페이지_여러_개_중_하나만_겹쳐도_통과() {
-        Judgement j = AutoTestJudge.judge(CUSTOMER, List.of(3, 9), found(true, page(9)));
+        Judgement j = AutoTestJudge.judgeCustomer(List.of(3, 9), found(true, page(9)));
 
         assertThat(j.passed()).isTrue();
     }
 
     @Test
     void 근거가_부족하면_페이지가_겹쳐도_실패() {
-        Judgement j = AutoTestJudge.judge(CUSTOMER, List.of(3), found(false, page(3)));
+        Judgement j = AutoTestJudge.judgeCustomer(List.of(3), found(false, page(3)));
 
         assertThat(j).isEqualTo(new Judgement(TestReasonCode.INSUFFICIENT_EVIDENCE, false));
     }
 
     @Test
     void 기대_페이지가_비어_있으면_겹침_없음으로_본다() {
-        Judgement j = AutoTestJudge.judge(CUSTOMER, null, found(true, page(3)));
+        Judgement j = AutoTestJudge.judgeCustomer(null, found(true, page(3)));
 
         assertThat(j.code()).isEqualTo(TestReasonCode.EXPECTED_PAGE_MISSING);
     }
 
     @Test
     void 범위_밖_질문은_거절하면_통과() {
-        Judgement j = AutoTestJudge.judge(OUTSIDE, null, found(false));
+        Judgement j = AutoTestJudge.judgeOutside(true);
 
         assertThat(j).isEqualTo(new Judgement(TestReasonCode.OUTSIDE_FALLBACK, true));
     }
 
     @Test
     void 범위_밖_질문에_근거를_찾으면_실패() {
-        Judgement j = AutoTestJudge.judge(OUTSIDE, null, found(true, page(1)));
+        Judgement j = AutoTestJudge.judgeOutside(false);
 
         assertThat(j).isEqualTo(new Judgement(TestReasonCode.OUTSIDE_NOT_FALLBACK, false));
     }
