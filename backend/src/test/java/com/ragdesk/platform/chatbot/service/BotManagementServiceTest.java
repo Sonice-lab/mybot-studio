@@ -2,6 +2,7 @@ package com.ragdesk.platform.chatbot.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.ragdesk.platform.TestcontainersConfiguration;
 import com.ragdesk.platform.chatbot.ChatbotErrorCode;
@@ -11,6 +12,7 @@ import com.ragdesk.platform.chatbot.dto.BotView;
 import com.ragdesk.platform.chatbot.dto.InstallationView;
 import com.ragdesk.platform.chatbot.dto.OriginRequest;
 import com.ragdesk.platform.chatbot.dto.OriginView;
+import com.ragdesk.platform.chatbot.entity.BotLifecycle;
 import com.ragdesk.platform.chatbot.entity.BotSetting;
 import com.ragdesk.platform.chatbot.repository.BotRepository;
 import com.ragdesk.platform.chatbot.repository.BotSettingRepository;
@@ -105,6 +107,36 @@ class BotManagementServiceTest {
         assertThat(botManagementService.list(myWorkspaceId))
                 .extracting(BotView::id)
                 .containsExactly(String.valueOf(issued));
+    }
+
+    // 환불해도 DB 행은 남고 상태만 REVOKED로 바뀜 (#359)
+    @Test
+    void 환불로_종료된_챗봇은_운영_중인_챗봇_뒤에_이름과_함께_나온다() {
+        Long issued = issuedBot(myWorkspaceId);
+        Long ended = issuedBotWithSetting(myWorkspaceId);   // 더 늦게 만들었지만 종료됐으므로 뒤로
+        chatbotService.revoke(ended);
+        flushAndClear();
+
+        assertThat(botRepository.findById(ended)).isPresent();
+        assertThat(botManagementService.list(myWorkspaceId))
+                .extracting(BotView::id, BotView::lifecycle, BotView::botName, BotView::serviceAvailable)
+                .containsExactly(
+                        tuple(String.valueOf(issued), BotLifecycle.ISSUED, null, true),
+                        tuple(String.valueOf(ended), BotLifecycle.REVOKED, "상담봇", false));
+        // 목록에만 나옴: 상세·설치 코드는 전과 같이 막힘
+        assertError(() -> botManagementService.findById(ended, myWorkspaceId), CommonErrorCode.RESOURCE_NOT_FOUND);
+        assertError(() -> botManagementService.getInstallation(ended, myWorkspaceId), CommonErrorCode.INVALID_STATE);
+    }
+
+    @Test
+    void 완성된_적_없이_환불됐거나_탈퇴로_끝났거나_남의_종료된_챗봇은_목록에_없다() {
+        chatbotService.revoke(chatbotService.createCandidateBot(myWorkspaceId));   // 제작 불가 환불
+        chatbotService.revoke(issuedBotWithSetting(otherWorkspaceId));                   // 남의 것
+        issuedBotWithSetting(myWorkspaceId);
+        chatbotService.deactivateAllForWithdrawal(myWorkspaceId);                  // 회원 탈퇴
+        flushAndClear();
+
+        assertThat(botManagementService.list(myWorkspaceId)).isEmpty();
     }
 
     @Test

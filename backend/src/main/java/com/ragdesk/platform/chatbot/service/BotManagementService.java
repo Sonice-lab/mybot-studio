@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.net.URI;
 import java.time.Clock;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.regex.Pattern;
 
 @Service
@@ -39,8 +40,12 @@ public class BotManagementService {
     @Value("${app.widget.base-url}")
     private String installBaseUrl;
 
+    // 운영 중인 챗봇 먼저, 그 뒤에 환불로 종료된 챗봇 (#359). 종료된 챗봇은 목록에만 나오고 상세·설치는 그대로 막힘
     public List<BotView> list(Long workspaceId) {
-        return botRepository.findMyBotsByLifecycle(workspaceId, BotLifecycle.ISSUED).stream().map(bot -> BotView.from(bot, findSetting(bot))).toList();
+        return Stream.concat(
+            botRepository.findMyBotsByLifecycle(workspaceId, BotLifecycle.ISSUED).stream(),
+            botRepository.findMyEndedBots(workspaceId).stream()
+        ).map(bot -> BotView.from(bot, findSetting(bot))).toList();
     }
 
     // 활성 설정이 없으면(승인 전) null

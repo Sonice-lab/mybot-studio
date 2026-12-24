@@ -21,6 +21,16 @@ public interface BotRepository extends JpaRepository<Bot, Long> {
 """)
     List<Bot> findMyBotsByLifecycle(@Param("workspaceId") Long workspaceId, @Param("lifecycle") BotLifecycle lifecycle);
 
+    // 완성된 뒤 환불로 종료된 챗봇 (#359). 활성 설정이 없으면 완성된 적이 없는 것(제작 불가 환불)이라 뺌
+    @Query("""
+    select b from Bot b
+    where b.workspaceId = :workspaceId
+    and b.lifecycle = com.ragdesk.platform.chatbot.entity.BotLifecycle.REVOKED
+    and b.activeSettingId is not null
+    order by b.id desc
+""")
+    List<Bot> findMyEndedBots(@Param("workspaceId") Long workspaceId);
+
     Optional<Bot> findByIdAndWorkspaceId(Long id, Long workspaceId);
 
     // #39 결제 목록의 소유 범위를 제한하기 위한 ID 조회.
