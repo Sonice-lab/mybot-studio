@@ -75,13 +75,4 @@ export function detailPath(card: PendingCard, targetId: string): string {
     : paths.O03.replace(':jobId', id);
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul',
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
-
-// 서버는 UTC → 한국 시간으로 표시
-export function formatDateTime(iso: string): string {
-  return DATE_TIME.format(new Date(iso));
-}
+export { formatDateTimeToMinute as formatDateTime } from '../../shared/formatDateTime';

@@ -18,10 +18,9 @@ type State =
   | { status: 'error' }
   | { status: 'ready'; usage: TokenUsageView };
 
-// "2026-12-17" → "12/17"
+// 차트 축에서는 연도를 생략한다.
 function shortDate(date: string): string {
-  const [, month, day] = date.split('-');
-  return `${Number(month)}/${Number(day)}`;
+  return date.slice(5);
 }
 
 export function DailyUsageChart({ botId }: { botId: string }) {
@@ -76,7 +75,7 @@ export function DailyUsageChart({ botId }: { botId: string }) {
     <>
       <p>
         최근 30일 동안 {usage.total.toLocaleString('ko-KR')}개 사용 (가장 많은
-        날 {shortDate(peak.date)} {peak.used.toLocaleString('ko-KR')}개)
+        날 {peak.date} {peak.used.toLocaleString('ko-KR')}개)
       </p>
       {/* 차트는 눈으로 보는 보조 정보 → 위 문장이 화면 읽기 프로그램용 요약 */}
       <div style={{ width: '100%', height: 220 }} aria-hidden="true">
@@ -93,10 +92,7 @@ export function DailyUsageChart({ botId }: { botId: string }) {
               fontSize={12}
             />
             <YAxis allowDecimals={false} width={40} fontSize={12} />
-            <Tooltip
-              labelFormatter={(label) => shortDate(String(label))}
-              formatter={(value) => [`${value}개`, '사용']}
-            />
+            <Tooltip formatter={(value) => [`${value}개`, '사용']} />
             <Bar dataKey="used" fill="currentColor" />
           </BarChart>
         </ResponsiveContainer>

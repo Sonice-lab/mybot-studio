@@ -46,13 +46,4 @@ export function formatWon(amount: number): string {
   return `${amount.toLocaleString('ko-KR')}원`;
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul',
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
-
-// 서버는 UTC → 한국 시간으로 표시. 값이 없으면 "-"
-export function formatDateTime(iso: string | null): string {
-  return iso ? DATE_TIME.format(new Date(iso)) : '-';
-}
+export { formatDateTime } from '../../shared/formatDateTime';
