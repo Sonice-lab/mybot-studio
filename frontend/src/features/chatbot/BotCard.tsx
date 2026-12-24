@@ -48,44 +48,58 @@ export function BotCard({ initial }: { initial: BotView }) {
         </div>
       </div>
 
-      <dl className="bot-stat">
-        <dt>남은 토큰 잔액</dt>
-        <dd>
-          <WalletSummary botId={botId} />
-        </dd>
-      </dl>
+      {/* 환불로 종료된 챗봇은 기록만 보여 줌: 잔액·관리·설치·충전 없음 (#359) */}
+      {bot.lifecycle === 'REVOKED' ? (
+        <>
+          <p>환불이 완료되어 종료된 챗봇입니다.</p>
+          <div className="bot-card__actions">
+            <Link className="button" to={paths.C11}>
+              환불 내역 보기
+            </Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <dl className="bot-stat">
+            <dt>남은 토큰 잔액</dt>
+            <dd>
+              <WalletSummary botId={botId} />
+            </dd>
+          </dl>
 
-      <div className="bot-card__actions">
-        <Link
-          className="button button--primary bot-card__main-action"
-          to={generatePath(paths.C07, { botId })}
-        >
-          관리하기
-        </Link>
-        {isIssued(bot) && (
-          <button
-            type="button"
-            className="button"
-            disabled={copy === 'loading'}
-            onClick={() => void copyInstallCode()}
-          >
-            설치 코드 복사
-          </button>
-        )}
-        {isIssued(bot) && (
-          <Link
-            className="button"
-            to={`${paths.C10}?botId=${encodeURIComponent(botId)}`}
-          >
-            토큰 충전
-          </Link>
-        )}
-      </div>
-      <ActivationControl bot={bot} onChanged={setBot} />
-      <p className="bot-copy-result" role="status">
-        {copy === 'done' && '설치 코드를 복사했습니다.'}
-        {copy === 'failed' && copyError}
-      </p>
+          <div className="bot-card__actions">
+            <Link
+              className="button button--primary bot-card__main-action"
+              to={generatePath(paths.C07, { botId })}
+            >
+              관리하기
+            </Link>
+            {isIssued(bot) && (
+              <button
+                type="button"
+                className="button"
+                disabled={copy === 'loading'}
+                onClick={() => void copyInstallCode()}
+              >
+                설치 코드 복사
+              </button>
+            )}
+            {isIssued(bot) && (
+              <Link
+                className="button"
+                to={`${paths.C10}?botId=${encodeURIComponent(botId)}`}
+              >
+                토큰 충전
+              </Link>
+            )}
+          </div>
+          <ActivationControl bot={bot} onChanged={setBot} />
+          <p className="bot-copy-result" role="status">
+            {copy === 'done' && '설치 코드를 복사했습니다.'}
+            {copy === 'failed' && copyError}
+          </p>
+        </>
+      )}
     </li>
   );
 }

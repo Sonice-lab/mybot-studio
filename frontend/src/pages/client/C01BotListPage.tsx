@@ -16,7 +16,7 @@ import '../../features/chatbot/chatbot.css';
 export function C01BotListPage() {
   const load = useCallback(async () => {
     const [bots, jobs] = await Promise.allSettled([
-      chatbotApi.list(),
+      chatbotApi.listWithEnded(),
       chatbotApi.listJobs(),
     ]);
     if (bots.status === 'rejected') throw bots.reason; // 챗봇 목록이 없으면 화면을 못 보여 줌
