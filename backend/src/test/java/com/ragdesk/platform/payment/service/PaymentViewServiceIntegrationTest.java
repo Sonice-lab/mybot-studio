@@ -232,6 +232,72 @@ class PaymentViewServiceIntegrationTest {
             .isEqualTo(Long.toString(newRefundId));
     }
 
+    @Test
+    void 반려된_적이_있는_충전_결제도_제작비_환불로_막히면_그_환불로_연결한다() {
+        var owner = TokenTestFixture.create(jdbc);
+        long productionId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        long tokenId = grantedTokenPayment(owner);
+        long rejectedId = saveGeneralRefundWithItem(owner, productionId, tokenId, RefundStatus.REJECTED);
+        assertThat(tokenView(owner, tokenId).refundRequestId()).isEqualTo(Long.toString(rejectedId));
+
+        long initialId = saveExistingRefundWithItem(owner, productionId, RefundStatus.REQUESTED);
+
+        var view = tokenView(owner, tokenId);
+        assertThat(view.refundIneligibleReason()).isEqualTo("REFUND_REQUEST_BLOCKS_APPLICATION");
+        assertThat(view.refundRequestId()).isEqualTo(Long.toString(initialId));
+    }
+
+    @Test
+    void 제작비_환불이_반려되면_충전_결제는_다시_이전_신청으로_연결한다() {
+        var owner = TokenTestFixture.create(jdbc);
+        long productionId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        long tokenId = grantedTokenPayment(owner);
+        long rejectedId = saveGeneralRefundWithItem(owner, productionId, tokenId, RefundStatus.REJECTED);
+        saveExistingRefundWithItem(owner, productionId, RefundStatus.REJECTED);
+
+        var view = tokenView(owner, tokenId);
+        assertThat(view.refundEligible()).isTrue();
+        assertThat(view.refundRequestId()).isEqualTo(Long.toString(rejectedId));
+    }
+
+    @Test
+    void 일반_환불이_진행_중인_충전_결제는_제작비_환불이_있어도_자기_환불로_연결한다() {
+        var owner = TokenTestFixture.create(jdbc);
+        long productionId = ProductionPaymentFixture.create(jdbc, owner.botId, 15000);
+        long tokenId = grantedTokenPayment(owner);
+        long generalId = saveGeneralRefundWithItem(owner, productionId, tokenId, RefundStatus.REQUESTED);
+        jdbc.update("UPDATE token_lots SET refund_locked = 1 WHERE payment_id = ?", tokenId);
+        entityManager.clear();
+        saveExistingRefundWithItem(owner, productionId, RefundStatus.REQUESTED);
+
+        assertThat(tokenView(owner, tokenId).refundRequestId()).isEqualTo(Long.toString(generalId));
+    }
+
+    private long grantedTokenPayment(TokenTestFixture owner) {
+        long paymentId = owner.createPayment("query-token-link-" + UUID.randomUUID());
+        chatbotService.lockBot(owner.botId);
+        grantService.grantPurchased(owner.botId, paymentId, 50);
+        return paymentId;
+    }
+
+    // 결제가 2건이라 목록에서 해당 결제를 찾아 상세와 같은지 확인
+    private PaymentView tokenView(TokenTestFixture owner, long paymentId) {
+        var customer = new LoginUser(owner.memberId, Role.CLIENT);
+        var detail = service.getPayment(customer, paymentId);
+        assertThat(service.listPayments(customer, null, 30).items()).contains(detail);
+        return detail;
+    }
+
+    private long saveGeneralRefundWithItem(
+        TokenTestFixture owner, long productionId, long tokenId, RefundStatus status
+    ) {
+        long refundId = saveExistingRefund(owner, productionId, status);
+        jdbc.update("update refund_requests set kind = 'GENERAL_TOKEN' where id = ?", refundId);
+        refundItems.saveAndFlush(RefundItem.create(
+            refundId, tokenId, 5000, "query-test:" + UUID.randomUUID(), Instant.now()));
+        return refundId;
+    }
+
     private long saveExistingRefundWithItem(TokenTestFixture owner, long paymentId, RefundStatus status) {
         long refundId = saveExistingRefund(owner, paymentId, status);
         refundItems.saveAndFlush(RefundItem.create(

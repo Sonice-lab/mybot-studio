@@ -87,12 +87,29 @@ public class PaymentViewService {
         Map<Long, Long> refundIds = refundLinkQueryService.findRefundIdsByPaymentIds(
             payments.stream().map(PaymentQueryRow::id).toList());
 
+        Map<Long, Long> blockingRefundIds = refundLinkQueryService.findBlockingRefundIdsByBotIds(refundBlockedBotIds);
+
         return payments.stream()
-            .map(payment -> toView(payment, "TOKEN".equals(payment.kind())
-                ? tokenEligibility(payment, lots.get(payment.id()), refundBlockedBotIds.contains(payment.botId()))
-                : productionEligibility(payment, jobs.get(payment.id()), blockingBotIds.contains(payment.botId())),
-                refundIds.get(payment.id())))
+            .map(payment -> {
+                if (!"TOKEN".equals(payment.kind())) {
+                    return toView(payment,
+                        productionEligibility(payment, jobs.get(payment.id()), blockingBotIds.contains(payment.botId())),
+                        refundIds.get(payment.id()));
+                }
+                PaidLot lot = lots.get(payment.id());
+                var eligibility = tokenEligibility(payment, lot, refundBlockedBotIds.contains(payment.botId()));
+                Long refundId = blockedByBotRefund(eligibility, lot)
+                    ? blockingRefundIds.get(payment.botId())
+                    : refundIds.get(payment.id());
+                return toView(payment, eligibility, refundId);
+            })
             .toList();
+    }
+
+    // 제작비 환불 때문에 막힌 충전 결제인지. 이때는 예전에 반려된 신청이 아니라 지금 막고 있는 환불로 연결 (#69)
+    // 충전 건 자체가 잠겨 있으면(일반 토큰 환불 진행 중 등) 그 결제의 환불이 맞으므로 제외
+    private boolean blockedByBotRefund(Eligibility eligibility, PaidLot lot) {
+        return eligibility.reason() == IneligibleReason.REFUND_REQUEST_BLOCKS_APPLICATION && !lot.refundLocked();
     }
 
     private Eligibility productionEligibility(PaymentQueryRow payment, JobFacts job, boolean hasBlockingRequest) {
