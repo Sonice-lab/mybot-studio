@@ -9,6 +9,7 @@ import { SubmitButton } from '../../shared/ui/SubmitButton';
 import { refundApi } from './refundApi';
 import type { RefundTargetPayment } from './types.ts';
 import '../../shared/ui/screen.css';
+import './refundPage.css';
 
 const MAX_REASON = 1000;
 
@@ -115,12 +116,12 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
   };
 
   return (
-    <section className="screen">
+    <section className="screen c12-refund c12-apply">
       <header className="screen__header">
         <h1>환불 신청</h1>
         <p className="screen__actions">
           <Link className="button" to={paths.C11}>
-            결제 내역으로
+            결제 내역
           </Link>
         </p>
       </header>
@@ -131,7 +132,7 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
         </p>
       ) : (
         <form
-          className="screen-card"
+          className="screen-card c12-refund__card"
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
@@ -150,27 +151,31 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
 
           {payment && (
             <>
-              <dl className="screen-dl">
-                <dt>결제</dt>
-                <dd>
-                  {payment.productName} ·{' '}
-                  {payment.amount.toLocaleString('ko-KR')}원
-                </dd>
-                <dt>환불 유형</dt>
-                <dd>
-                  {isToken
-                    ? '토큰 충전 건 전액'
-                    : '제작비와 토큰 충전 결제 전액'}
-                </dd>
+              <dl className="c12-apply__summary">
+                <div>
+                  <dt>결제 정보</dt>
+                  <dd>
+                    {payment.productName} ·{' '}
+                    {payment.amount.toLocaleString('ko-KR')}원
+                  </dd>
+                </div>
+                <div>
+                  <dt>환불 유형</dt>
+                  <dd>
+                    {isToken
+                      ? '토큰 충전 건 전액'
+                      : '제작비와 토큰 충전 결제 전액'}
+                  </dd>
+                </div>
               </dl>
 
               {isToken ? (
-                <p>
+                <p className="screen-note c12-apply__policy">
                   한 개도 사용하지 않은 충전 건만 전액 환불할 수 있습니다.
                   운영자가 확인한 뒤 승인 또는 반려합니다.
                 </p>
               ) : (
-                <p>
+                <p className="screen-note c12-apply__policy">
                   정상적으로 제작이 완료된 뒤에는 단순 변심이나 고객 사정으로
                   환불할 수 없습니다. 플랫폼 문제로 서비스를 제공받지 못한
                   경우에만 신청할 수 있으며, 운영자가 확인한 뒤 승인 또는
@@ -190,7 +195,7 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
             <label htmlFor="c12-reason">신청 사유</label>
             <textarea
               id="c12-reason"
-              rows={6}
+              rows={4}
               maxLength={MAX_REASON}
               value={reason}
               disabled={pending}
@@ -207,16 +212,14 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
             <p className="screen-status" role="note">
               {isToken ? (
                 <>
-                  신청하면 승인 전이라도{' '}
-                  <strong>이 충전 건의 토큰은 사용이 멈춥니다.</strong> 다른
-                  토큰과 챗봇은 그대로 이용할 수 있고, 승인 전에 취소하거나
+                  신청하면 승인 전이라도 이 충전 건의 토큰은 사용이 멈춥니다.
+                  다른 토큰과 챗봇은 그대로 이용할 수 있고, 승인 전에 취소하거나
                   반려되면 다시 사용할 수 있습니다.
                 </>
               ) : (
                 <>
-                  신청하면 승인 전이라도{' '}
-                  <strong>챗봇 답변과 토큰 충전이 바로 멈춥니다.</strong> 승인
-                  전에 취소하거나 반려되면 다시 이용할 수 있습니다.
+                  환불 신청과 동시에 챗봇과 토큰 사용이 제한됩니다. 환불 승인
+                  전에 취소하거나 환불이 반려된 이후에 다시 사용 가능합니다.
                 </>
               )}
             </p>
@@ -228,16 +231,17 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
             </p>
           )}
 
-          <p className="screen__actions">
+          <div className="screen__actions c12-refund__actions">
             <SubmitButton
               type="submit"
+              className="button c12-refund__primary"
               pending={pending}
               pendingText="신청 중…"
               disabled={!canSubmit}
             >
               환불 신청
             </SubmitButton>
-          </p>
+          </div>
         </form>
       )}
     </section>
