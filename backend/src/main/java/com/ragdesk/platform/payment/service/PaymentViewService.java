@@ -10,6 +10,7 @@ import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.Elig
 import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.IneligibleReason;
 import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.PaymentFacts;
 import com.ragdesk.platform.payment.refund.service.RefundEligibilityService.TokenFacts;
+import com.ragdesk.platform.payment.refund.service.RefundLinkQueryService;
 import com.ragdesk.platform.payment.repository.PaymentQueryRow;
 import com.ragdesk.platform.token.service.TokenLotRefundService.PaidLot;
 import com.ragdesk.platform.token.service.TokenWalletQueryService;
@@ -29,17 +30,20 @@ public class PaymentViewService {
     private final ProductionJobRefundQueryService jobQueryService;
     private final RefundEligibilityService refundEligibilityService;
     private final TokenWalletQueryService tokenWalletQueryService;
+    private final RefundLinkQueryService refundLinkQueryService;
 
     public PaymentViewService(
         PaymentQueryService paymentQueryService,
         ProductionJobRefundQueryService jobQueryService,
         RefundEligibilityService refundEligibilityService,
-        TokenWalletQueryService tokenWalletQueryService
+        TokenWalletQueryService tokenWalletQueryService,
+        RefundLinkQueryService refundLinkQueryService
     ) {
         this.paymentQueryService = paymentQueryService;
         this.jobQueryService = jobQueryService;
         this.refundEligibilityService = refundEligibilityService;
         this.tokenWalletQueryService = tokenWalletQueryService;
+        this.refundLinkQueryService = refundLinkQueryService;
     }
 
     public CursorPage<PaymentView> listPayments(
@@ -79,10 +83,15 @@ public class PaymentViewService {
         Set<Long> refundBlockedBotIds = refundEligibilityService.findRefundBlockedBotIds(
             tokenPayments.stream().map(PaymentQueryRow::botId).collect(Collectors.toSet()));
 
+        // 환불 상세 링크 (#69): 이 페이지 결제들의 환불 요청 ID
+        Map<Long, Long> refundIds = refundLinkQueryService.findRefundIdsByPaymentIds(
+            payments.stream().map(PaymentQueryRow::id).toList());
+
         return payments.stream()
             .map(payment -> toView(payment, "TOKEN".equals(payment.kind())
                 ? tokenEligibility(payment, lots.get(payment.id()), refundBlockedBotIds.contains(payment.botId()))
-                : productionEligibility(payment, jobs.get(payment.id()), blockingBotIds.contains(payment.botId()))))
+                : productionEligibility(payment, jobs.get(payment.id()), blockingBotIds.contains(payment.botId())),
+                refundIds.get(payment.id())))
             .toList();
     }
 
@@ -108,7 +117,7 @@ public class PaymentViewService {
             lot.initialQty(), lot.available(), lot.reserved(), lot.used(), lot.refundLocked()));
     }
 
-    private PaymentView toView(PaymentQueryRow payment, Eligibility eligibility) {
+    private PaymentView toView(PaymentQueryRow payment, Eligibility eligibility, Long refundRequestId) {
         return new PaymentView(
             payment.id().toString(),
             payment.orderId().toString(),
@@ -121,7 +130,8 @@ public class PaymentViewService {
             payment.status(),
             payment.refundedAmount(),
             eligibility.eligible(),
-            eligibility.reason() == null ? null : eligibility.reason().name()
+            eligibility.reason() == null ? null : eligibility.reason().name(),
+            refundRequestId == null ? null : refundRequestId.toString()
         );
     }
 }

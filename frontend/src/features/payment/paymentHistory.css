@@ -124,6 +124,11 @@
   text-decoration: none;
 }
 
+.c11-detail-link {
+  color: var(--color-primary-strong);
+  font-size: 0.875em;
+}
+
 .c11-refund-button {
   border: 0;
   font: inherit;

@@ -42,6 +42,7 @@ export const paths = {
   O08: '/admin/refunds', // 환불
   O09: '/admin/refunds/:refundId', // 환불 상세
   O10: '/admin/payments', // 결제 관리
+  O10_DETAIL: '/admin/payments/:orderId', // 결제 상세
   O16: '/admin/notices', // 공지 목록 (#227)
   O16_DETAIL: '/admin/notices/:postId', // 공지 상세·댓글 관리
   O17_NEW: '/admin/notices/new', // 공지 작성 (O17)

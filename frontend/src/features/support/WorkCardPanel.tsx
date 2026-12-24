@@ -151,7 +151,7 @@ const operatorCards = [
   { label: '제출 자료 검토', path: paths.O05 },
   { label: '자료 보완 요청', action: 'REQUEST_REVISION', path: paths.O05, search: '?tab=decision' },
   { label: '견적 등록', action: 'REGISTER_QUOTE', path: paths.O06 },
-  { label: '결제 확인', path: paths.O03, search: '?tab=payment' },
+  { label: '결제 확인', path: paths.O10_DETAIL },
   { label: '생성·검수 관리', path: paths.O07 },
 ];
 
@@ -166,6 +166,7 @@ function WorkCardPreview({
   pending: boolean;
   onRequestSubmission: (jobId: string) => Promise<void>;
 }) {
+  const orderId = job.pendingOrder?.id ?? job.paymentSummary?.orderId;
   return (
     <ul className="work-card-actions" aria-label="제작 업무 카드">
       {operatorCards.map((card) => {
@@ -177,7 +178,7 @@ function WorkCardPreview({
                 ['REVIEWING', 'PAID_REVISION_REVIEW'].includes(job.status),
               )
             : card.label === '결제 확인'
-              ? Boolean(job.pendingOrder || job.paymentSummary)
+              ? Boolean(orderId)
               : [
                   'PAID',
                   'GENERATING',
@@ -193,8 +194,12 @@ function WorkCardPreview({
               <Link
                 className={className}
                 to={{
-                  pathname: generatePath(card.path, { jobId: job.id }),
-                  search: card.search ?? '',
+                  pathname: card.path === paths.O10_DETAIL && orderId
+                    ? generatePath(paths.O10_DETAIL, { orderId })
+                    : generatePath(card.path, { jobId: job.id }),
+                  search: card.path === paths.O10_DETAIL
+                    ? new URLSearchParams({ jobId: job.id }).toString()
+                    : card.search ?? '',
                 }}
               >
                 {card.label}

@@ -43,6 +43,7 @@ import { O07GenerationPage } from '../../pages/admin/O07GenerationPage';
 import { O08RefundListPage } from '../../pages/admin/O08RefundListPage';
 import { O09RefundDetailPage } from '../../pages/admin/O09RefundDetailPage';
 import { O10PaymentManagePage } from '../../pages/admin/O10PaymentManagePage';
+import { O10PaymentDetailPage } from '../../pages/admin/O10PaymentDetailPage';
 import { O13InquiryListPage } from '../../pages/admin/O13InquiryListPage';
 import { O16NoticeListPage } from '../../pages/admin/O16NoticeListPage';
 import { O16NoticeDetailPage } from '../../pages/admin/O16NoticeDetailPage';
@@ -115,6 +116,7 @@ const router = createBrowserRouter([
           { path: paths.O08, element: <O08RefundListPage /> },
           { path: paths.O09, element: <O09RefundDetailPage /> },
           { path: paths.O10, element: <O10PaymentManagePage /> },
+          { path: paths.O10_DETAIL, element: <O10PaymentDetailPage /> },
           { path: paths.O16, element: <O16NoticeListPage /> }, // #227
           { path: paths.O17_NEW, element: <O17NoticeFormPage /> }, // #227
           { path: paths.O17_EDIT, element: <O17NoticeFormPage /> }, // #227

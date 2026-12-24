@@ -177,6 +177,19 @@ export function PaymentHistoryTable({
                           )}
                         </span>
                       )}
+                      {/* 반려된 뒤에는 다시 신청할 수 있으므로 신청 버튼과 이전 신청 링크를 같이 보여줌 */}
+                      {payment.refundRequestId && (
+                        <Link
+                          className="c11-detail-link"
+                          to={generatePath(paths.C12, {
+                            refundId: payment.refundRequestId,
+                          })}
+                        >
+                          {payment.refundEligible
+                            ? '이전 신청 보기'
+                            : '환불 상세'}
+                        </Link>
+                      )}
                       <button
                         type="button"
                         className="button c11-toggle"

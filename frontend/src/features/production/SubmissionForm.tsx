@@ -23,13 +23,13 @@ const MAX_SITE_NAME = 200;
 const MAX_CONTACT_TEXT = 500;
 const MAX_CONTACT_URL = 2048;
 
-const FILE_HELP = 'PDF 파일 1개를 선택해 주세요. 파일 크기는 최대 20MB입니다.';
+const FILE_HELP = '파일 크기는 최대 20MB입니다.';
 const INVALID_PDF_SUMMARY =
   '제출한 PDF를 확인할 수 없습니다. PDF 파일 항목을 확인해 주세요.';
 const INVALID_PDF_DETAIL =
   '텍스트를 복사할 수 있는 100쪽 이하의 PDF만 읽을 수 있습니다. 스캔 이미지 PDF와 암호화된 PDF는 제출할 수 없습니다.';
 const TOO_LARGE_DETAIL =
-  '선택한 PDF가 20MB를 넘어 제출할 수 없습니다. 더 작은 파일을 선택해 주세요.';
+  '파일의 크기가 20MB를 초과했습니다. 다시 선택해 주세요.';
 const TEMPORARY_FAILURE =
   '일시적으로 PDF를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 const SUMMARY_ID = 'c05-form-error';
@@ -74,16 +74,12 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-function formatSize(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-}
-
 function fileError(file: File | null): string | undefined {
   if (!file) return 'PDF 파일을 선택해 주세요.';
   if (!file.name.toLowerCase().endsWith('.pdf'))
     return 'PDF 파일(.pdf)만 제출할 수 있습니다.';
   if (file.size > MAX_FILE_BYTES)
-    return '선택한 파일이 20MB를 넘습니다. 20MB 이하의 파일을 선택해 주세요.';
+    return TOO_LARGE_DETAIL;
   if (file.size === 0) return '비어 있는 파일은 제출할 수 없습니다.';
   return undefined;
 }
@@ -97,9 +93,7 @@ function hasErrors(errors: Errors): boolean {
   return errorCount(errors) > 0;
 }
 
-function countSummary(errors: Errors): string {
-  return `입력 내용을 확인해 주세요. 오류가 있는 항목이 ${errorCount(errors)}개 있습니다.`;
-}
+const INVALID_INPUT_SUMMARY = '잘못된 입력 항목이 있습니다. 다시 확인해 주세요.';
 
 interface Props {
   job: SubmissionJob;
@@ -155,15 +149,15 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
     const name = siteName.trim();
     if (!name) next.siteName = '사이트명을 입력해 주세요.';
     else if (name.length > MAX_SITE_NAME)
-      next.siteName = `사이트명은 ${MAX_SITE_NAME}자 이하로 입력해 주세요.`;
+      next.siteName = `사이트명은 ${MAX_SITE_NAME} 자 이하로 입력해 주세요.`;
 
     const text = contactText.trim();
     const url = contactUrl.trim();
     if (text.length > MAX_CONTACT_TEXT)
-      next.contactText = `문의처 안내 문구는 ${MAX_CONTACT_TEXT}자 이하로 입력해 주세요.`;
+      next.contactText = `문의처 안내 문구는 ${MAX_CONTACT_TEXT} 자 이하로 입력해 주세요.`;
     if (url) {
       if (url.length > MAX_CONTACT_URL)
-        next.contactUrl = `문의처 주소는 ${MAX_CONTACT_URL}자 이하로 입력해 주세요.`;
+        next.contactUrl = `문의처 주소는 ${MAX_CONTACT_URL} 자 이하로 입력해 주세요.`;
       else if (!isHttpUrl(url))
         next.contactUrl =
           '문의처 주소는 http:// 또는 https://로 시작하는 주소여야 합니다.';
@@ -173,10 +167,10 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
 
     const filled = rows.filter((row) => row.text.trim());
     if (filled.length < MIN_QUESTIONS)
-      next.questions = `테스트 질문을 ${MIN_QUESTIONS}개 이상 입력해 주세요. (현재 ${filled.length}개)`;
+      next.questions = `테스트 질문을 ${MIN_QUESTIONS}개 이상 입력해 주세요. (현재 ${filled.length}/${MIN_QUESTIONS} 개)`;
     rows.forEach((row) => {
       if (row.text.trim().length > MAX_QUESTION_LENGTH)
-        next.rows[row.key] = `질문은 ${MAX_QUESTION_LENGTH}자 이하로 입력해 주세요.`;
+        next.rows[row.key] = `질문은 ${MAX_QUESTION_LENGTH} 자 이하로 입력해 주세요.`;
     });
     return next;
   };
@@ -204,7 +198,7 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
       leftover.length > 0
         ? leftover.join(' ')
         : hasErrors(next)
-          ? countSummary(next)
+          ? INVALID_INPUT_SUMMARY
           : error.message;
     return { next, summary };
   };
@@ -249,7 +243,7 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
     const found = validate();
     setErrors(found);
     if (hasErrors(found) || !file) {
-      setFormError(countSummary(found));
+      setFormError(INVALID_INPUT_SUMMARY);
       focusId.current = firstErrorId(found);
       return;
     }
@@ -306,6 +300,11 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
     <form
       className="c05-form"
       noValidate
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
+          event.preventDefault();
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -349,7 +348,6 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
           {errors.file && (
             <p id="c05-file-error" className="c05-error">{errors.file}</p>
           )}
-          {file && <span className="c05-help c05-count">{formatSize(file.size)}</span>}
         </div>
       </div>
 
@@ -378,78 +376,86 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
         )}
       </div>
 
-      <fieldset
-        className="c05-fieldset"
-        aria-describedby={errors.contact ? 'c05-contact-error' : undefined}
-      >
-        <legend>공식 문의처 (둘 중 하나 이상 입력)</legend>
-        <div className="c05-field">
-          <label className="c05-label" htmlFor="c05-contact-text">
-            안내 문구
-          </label>
-          <input
-            id="c05-contact-text"
-            className="c05-input"
-            type="text"
-            value={contactText}
-            maxLength={MAX_CONTACT_TEXT}
-            disabled={pending}
-            aria-invalid={errors.contactText || errors.contact ? true : undefined}
-            aria-describedby={
-              errors.contactText ? 'c05-contact-text-error' : undefined
-            }
-            onChange={(event) => {
-              setContactText(event.target.value);
-              setErrors((current) =>
-                current.contactText || current.contact
-                  ? { ...current, contactText: undefined, contact: undefined }
-                  : current,
-              );
-            }}
-          />
-          {errors.contactText && (
-            <p id="c05-contact-text-error" className="c05-error">
-              {errors.contactText}
+      <div className="c05-field">
+        <div className="c05-question-heading">
+          <div id="c05-contact-title" className="c05-label">공식 문의처</div>
+          {errors.contact && (
+            <p id="c05-contact-error" className="c05-error" role="alert">
+              {errors.contact}
             </p>
           )}
         </div>
-        <div className="c05-field">
-          <label className="c05-label" htmlFor="c05-contact-url">
-            주소 (http:// 또는 https://)
-          </label>
-          <input
-            id="c05-contact-url"
-            className="c05-input"
-            type="text"
-            inputMode="url"
-            value={contactUrl}
-            maxLength={MAX_CONTACT_URL}
-            disabled={pending}
-            aria-invalid={errors.contactUrl || errors.contact ? true : undefined}
-            aria-describedby={
-              errors.contactUrl ? 'c05-contact-url-error' : undefined
-            }
-            onChange={(event) => {
-              setContactUrl(event.target.value);
-              setErrors((current) =>
-                current.contactUrl || current.contact
-                  ? { ...current, contactUrl: undefined, contact: undefined }
-                  : current,
-              );
-            }}
-          />
-          {errors.contactUrl && (
-            <p id="c05-contact-url-error" className="c05-error">
-              {errors.contactUrl}
-            </p>
-          )}
-        </div>
-        {errors.contact && (
-          <p id="c05-contact-error" className="c05-error">
-            {errors.contact}
-          </p>
-        )}
-      </fieldset>
+        <p id="c05-contact-help" className="c05-help">
+          챗봇이 대답 불가능한 경우에 연결합니다. <strong>최소 한 항목 이상</strong> 입력해 주세요.
+        </p>
+        <fieldset
+          className="c05-fieldset"
+          aria-labelledby="c05-contact-title"
+          aria-describedby={errors.contact ? 'c05-contact-help c05-contact-error' : 'c05-contact-help'}
+        >
+          <div className="c05-field">
+            <label className="c05-label" htmlFor="c05-contact-text">
+              문의처 안내 문구 <span className="c05-label-detail">(전화번호 포함 가능)</span>
+            </label>
+            <input
+              id="c05-contact-text"
+              className="c05-input"
+              type="text"
+              value={contactText}
+              maxLength={MAX_CONTACT_TEXT}
+              disabled={pending}
+              aria-invalid={errors.contactText || errors.contact ? true : undefined}
+              aria-describedby={
+                errors.contactText ? 'c05-contact-text-error' : undefined
+              }
+              onChange={(event) => {
+                setContactText(event.target.value);
+                setErrors((current) =>
+                  current.contactText || current.contact
+                    ? { ...current, contactText: undefined, contact: undefined }
+                    : current,
+                );
+              }}
+            />
+            {errors.contactText && (
+              <p id="c05-contact-text-error" className="c05-error">
+                {errors.contactText}
+              </p>
+            )}
+          </div>
+          <div className="c05-field">
+            <label className="c05-label" htmlFor="c05-contact-url">
+              문의처 주소 (http:// 또는 https://)
+            </label>
+            <input
+              id="c05-contact-url"
+              className="c05-input"
+              type="text"
+              inputMode="url"
+              value={contactUrl}
+              maxLength={MAX_CONTACT_URL}
+              disabled={pending}
+              aria-invalid={errors.contactUrl || errors.contact ? true : undefined}
+              aria-describedby={
+                errors.contactUrl ? 'c05-contact-url-error' : undefined
+              }
+              onChange={(event) => {
+                setContactUrl(event.target.value);
+                setErrors((current) =>
+                  current.contactUrl || current.contact
+                    ? { ...current, contactUrl: undefined, contact: undefined }
+                    : current,
+                );
+              }}
+            />
+            {errors.contactUrl && (
+              <p id="c05-contact-url-error" className="c05-error">
+                {errors.contactUrl}
+              </p>
+            )}
+          </div>
+        </fieldset>
+      </div>
 
       <SubmissionQuestionList
         rows={rows}
@@ -473,7 +479,7 @@ export function SubmissionForm({ job, onInvalidState }: Props) {
         pending={pending}
         pendingText="제출 중…"
       >
-        {resubmit ? '재제출' : '제출'}
+        {resubmit ? '재제출하기' : '제출하기'}
       </SubmitButton>
     </form>
   );

@@ -84,6 +84,22 @@ class RefundViewAssemblerTest {
         verify(estimator).estimate(List.of()); // 계산할 챗봇이 없음
     }
 
+    @Test
+    void 제작_불가_사유는_운영자에게만_보이고_고객에게는_안내_문구로_보인다() {
+        RefundRequest impossible = RefundRequest.requestBySystem(7L, 5L, RefundKind.INITIAL,
+            "운영자만 보는 사유", "auto-1", NOW);
+        ReflectionTestUtils.setField(impossible, "id", 1L);
+
+        assertThat(assembler.toView(impossible, Viewer.ADMIN).reason()).isEqualTo("운영자만 보는 사유");
+        assertThat(assembler.toView(impossible, Viewer.CUSTOMER).reason())
+            .isEqualTo(RefundViewAssembler.IMPOSSIBLE_REASON_FOR_CUSTOMER);
+    }
+
+    @Test
+    void 고객이_직접_쓴_신청_사유는_고객에게_그대로_보인다() {
+        assertThat(assembler.toView(request(1L), Viewer.CUSTOMER).reason()).isEqualTo("플랫폼 오류");
+    }
+
     // 저장 없이 id만 넣은 요청 (DB가 정하는 id를 테스트용으로 직접 지정)
     private static RefundRequest request(long id) {
         RefundRequest request = RefundRequest.requestByCustomer(7L, null, 3L, RefundKind.INITIAL,

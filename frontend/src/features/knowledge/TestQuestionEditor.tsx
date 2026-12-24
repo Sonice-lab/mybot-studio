@@ -62,7 +62,7 @@ function parsePages(
 ): { pages: number[]; error: string | null } {
   const tokens = input.replace(/\s*~\s*/g, '~').split(/[\s,]+/).filter(Boolean);
   if (tokens.length === 0) {
-    return { pages: [], error: '기대 페이지를 1개 이상 입력해 주세요.' };
+    return { pages: [], error: '기대 페이지를 입력해주세요.' };
   }
   const pages: number[] = [];
   for (const token of tokens) {
@@ -72,7 +72,7 @@ function parsePages(
     if (!match || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start || end > pageCount) {
       return {
         pages: [],
-        error: `기대 페이지는 1~${pageCount} 사이로 입력해 주세요. (예: 1~3, 5)`,
+        error: `현재 제출 자료의 최대 페이지는 ${pageCount} 페이지입니다.`,
       };
     }
     for (let page = start; page <= end; page++) pages.push(page);
@@ -90,7 +90,7 @@ function rowErrors(row: Row, pageCount: number): RowErrors {
     row.text.trim().length === 0
       ? '질문을 입력해 주세요.'
       : row.text.trim().length > TEST_QUESTION_MAX
-        ? `질문은 ${TEST_QUESTION_MAX}자 이하로 입력해 주세요.`
+        ? `질문은 ${TEST_QUESTION_MAX} 자 이하로 입력해 주세요.`
         : null;
   // 범위 밖 질문은 기대 페이지가 없음. 꺼 둔 고객 질문은 비어 있어도 됨 (서버도 켜진 질문만 검사)
   const skipPages =

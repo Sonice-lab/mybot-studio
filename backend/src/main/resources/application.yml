@@ -49,12 +49,19 @@ app:
     token-ttl: 10m                  # 위젯 토큰 10분 (security-policy 74행)
     base-url: http://localhost:8080  # 설치 코드의 loader.js 서버 주소, 끝에 / 없이 (로컬·테스트). 운영은 application-prod.yml
   token:
-    # 충전 상품 (#28). BR-TOK-03 임시 기준 500개/10,000원, 통화는 KRW 고정
+    # 충전 상품 3종 (#28). BR-TOK-03, 통화는 KRW 고정
+    # 첫 상품이 화면(C10)에서 처음 선택됨. 카드 순서는 화면이 수량순으로 정렬
     # 가격은 서버 설정에서 읽음 (상세설계 부록 PAY-D08). 이미 만든 주문은 주문에 저장된 금액 사용
     products:
       - code: TOKEN_500
         quantity: 500
         amount: 10000
+      - code: TOKEN_100
+        quantity: 100
+        amount: 3000
+      - code: TOKEN_1000
+        quantity: 1000
+        amount: 18000
 
 # 청킹 (#43). 지식 버전의 chunk_config에 그대로 기록
 rag:
