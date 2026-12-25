@@ -1,5 +1,6 @@
 // 챗봇 관리 API 호출 모음 (화면마다 주소를 따로 쓰지 않게)
 import { apiClient } from '../../shared/api/apiClient';
+import { isIssued } from './chatbotFormat';
 import type {
   BotSettingsRequest,
   BotView,
@@ -14,8 +15,14 @@ function botPath(botId: string): string {
 }
 
 export const chatbotApi = {
-  // API-06-01 내 챗봇 목록 (발급된 챗봇만)
-  list: () => apiClient.get<Page<BotView>>('/bots'),
+  // API-06-01 운영 중인 챗봇만 (토큰 충전처럼 쓸 수 있는 챗봇을 고르는 화면용)
+  list: async (): Promise<Page<BotView>> => {
+    const page = await apiClient.get<Page<BotView>>('/bots');
+    return { ...page, items: page.items.filter(isIssued) };
+  },
+
+  // API-06-01 환불로 종료된 챗봇까지 (#359). 내 챗봇 화면(C01)에서 쓸 것
+  listWithEnded: () => apiClient.get<Page<BotView>>('/bots'),
 
   // API-06-02
   get: (botId: string) => apiClient.get<BotView>(botPath(botId)),

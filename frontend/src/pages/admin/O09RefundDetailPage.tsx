@@ -197,6 +197,12 @@ export function O09RefundDetailPage() {
 
   const refund = state.status === 'ready' ? state.refund : null;
   const showRetry = refund?.items.some((item) => item.retryable) ?? false;
+  // 제작비 환불을 아직 실행하기 전 (금액·대상 결제가 확정되지 않은 때)
+  const beforeInitialExecution =
+    refund !== null &&
+    refund.kind === 'INITIAL' &&
+    ACTIVE_STATUSES.includes(refund.status) &&
+    refund.pgStartedAt === null;
 
   return (
     <section className="screen">
@@ -251,15 +257,12 @@ export function O09RefundDetailPage() {
               <dd>{formatDateTime(refund.pgStartedAt)}</dd>
             </dl>
 
-            {refund.kind === 'INITIAL' &&
-              ACTIVE_STATUSES.includes(refund.status) &&
-              refund.pgStartedAt === null && (
-                <p className="screen-note">
-                  토큰 충전 결제는 사용한 토큰도 포함해 환불합니다. 금액은
-                  환불을 실행할 때 다시 확인하므로 예정 금액과 달라질 수
-                  있습니다.
-                </p>
-              )}
+            {beforeInitialExecution && (
+              <p className="screen-note">
+                토큰 충전 결제는 사용한 토큰도 포함해 환불합니다. 금액은 환불을
+                실행할 때 다시 확인하므로 예정 금액과 달라질 수 있습니다.
+              </p>
+            )}
             {refund.settlementHold && (
               <p className="screen-status" role="status">
                 처리 중인 질문의 토큰이 정리되는 대로 환불을 진행합니다.
@@ -332,6 +335,13 @@ export function O09RefundDetailPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+            {/* 충전 결제는 실행할 때 항목에 추가되므로, 그 전에는 목록 합계가 예상 금액보다 작을 수 있음 */}
+            {beforeInitialExecution && (
+              <p className="screen-note">
+                토큰 충전 결제가 있으면 환불을 실행할 때 이 목록에 추가됩니다.
+                위의 예상 금액에는 이미 포함되어 있습니다.
+              </p>
             )}
           </div>
 

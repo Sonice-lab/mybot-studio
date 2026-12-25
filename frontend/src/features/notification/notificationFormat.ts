@@ -1,3 +1,5 @@
+import { formatDateTimeToMinute } from '../../shared/formatDateTime';
+
 // 알림을 화면 문구로 바꿈 (서버 값과 화면 문구 분리, conventions 5장)
 
 const TITLES: Record<string, string> = {
@@ -25,16 +27,8 @@ export function notificationTitle(type: string): string {
   return TITLES[type] ?? '알림'; // 모르는 종류는 일반 제목
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul',
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
-
-// 서버는 UTC → 한국 시간으로 표시 (conventions 4장)
 export function formatNotificationTime(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : DATE_TIME.format(date);
+  return formatDateTimeToMinute(iso, '');
 }
 
 // 배지 숫자: 100 이상은 99+

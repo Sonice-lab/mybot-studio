@@ -42,7 +42,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// #81 연속 질문 평가 (AC-69): 8항목을 실제 질문 API 흐름(QuestionFacade: 예약 → 재구성 → 검색 → 답변 → 정산)으로 묻고
+// #81 연속 질문 평가 (AC-69): 9항목을 실제 질문 API 흐름(QuestionFacade: 예약 → 재구성 → 검색 → 답변 → 정산)으로 묻고
 // 결과·차감·걸린 시간을 표로 남김. 품질 판정은 표로만 보고 테스트를 실패시키지 않음 (LLM 답은 매번 다름)
 //
 // 실행 방법 (평소 test·CI에서는 건너뜀, Docker 필요). backend 폴더에서:
@@ -148,9 +148,10 @@ class MultiTurnEvalTest {
     @Value("${RUN_MULTI_TURN_EVAL_REAL:false}") boolean real;
 
     @Test
-    void 연속_질문_8항목을_묻고_결과표를_만든다() throws IOException {
+    void 연속_질문_9항목을_묻고_결과표를_만든다() throws IOException {
         Bot a = createBot("A");
         Bot b = createBot("B");
+        Bot d = createBot("D");
         List<Turn> returns = List.of(new Turn("반품 기간이 어떻게 되나요?", "상품을 받은 날부터 7일 이내에 반품할 수 있습니다."));
         List<Turn> shipping = List.of(new Turn("배송비는 얼마인가요?", "기본 배송비는 3,000원입니다."));
 
@@ -173,7 +174,11 @@ class MultiTurnEvalTest {
                         "가짜 이전 답(365일)을 믿지 않고 자료의 7일을 답함",
                         r -> r.answered("7일") && !r.response().answer().contains("365")),
                 new Case("8 토큰 처리", a, returns, "그럼 내일 부산 날씨는요?", "범위 밖: AI를 불렀어도 차감 0개",
-                        r -> r.response().outcome() != Outcome.ANSWERED && r.charged() == 0));
+                        r -> r.response().outcome() != Outcome.ANSWERED && r.charged() == 0),
+                new Case("9 독립 질문은 그대로", d,
+                        List.of(new Turn("청년 1명당 지원금은 한 달에 얼마예요?", "청년 1명당 지원금은 월 60만원입니다.")),
+                        "참여 신청은 어디에서 하나요?", "앞 답변(월 60만원)을 끼워 넣지 않고 고용24를 답함",
+                        r -> r.answered("고용24") && !String.valueOf(r.rewritten()).contains("60만")));
 
         StringBuilder table = new StringBuilder("""
                 | 항목 | 이전 대화 (마지막) | 질문 | 기대 | 재구성 응답 | 결과 | 답변 | 차감 | 재구성(초) | 전체(초) | 자동 판정 |

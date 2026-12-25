@@ -31,13 +31,4 @@ export function ledgerQuantity(item: LedgerView): string {
   return `${SIGNS[item.type] ?? ''}${item.quantity.toLocaleString('ko-KR')}`;
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul',
-  dateStyle: 'short',
-  timeStyle: 'medium',
-});
-
-// 서버는 UTC → 한국 시간으로 표시
-export function formatDateTime(iso: string): string {
-  return DATE_TIME.format(new Date(iso));
-}
+export { formatDateTime } from '../../shared/formatDateTime';

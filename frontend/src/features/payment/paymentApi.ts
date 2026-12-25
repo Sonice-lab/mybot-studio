@@ -25,9 +25,11 @@ export interface PaymentPage {
 }
 
 export const paymentApi = {
-  // API-04-07 최신순. 첫 페이지는 cursor를 생략 (빈 문자열을 보내면 400)
-  list: (cursor?: string | null) =>
-    apiClient.get<PaymentPage>(
-      cursor ? `/payments?cursor=${encodeURIComponent(cursor)}` : '/payments',
-    ),
+  list: (cursor?: string | null) => {
+    const params = new URLSearchParams({ limit: '30' });
+    if (cursor) params.set('cursor', cursor);
+    return apiClient.get<PaymentPage>(`/payments?${params}`);
+  },
+  get: (paymentId: string) =>
+    apiClient.get<PaymentView>(`/payments/${encodeURIComponent(paymentId)}`),
 };

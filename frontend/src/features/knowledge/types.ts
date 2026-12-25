@@ -53,6 +53,7 @@ export type TestReasonCode =
   | 'OUTSIDE_FALLBACK'
   | 'OUTSIDE_NOT_FALLBACK'
   | 'SEARCH_ERROR'
+  | 'LLM_ERROR'
   | (string & {});
 
 // API-05-04 질문별 결과

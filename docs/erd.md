@@ -894,12 +894,12 @@ bot/wallet 락에서 운영 가능 여부와 잔액 확인, 활성 지식/설정
 
 #### 제작·검수
 
-- BR-GEN-02 / 자동 테스트 판정 / F-GEN-005 / AC-7: 운영자가 최신 제출 PDF의 각 활성 고객 테스트 질문에 기대 근거 페이지(1부터 시작, 복수 가능)를 지정한다. 실제 검색과 동일한 근거 판정 및 최종 상위 3개 청크 중 기대 페이지와 page_start~page_end가 하나라도 겹치면 해당 질문 PASS로 판정한다. 전체 활성 고객 질문 5개 이상, 기대 페이지 누락 시 테스트 준비 불가. 검색 통과율 80% 이상, 범위 밖 2/2 FALLBACK, 추출 실패율 10% 이하 모두 충족해야 한다. LLM 생성 및 서비스 토큰 차감 없음. 페이지 일치가 문장 정확성을 보장하지 않으므로 운영자 실제 답변 검수 필수.
+- BR-GEN-02 / 자동 테스트 판정 / F-GEN-005 / AC-7: 운영자가 최신 제출 PDF의 각 활성 고객 테스트 질문에 기대 근거 페이지(1부터 시작, 복수 가능)를 지정한다. 실제 검색과 동일한 근거 판정 및 최종 상위 3개 청크 중 기대 페이지와 page_start~page_end가 하나라도 겹치면 해당 질문 PASS로 판정한다. 전체 활성 고객 질문 5개 이상, 기대 페이지 누락 시 테스트 준비 불가. 검색 통과율 80% 이상, 범위 밖 2/2 FALLBACK, 추출 실패율 10% 이하 모두 충족해야 한다. LLM은 범위 밖 질문이 근거 임계값을 넘을 때만 호출(#354), 서비스 토큰 차감 없음. 페이지 일치가 문장 정확성을 보장하지 않으므로 운영자 실제 답변 검수 필수.
 - 후보 설정 포인터: production_jobs.candidate_setting_id는 동일 bot의 불변 bot_settings FK. 검수 설정 수정 시 새 revision과 후보 포인터를 같은 TX로 갱신한다. 운영 설정은 승인 전 변경하지 않는다. 승인 시 최신 제출·후보 지식 버전·후보 설정·최신 테스트 통과 및 담당 권한을 재검증하고 활성 포인터를 원자 변경한다. 질문/기대 페이지 변경 시 기존 테스트는 승인 근거로 사용하지 않는다.
 - 테스트 결과 계약: test_results.question_id는 고객 질문 FK, 범위 밖 질문도 운영자 지정 질문 FK 사용. reason_code는 필수 판정 코드; 질문·기대 페이지 스냅샷과 검색 청크/페이지 증거를 보존한다.
 - 최초 신청은 workspace 락 아래 INITIAL 비종료 작업 조회 후 bot/room/job 원자 생성. 진행 중이면 409 INITIAL_JOB_EXISTS 및 본인 기존 jobId 안내. COMPLETED/CANCELED/REFUNDED만 종료로 간주. 교체는 별도 bot 단위 제한.
 - 교체 승인 시 bot 락 아래 최신 운영 설정의 siteName/contactText/contactUrl/botName/color/welcomeMessage와 검수 후보 검색 설정을 병합하여 새 불변 setting revision 생성, 활성 지식과 함께 전환. 교체 제출의 사이트명·문의처는 검토 자료이며 최신 운영 표시값을 덮어쓰지 않는다. 최초 승인에는 제출값 사용. 검색 설정이 달라지면 재테스트 필수, 표시값만 변경되면 검색 테스트 유효. 질문 시작 스냅샷 유지.
-- 운영자가 최신 제출 자료 검토 시 활성 CUSTOMER 질문 5개 이상(기대 페이지 필수), OUTSIDE 질문 정확히 2개(기대 페이지 없음)를 지정. 견적 및 결제 후 보완 완료 전에 검증. 실제 검색 근거 판정과 기대 페이지 교집합으로 고객 질문 평가, 범위 밖은 근거 부족 판정 2/2. LLM 생성 및 서비스 토큰 차감 없음. 검색 오류는 통과 아님.
+- 운영자가 최신 제출 자료 검토 시 활성 CUSTOMER 질문 5개 이상(기대 페이지 필수), OUTSIDE 질문 정확히 2개(기대 페이지 없음)를 지정. 견적 및 결제 후 보완 완료 전에 검증. 실제 검색 근거 판정과 기대 페이지 교집합으로 고객 질문 평가, 범위 밖은 실제 답변 흐름의 거절(FALLBACK) 2/2. LLM은 범위 밖 질문이 근거 임계값을 넘을 때만 호출(#354), 서비스 토큰 차감 없음. 검색·AI 오류는 통과 아님.
 - 결제 후 재제출은 PAID_REVISION_REVIEW에서 담당자 검토 완료 후 기존 결제 유지, 새 생성 등록. generation-retry는 청킹 설정(길이/중첩) 선택 입력 허용, 실패 또는 검수/테스트 미통과 상태에서만, 최신 제출 기준 새 후보 생성. 진행 실행 중 중복 금지.
 - job 락 아래 테스트 실행 슬롯 1개, QUEUED/RUNNING/SUCCEEDED/FAILED(실행 상태), 품질 passed 별도. 질문 수정마다 submission.question_revision 증가, 실행 시 질문 전체 스냅샷과 revision 저장. 실행 중 수정 금지 또는 409, 재기동 시 미완료 실행 실패 처리 후 명시 재실행. 승인 시 최신 revision·지식·검색 설정·품질 통과 확인.
 - 최종 승인 요청 manualInspectionConfirmed=true 필수, 담당자·후보·테스트 ID·시각 업무 이벤트 기록. 제작 불가 판정 회차 증가 및 jobId+회차 키 사용, 활성 요청 하나만 허용. 철회 후 새 판정 가능.
@@ -1101,7 +1101,7 @@ C-12의 토큰 회전·폐기 및 이전 로그인 무효화를 위한 물리 �
 | 토큰 묶음 | `BASIC`, `PAID` (`TokenLotKind`) |
 | 토큰 원장 | `BASIC_GRANT`, `PURCHASE_GRANT`, `RESERVE`, `CONFIRM`, `RETURN` (`TokenLedgerKind`) |
 | 테스트 질문 | `CUSTOMER`, `OUTSIDE` (`TestQuestionKind`) |
-| 테스트 판정 | `EXPECTED_PAGE_MATCH`, `EXPECTED_PAGE_MISSING`, `INSUFFICIENT_EVIDENCE`, `OUTSIDE_FALLBACK`, `OUTSIDE_NOT_FALLBACK`, `SEARCH_ERROR` (`TestReasonCode`) |
+| 테스트 판정 | `EXPECTED_PAGE_MATCH`, `EXPECTED_PAGE_MISSING`, `INSUFFICIENT_EVIDENCE`, `OUTSIDE_FALLBACK`, `OUTSIDE_NOT_FALLBACK`, `SEARCH_ERROR`, `LLM_ERROR` (`TestReasonCode`) |
 | 환불 유형 | `INITIAL`, `REPLACEMENT`, `GENERAL_TOKEN`, `LATE_PAYMENT` (`RefundKind`) |
 | 업무 이력 | `JOB_APPLIED`, `SUBMISSION_REQUESTED`, `SUBMISSION_RECEIVED`, `REVISION_REQUESTED`, `JOB_CANCELED` (+ 계획 `QUOTE_REGISTERED`) |
 | 알림 유형 | 운영자: `PRODUCTION_REQUESTED`, `SUBMISSION_COMPLETED`, `GENERATION_FAILED`, `AUTO_TEST_FAILED`, `REFUND_REQUESTED` / 고객: `SUBMISSION_REQUESTED`, `REVISION_REQUESTED`, `QUOTE_OFFERED`, `PAYMENT_COMPLETED`, `PRODUCTION_COMPLETED` |
