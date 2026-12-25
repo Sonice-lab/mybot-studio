@@ -1,7 +1,9 @@
 package com.ragdesk.platform.payment.service;
 
 import com.ragdesk.platform.account.service.AccountService;
+import com.ragdesk.platform.account.service.MemberProfile;
 import com.ragdesk.platform.chatbot.service.ChatbotService;
+import com.ragdesk.platform.application.service.QuotePaymentAccessService;
 import com.ragdesk.platform.global.auth.LoginUser;
 import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
@@ -14,6 +16,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 public class PaymentOrderViewService {
 
@@ -21,6 +25,7 @@ public class PaymentOrderViewService {
     private final PaymentRepository paymentRepository;
     private final AccountService accountService;
     private final ChatbotService chatbotService;
+    private final QuotePaymentAccessService quotePaymentAccessService;
     private final OrderView.PgCheckout pgCheckout;
 
     public PaymentOrderViewService(
@@ -28,6 +33,7 @@ public class PaymentOrderViewService {
         PaymentRepository paymentRepository,
         AccountService accountService,
         ChatbotService chatbotService,
+        QuotePaymentAccessService quotePaymentAccessService,
         @Value("${PORTONE_STORE_ID:}") String storeId,
         @Value("${PORTONE_CHANNEL_KEY:}") String channelKey
     ) {
@@ -35,6 +41,7 @@ public class PaymentOrderViewService {
         this.paymentRepository = paymentRepository;
         this.accountService = accountService;
         this.chatbotService = chatbotService;
+        this.quotePaymentAccessService = quotePaymentAccessService;
         this.pgCheckout = storeId.isBlank() || channelKey.isBlank()
             ? null
             : new OrderView.PgCheckout(storeId, channelKey);
@@ -59,14 +66,42 @@ public class PaymentOrderViewService {
         String paymentId = paymentRepository.findByOrderId(orderId)
             .map(payment -> payment.getId().toString())
             .orElse(null);
-        return toView(order, paymentId);
+
+        String productionJobId = null;
+        String customerId = null;
+        String customerName = null;
+
+        if (actor.role() == Role.ADMIN) {
+            Long workspaceId = chatbotService.findWorkspaceId(order.getBotId());
+            Long ownerId = accountService.requireWorkspaceOwnerId(workspaceId);
+            MemberProfile profile = accountService.findMemberProfiles(List.of(ownerId))
+                .get(ownerId);
+
+            customerId = ownerId.toString();
+            customerName = profile == null ? null : profile.name();
+
+            if ("PRODUCTION".equals(order.getKind()) && order.getQuoteId() != null) {
+                productionJobId = quotePaymentAccessService
+                    .findProductionJobId(order.getQuoteId())
+                    .map(String::valueOf)
+                    .orElse(null);
+            }
+        }
+
+        return toView(order, paymentId, productionJobId, customerId, customerName);
     }
 
     public OrderView createdOrder(PaymentOrder order) {
-        return toView(order, null);
+        return toView(order, null, null, null, null);
     }
 
-    private OrderView toView(PaymentOrder order, String paymentId) {
+    private OrderView toView(
+        PaymentOrder order,
+        String paymentId,
+        String productionJobId,
+        String customerId,
+        String customerName
+    ) {
         Long quoteId = order.getQuoteId();
         return new OrderView(
             order.getId().toString(),
@@ -80,7 +115,10 @@ public class PaymentOrderViewService {
             order.getExpiresAt(),
             order.getTokenQuantity(),
             paymentId,
-            pgCheckout
+            pgCheckout,
+            productionJobId,
+            customerId,
+            customerName
         );
     }
 }

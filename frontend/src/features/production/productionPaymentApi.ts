@@ -26,6 +26,8 @@ export interface OrderView {
   paymentId: string | null;
   pgCheckout: PgCheckout | null;
   productionJobId?: string | null;
+  customerId?: string | null;
+  customerName?: string | null;
   verificationStatus?: string | null;
 }
 
