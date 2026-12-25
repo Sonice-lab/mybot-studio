@@ -83,7 +83,7 @@
   overflow-wrap: anywhere;
 }
 .o10-connection-details {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 @media (max-width: 768px) {
   .o10-connection-details {
