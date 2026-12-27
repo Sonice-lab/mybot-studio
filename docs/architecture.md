@@ -345,7 +345,7 @@ RDS 자동 백업 7일, 로그 30일, 통계 1년. 이전 PDF·지식·상담 �
 | [기능명세서](./functional-spec.md) | 기능별 입력·처리·출력 |
 | [개발 컨벤션](./conventions.md) | 패키지·코드·협업 규칙 |
 | [권한 및 보안정책](./security-policy.md) | 인증·인가·보안 세부 정책 |
-| [화면설계서 및 와이어프레임](./screens.md) | 화면과 조작 |
+| [화면설계서 및 와이어프레임](./screens.md) / [디자인 가이드](./design-guide.md) | 화면과 조작 / 색상·글꼴·문구 기준 |
 | [ERD](./erd.md) / [API 명세서](api.md) / [상세설계서](./detailed-design.md) | 물리 데이터·통신 계약·내부 구현 |
 | QA `[링크]` / [배포 및 운영 가이드](./deploy.md) / [검색 품질 평가 결과](./search-eval-results.md) / [멀티 턴 평가 결과](./multi-turn-eval-results.md) / [포트원 검증 결과](./portone-v2-validation-results.md) / 통합 테스트 결과 [1차](./integration-test-1-results.md)·[2차](./integration-test-2-results.md)·[3차](./integration-test-3-results.md) | 검증 및 운영 절차 |
 

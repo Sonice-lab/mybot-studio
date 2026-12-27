@@ -51,6 +51,7 @@
 | 전체 문서 목록 | [docs/README.md](docs/README.md) |
 | 무엇을 만드는가 | [prd.md](docs/prd.md) · [functional-spec.md](docs/functional-spec.md) |
 | 어떻게 만드는가 | [architecture.md](docs/architecture.md) · [tech-stack.md](docs/tech-stack.md) · [api.md](docs/api.md) · [erd.md](docs/erd.md) |
+| 화면과 디자인 | [screens.md](docs/screens.md) · [design-guide.md](docs/design-guide.md) |
 | 통합 테스트 결과 | [1차](docs/integration-test-1-results.md) · [2차](docs/integration-test-2-results.md) · [3차](docs/integration-test-3-results.md) |
 | 검색·답변 품질 평가 | [search-eval-results.md](docs/search-eval-results.md) · [multi-turn-eval-results.md](docs/multi-turn-eval-results.md) |
 | 배포·롤백 | [deploy.md](docs/deploy.md) |

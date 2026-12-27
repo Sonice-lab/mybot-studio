@@ -18,6 +18,7 @@
 | [erd.md](erd.md) | 테이블 35개(게시판 2개 포함) + JWT 부록 `member_auth_sessions` 컬럼·제약 (Flyway V2·V3로 33개 생성, 실제 DDL·엔티티 현황은 부록 B) | 테이블 이름 |
 | [api.md](api.md) | REST·STOMP 경로, 요청·응답, 오류 코드 (3장 구현 열, 부록 B 구현 차이, 부록 C 게시판) | `API-nn-nn` |
 | [screens.md](screens.md) | 화면 목록·이동·상태별 버튼 | `P/C/O/N/V` + 번호 |
+| [design-guide.md](design-guide.md) | 디자인 철학, 색상·글꼴·형태 기준, 화면을 만들 때 지킬 것 | — |
 | [security-policy.md](security-policy.md) | 역할·권한, 인증, 보안 검증, 미결정 회의 안건 | `SEC-nn` |
 | [conventions.md](conventions.md) | 코드·Git·리뷰·테스트 규칙 | — |
 | [tech-stack.md](tech-stack.md) | 기술 선택과 이유, 실제 버전 | — |
@@ -233,10 +234,11 @@
 | 검색 평가 | `search-eval-results.md` | — | 7장 위젯 본 테스트와 알려진 한계 추가 |
 | 멀티 턴 평가 | `multi-turn-eval-results.md` | — | 관련 링크 1곳 추가 |
 | 포트원 검증 | `portone-v2-validation-results.md` | — | "예정" 항목의 현재 상태 추가 |
+| 디자인 가이드 | `design-guide.md` | — | 새로 추가 (2026-12-22 팀 회의 공유본을 dev 구현과 대조) |
 | 통합 테스트 결과 | `integration-test-1-results.md` · `integration-test-2-results.md` · `integration-test-3-results.md` | — | 새로 추가 |
-| 문서 목록 | `README.md` | — | 문서 5개 추가, 이 표 추가 |
+| 문서 목록 | `README.md` | — | 문서 6개 추가, 이 표 추가 |
 
-내용 업데이트가 없는 문서: `git-workflow.md`.
+`git-workflow.md`는 배포 PR 제목 형식만 바꿨습니다(`[릴리스] v버전 dev → main`).
 
 **2026-12-14 개정** (이전 기록)
 
