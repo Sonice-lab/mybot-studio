@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 버전 | v2 (2026-12-14, dev 구현 대조) — v1.3 개정 검토본 기반 |
+| 버전 | v3 (2026-12-27, dev 최신 구현 대조) — v2 (2026-12-14), v1.3 개정 검토본 기반 |
 | 기준 | prd_고정.md / 업무_규칙.md / 기능명세서.md |
 | 원본 | 4단계_개정/시스템_아키텍처.md v1.2 |
 | 승인 | 개편 인터뷰 A/A/A/A |
@@ -44,11 +44,11 @@ flowchart TD
 
 | 영역 | 선택 및 역할 |
 |---|---|
-| 프론트 | React 19.3, Vite 8.4, TypeScript 6.0, React Router 8.5, Recharts 3.11(P1), `@stomp/stompjs` 7.5 — Node 26(`.nvmrc`) |
+| 프론트 | React 19.3, Vite 8.4, TypeScript 6.0, React Router 8.5, Recharts 3.11(토큰 일별 사용량), `@stomp/stompjs` 7.5, `@portone/browser-sdk` 0.2(결제창) — Node 26(`.nvmrc`) |
 | 백엔드 | Java 21, Spring Boot 4.1.3, Gradle 9.9.3 wrapper, JPA, Validation, Security, OAuth2 Client, OAuth2 Resource Server(JWT 검증), WebSocket/STOMP, Actuator, Lombok |
 | DB | MySQL 8.4: 로컬 Docker, CI Testcontainers, 운영 RDS; Flyway(`flyway-mysql`) |
 | PDF 및 저장 | PDFBox 3.0.8, AWS SDK v2 S3 2.59.16(BOM), FileStorage 인터페이스 |
-| 외부 연동 | Google OAuth/OIDC, PortOne V2(인터페이스·Fake만), Anthropic Claude `claude-haiku-5-5`·Voyage AI `voyage-4`(`RestClient` 직접 호출); 프로파일별 Real/Fake 어댑터 |
+| 외부 연동 | Google OAuth/OIDC, PortOne V2(`PortOnePaymentGateway`, 테스트 채널), Anthropic Claude `claude-haiku-5-5`·Voyage AI `voyage-4`(`RestClient` 직접 호출); 프로파일별 Real/Fake 어댑터 |
 | 운영 | EC2, Nginx, Docker Compose, GitHub Actions, GHCR, HTTPS |
 | 제외 | SMTP, Spring AI, 별도 벡터 DB, Elasticsearch, Redis, MQ, 분산 락, 다중 앱 |
 
@@ -69,7 +69,7 @@ AI 제공자는 C-01에서 확정했다(답변 Claude, 임베딩 Voyage, #12). �
 | support | 상담방·메시지·업무 카드 | F-CHAT |
 | notification | 사이트 알림·폴링 | F-NOT |
 | statistics | 결과 기록·업무 목록 조회·통계 | F-STAT |
-| board (설계) | 공지·이벤트 게시글, 댓글, 글별 댓글 허용 설정. 다른 모듈에서 부르지 않는 독립 모듈 | F-BRD |
+| board | 공지·이벤트 게시글, 댓글, 글별 댓글 허용 설정. 다른 모듈에서 부르지 않는 독립 모듈 | F-BRD |
 | global | 보안·예외·시간·응답 형식·파일·외부 연동·헬스체크 (`global/{auth,config,error,external,health,response}`) | F-OPS |
 
 각 모듈은 controller/service/repository/entity/dto 구조로 통일했다(구현). 복잡한 업무만 하위 패키지를 둔다: `account/auth`, `chatbot/widget`, `knowledge/{chunk,pdf,embedding,config}`, `payment/refund/*`, `support/{config,websocket}`, `token/config`, 모듈별 `error`. 공통 패키지 이름은 `common`이 아니라 `global`이다. 다른 모듈의 repository를 직접 호출하지 않고 서비스 계약을 사용한다. 공통에는 업무 상태를 몰아넣지 않는다. 업무 오케스트레이터가 여러 모듈의 짧은 DB 트랜잭션을 조정한다. 조회 전용 통계는 필요한 조인/집계 쿼리를 별도 관리한다. 외부 호출과 실시간 송신은 DB 락 밖에서 수행한다. 모듈 간 이벤트는 커밋 이후 전달하되 핵심 업무 데이터와 알림/작업 등록은 가능한 동일 트랜잭션으로 내구성을 확보한다.
@@ -96,8 +96,8 @@ flowchart TD
 **관련 문서** · [보안 정책 · 4. JWT 인증 및 HTTP 보안](./security-policy.md#4-jwt-인증-및-http-보안) · [API 명세서 · 2. 공통 요청·응답 계약](api.md#2-공통-요청응답-계약) · [기술 스택 · 3.3 보안](./tech-stack.md#33-보안)
 
 - 공통 Google OAuth/OIDC 로그인, 검증된 issuer+sub 기반 운영자 사전 등록, 신규 일반 회원 CLIENT 권한. 필수 정보 완료 후 클라이언트 워크스페이스 중복 없이 생성. 이메일 일치 권한 상승 금지.
-- 관리 API는 Spring Security JWT Stateless 인증과 역할·소유권·상태 검증. C-12는 보안정책 부록으로 결정됐다. **구현(#10):** Access Token(HS256, 30분, 클레임 `iss`·`sub`·`sid`·`role`)은 브라우저 메모리 + `Authorization: Bearer`, Refresh Token은 `rd_refresh` HttpOnly·Secure·SameSite=Strict 쿠키(최초 로그인부터 절대 7일, DB에는 해시만), CSRF는 `csrf.spa()`(`XSRF-TOKEN` 쿠키 → `X-XSRF-TOKEN` 헤더). 요청마다 `sid`·계정 상태를 DB로 재확인하고 역할은 토큰이 아니라 DB 값을 쓴다. OAuth state·nonce는 서버 세션 대신 서명 쿠키에 보관한다. 1차는 Refresh 회전·로그아웃 시 DB 폐기 없이 단순 갱신(P1 #66).
-- STOMP CONNECT의 `Authorization: Bearer`로 인증하고 SEND/SUBSCRIBE 목적지별 권한 검사(`StompAccessInterceptor`). 탈퇴·폐기 시 기존 STOMP 연결 강제 종료는 P1 #66.
+- 관리 API는 Spring Security JWT Stateless 인증과 역할·소유권·상태 검증. C-12는 보안정책 부록으로 결정됐다. **구현(#10):** Access Token(HS256, 30분, 클레임 `iss`·`sub`·`sid`·`role`)은 브라우저 메모리 + `Authorization: Bearer`, Refresh Token은 `rd_refresh` HttpOnly·Secure·SameSite=Strict 쿠키(최초 로그인부터 절대 7일, DB에는 해시만), CSRF는 `csrf.spa()`(`XSRF-TOKEN` 쿠키 → `X-XSRF-TOKEN` 헤더). 요청마다 `sid`·계정 상태를 DB로 재확인하고 역할은 토큰이 아니라 DB 값을 쓴다. OAuth state·nonce는 서버 세션 대신 서명 쿠키에 보관한다. 갱신할 때마다 Refresh Token을 새로 바꾸고, 로그아웃·탈퇴 때 DB 인증 행을 폐기한다(#66·#70).
+- STOMP CONNECT의 `Authorization: Bearer`로 인증하고 SEND/SUBSCRIBE 목적지별 권한 검사(`StompAccessInterceptor`). 탈퇴·폐기 때 이미 연결된 STOMP를 강제로 끊는 처리는 아직 없다(#143).
 - 위젯은 쿠키 없는 단기 토큰(초기 10분), 공개 ID와 챗봇 결합, 정확한 허용 origin 기반 CSP frame-ancestors, 와일드카드 금지. postMessage의 targetOrigin/event.origin/source 검사. 브라우저 외 직접 호출을 origin만으로 막을 수 없다는 한계를 유지한다.
 - 위젯 분당 10회, IP 분당 30회, 토큰 발급 IP 10회/분. 신뢰 Nginx 전달 IP만 사용하며(`prod`의 `forward-headers-strategy: framework`) 메모리 카운터(`InMemoryWidgetRateLimiter`, 1분 고정 창)는 동시 안전하게 갱신·만료한다. 재시작 시 초기화되는 한계가 있다. 위젯 경로는 관리 체인과 분리된 별도 보안 체인(인증·CSRF·X-Frame-Options 없음)이 처리한다.
 - S3/RDS 비공개, 권한 확인 후 짧은 서명 URL(5분, 운영 S3 Presigned GET·로컬 서명 링크), 비밀값·방문자 원문 로그 금지.
@@ -132,7 +132,7 @@ sequenceDiagram
 
 워크스페이스당 진행 최초 제작 한 건, 챗봇당 진행 교체 한 건을 DB에서 원자적으로 보장한다. 제출·견적·주문 버전을 연결하고 결제 확정과 생성 작업 등록 또는 충전 원장 반영을 같은 트랜잭션에서 처리한다. 견적 7일, 주문 초기 30분. 미확정 거래 중 변경·취소 제한. 결제 후 계약 내 보완은 추가 결제 없이 처리한다.
 
-PortOne 수동 승인 지원을 기술 검증한 뒤 사용한다. 유효기간 내 서버 승인 확정 기록을 먼저 커밋하고 외부 승인 호출을 수행한다. 웹훅·콜백은 공통 확정 서비스로 수렴하며 서버 거래 조회와 중복 방지 적용. 유효 승인 기록 없는 지연 결제는 혜택을 지급하지 않고 별도 전액 환불로 복구한다. 해당 작업 또는 해당 챗봇 충전 범위의 신규 결제를 환불 완료까지 제한한다. 결과 미확정은 대조만, 확정 실패는 유형별 재처리 규칙 적용. PG 지원 미확인·미지원 시 구현 보류 및 대체 정책 승인 필요.
+PortOne 수동 승인은 테스트 채널로 검증한 뒤 구현했다(#13·#38, [검증 결과](./portone-v2-validation-results.md)). 지연 결제 복구와 미확정 결제 자동 대조는 아직 없다(#75). 유효기간 내 서버 승인 확정 기록을 먼저 커밋하고 외부 승인 호출을 수행한다. 웹훅·콜백은 공통 확정 서비스로 수렴하며 서버 거래 조회와 중복 방지 적용. 유효 승인 기록 없는 지연 결제는 혜택을 지급하지 않고 별도 전액 환불로 복구한다. 해당 작업 또는 해당 챗봇 충전 범위의 신규 결제를 환불 완료까지 제한한다. 결과 미확정은 대조만, 확정 실패는 유형별 재처리 규칙 적용. PG 지원 미확인·미지원 시 구현 보류 및 대체 정책 승인 필요.
 
 ### 6.2 상담 및 알림
 
@@ -179,6 +179,8 @@ PDF 1개, 20MB/100쪽, 시그니처·파싱·텍스트 검증, OCR 제외. 비�
 | LLM | 현재 검색 근거 기반 답변, 인용 ID 검증 |
 
 초기 청크 800자/중첩 100자(`rag.chunk`), dense/sparse 각 10개, RRF k=60 및 1:1, 최종 3개(`HybridRetriever` 상수). 근거 임계값(C-10)은 최종 청크의 dense 최고 코사인 0.25 이상으로 적용했다(#193, #230에서 0.35 → 0.25, [검색 평가 결과](search-eval-results.md)). 미달이면 LLM을 부르지 않고 FALLBACK. Dense 캐시는 (버전, 모델)별 LRU 최대 20개 버전. 임베딩 캐시는 버전·모델 식별값으로 격리하고 메모리 상한 및 만료를 둔다. 검색 청크 소유권 재검증, 자료 속 지시 무시, 비밀값 미전송. 인젝션 및 사실성 완전 보장은 불가하다.
+
+**알려진 한계(2026-12-22):** 의미 검색 1등 청크가 순위 결합에서 밀려 최종 3개에 못 들어가는 경우가 있다. 이때 답할 수 있는 질문도 안내 문구로 넘어간다. 원인과 개선 후보는 [검색 평가 결과](search-eval-results.md)에 있다.
 
 **검색 인덱스 개선(P2, 설계):** 구성 요소는 그대로 두고 키워드 검색 대상·검색 설정을 고쳐 전후를 숫자로 비교한다. 새 구성 요소나 외부 검색 서비스는 도입하지 않는다. 기준·후보는 [상세설계서 · 8장](./detailed-design.md#검색-인덱스-개선-설계-p2-2026-12-15).
 
@@ -281,7 +283,7 @@ flowchart TD
 |---|---|
 | local | Docker MySQL 8.4(`127.0.0.1:3307`, 시드 포함) / `LocalFileStorage` / Fake LLM·임베딩·PG, 개발용 로그인 헤더 |
 | CI (`test`) | Testcontainers MySQL 8.4 / `LocalFileStorage` / Fake |
-| prod | RDS MySQL 8.4 / `S3FileStorage` / Real Claude·Voyage (PG 실제 구현은 아직 없음) |
+| prod | RDS MySQL 8.4 / `S3FileStorage` / Real Claude·Voyage ·PortOne(포트원 키가 모두 있을 때. 없으면 결제 확정이 503) |
 
 프로파일 기본값이 `local`이라 운영 `.env`에 `SPRING_PROFILES_ACTIVE=prod`가 빠지면 개발용 로그인이 켜진 채로 뜬다. 배포 가이드 체크리스트로 확인한다.
 
@@ -325,10 +327,10 @@ RDS 자동 백업 7일, 로그 30일, 통계 1년. 이전 PDF·지식·상담 �
 |---|---|
 | C-01~02 | AI 제공자·모델·비용·한도·한국어 품질·약관 — **C-01 확정**: 답변 Claude `claude-haiku-5-5`, 임베딩 Voyage `voyage-4` (#12). 운영 클라이언트 구현 완료(`ClaudeLlmClient`·`VoyageEmbeddingClient`, `prod` 프로파일). C-02는 PoC 1차 확인, 정식 평가 #47 완료 |
 | C-03~04 | 정확한 기술 버전·호환 빌드·EC2 사양 — **C-03 사실상 확정**: 3장 버전으로 고정·CI 통과. **C-04 확정**: t4g.small (2 vCPU·2GiB, Arm64, 시드니), 측정 후 4GiB 상향 가능 (#23) |
-| C-05~07 | PG 수동 승인·채널·결제수단·부분 환불·복구 |
-| C-08~09 | 제작 가격·토큰 판매가 |
+| C-05~07 | PG 수동 승인·채널·결제수단·부분 환불·복구 — **테스트 채널로 검증·구현 완료**. 남은 것: 실제 결제 채널 계약, 지연 결제 복구(#75) |
+| C-08~09 | 제작 가격·토큰 판매가 — 비용 측정 실험 계획 수립(실행 전, [PRD 9장](./prd.md#9-미확정-사항-및-기술-검증-항목)) |
 | C-10~11 | 근거 임계값 — **C-10 적용**: dense 최고 코사인 0.25 (#193·#230, 실제 거절 로그로 재조정 예정) / **C-11 확정**: 질문 재구성 실패 시 `ERROR`·토큰 반환 (RAG-D03) |
-| C-12~13 | JWT 세부 정책 — **C-12 결정**(보안정책 부록, 1차 단순 갱신 구현, 회전·폐기 P1 #66) / 질문 키 보존 기간(C-13) 미결정 |
+| C-12~13 | JWT 세부 정책 — **C-12 결정**(보안정책 부록, 회전·폐기까지 구현 #66) / 질문 키 보존 기간(C-13) 미결정 |
 | C-14~15 | 개인정보·법률·캐시 개인정보 및 경합 |
 | C-16 | 일정 및 작업량 |
 
@@ -345,9 +347,11 @@ RDS 자동 백업 7일, 로그 30일, 통계 1년. 이전 PDF·지식·상담 �
 | [권한 및 보안정책](./security-policy.md) | 인증·인가·보안 세부 정책 |
 | [화면설계서 및 와이어프레임](./screens.md) | 화면과 조작 |
 | [ERD](./erd.md) / [API 명세서](api.md) / [상세설계서](./detailed-design.md) | 물리 데이터·통신 계약·내부 구현 |
-| QA `[링크]` / [배포 및 운영 가이드](./deploy.md) / [검색 품질 평가 결과](./search-eval-results.md) | 검증 및 운영 절차 |
+| QA `[링크]` / [배포 및 운영 가이드](./deploy.md) / [검색 품질 평가 결과](./search-eval-results.md) / [멀티 턴 평가 결과](./multi-turn-eval-results.md) / [포트원 검증 결과](./portone-v2-validation-results.md) / 통합 테스트 결과 [1차](./integration-test-1-results.md)·[2차](./integration-test-2-results.md)·[3차](./integration-test-3-results.md) | 검증 및 운영 절차 |
 
 v1.3: 개편 인터뷰 A/A/A/A 반영. 후속 승인 정책을 본문에 통합하고 원본 전체를 이관 목록에 보존. 이전 문서 추가 검증 및 수정은 사용자 요청에 따라 생략. 본 문서는 실제 구현·성능·외부 연동 검증 전 개정 검토본이다.
+
+v3 (2026-12-27): dev 최신 코드 대조. 3장 외부 연동·프론트 라이브러리, 4장 board, 5장 회전·폐기, 6.1 결제, 7.1 검색 한계, 10장 prod 환경, 12장 C-05~09·C-12, 13장 문서 표, 14장 구현 현황 표 전체 갱신.
 
 v2 (2026-12-14): dev 최신 코드 대조. 2장 AI 제공자, 3장 실제 버전, 4장 패키지(`global`)·하위 패키지, 5장 JWT·CSRF·위젯 보안 체인 구현, 7.1 근거 임계값 0.35, 7.2 실행기 크기, 10장 프로파일별 환경·시드니 리전, 12장 C-01·03·10·12 상태, 13장 링크 갱신. 14장 구현 현황 추가.
 
@@ -359,18 +363,20 @@ v1 (2026-12-08): 10장 배포 흐름의 "수동 승인"을 "수동 실행"으로
 
 1차 시연 흐름 기준으로 모듈별 구현 상태를 요약한다. 세부 클래스는 [상세설계서 부록 B](./detailed-design.md#부록-b-구현-클래스-현황-2026-12-14-dev-기준), 경로별 상태는 [API 명세서 3장 구현 열](./api.md#3-전체-api-목록)을 본다.
 
+> **2026-12-27 갱신:** 제목의 날짜는 링크를 지키려고 그대로 두었다. 내용은 dev 최신 코드(2026-12-25 저녁) 기준이다.
+
 | 모듈 | 구현됨 | 아직 없음 |
 |---|---|---|
-| account | 구글 로그인·JWT 발급·단순 갱신·쿠키 로그아웃, `/me`, 필수정보·워크스페이스, 회원정보 수정 | Refresh 회전·DB 폐기·STOMP 강제 종료(P1 #66), 탈퇴(P1) |
-| application | 제작 신청(후보 챗봇·상담방·작업 원자 생성), 자료 제출 요청·PDF 제출(검증·저장)·보완 요청·취소, 목록·상세·제출 이력·파일 열람 링크, 업무 카드 이력 | 견적(#37), 결제 후 보완, 교체 |
-| payment | 결제 요약 읽기(`ProductionPaymentQueryService`), 환불 요청 조회·고객 취소·운영자 승인(기록)·반려 | 주문·결제·웹훅·대조(#38), 환불 신청 API·PG 실행·정산(#31 후속) — 결제 엔티티 4개 빈 클래스 |
-| knowledge | 생성 실행(PDF 추출 → 청킹 → Voyage 임베딩 저장), 재기동 복구, 생성 재시도, 자동 테스트·재테스트·결과 조회, 테스트 질문 저장·수정, 하이브리드 검색·프롬프트·인용 검증·RAG 답변 서비스 | 검수 질문·최초 승인(#46), 설정 조정(#82), 제작 불가(#80) — 결제 확정에서 `enqueueGeneration` 호출처 없음(#38) |
-| chatbot | 목록·상세·설치 코드·허용 도메인·활성화, 위젯 loader.js·iframe HTML·CSP·세션(위젯 토큰) 발급, 빈도 제한 | 방문자 질문 API(#49), 위젯 iframe 화면(#50), 설정 수정(P1) |
-| token | 지갑·묶음·예약·확정/반환·원장, 기본/충전 지급 계약, 만료 예약 1분 회수, 지갑·원장 조회, 충전 상품 목록 | 충전 주문(#38와 함께), 묶음 FIFO·환불 잠금 경합(P1 #67) |
-| support | 상담방 생성·목록·상세·메시지·업무 카드 이력, STOMP 송수신·ACK·오류·빈도 제한, 최초 담당 선점, 업무 변경 신호 | 인계·강제 인계(#74), 일반 문의·읽음(P1) |
-| notification | 단건·운영자 전원 알림 기록(중복 방지), 목록·미확인 수·확인 처리, 프론트 30초 폴링 | 개별·전체 읽음(P1 #84) |
-| statistics | 운영자 대기 업무 집계(09-06) | 질문 결과 기록(#49와 함께), 대시보드·통계(P1) |
-| board (설계) | 구현 전(설계만 있음). 공지 P0는 12/18 이전 구현·시연 범위 — 게시글 조회·운영자 작성·수정·삭제, 댓글, 댓글 허용 설정 | 이벤트·기간·토큰 보상 연동(P2), 공지 알림 연동 |
-| global | 보안 체인 2개, 공통 응답·오류·요청 ID, Clock, Local/S3 저장소, Claude·Voyage·Fake 클라이언트, 헬스체크 | 포트원 실제 `PaymentGateway` |
-| frontend | 라우터·레이아웃·가드·`apiClient`(Bearer·CSRF·401 시 1회 갱신), P02 로그인, P04 필수정보, C09 토큰, C16 회원정보, O01 대시보드, O08·O09 환불, 알림 벨·패널 | 나머지 C·O 화면(자리 표시), 위젯 iframe 화면 |
-| 배포 | `v*` 태그 → GHCR(arm64·amd64) → EC2 Compose 배포·헬스체크·자동 복귀, Nginx(HTTPS·WSS·위젯 경로), 테스트 고객사 페이지 4개(shop-a·b·c, agency) | 고객사 페이지에 위젯 설치 코드 삽입(#25) |
+| account | 구글 로그인·JWT, Refresh 회전, 로그아웃 DB 폐기, `/me`, 필수정보·워크스페이스, 회원정보 수정, 탈퇴(조건 조회·신청·완료) | 연결 중인 STOMP 강제 종료(#143) |
+| application | 제작 신청, 자료 요청·제출·보완·취소, 견적 등록·동의·7일 만료, 제작 불가 판정·철회, 목록·상세(`allowedActions` 11종), 업무 카드 이력 10종 | 견적 변경·재등록(#73), 결제 후 보완 완료(#80 일부), 교체(#78) |
+| payment | 제작·충전 주문, 포트원 승인·조회·웹훅, 결제 목록·상세, 환불 신청(최초 제작·미사용 충전)·승인·반려·취소, 환불 PG 실행·정산·대조·재시도 | 지연 결제 등록과 미확정 주문 자동 정리(#75), 교체 환불, 실제 결제 채널 |
+| knowledge | 생성 실행, 재기동 복구, 재시도, 자동 테스트·재테스트, 테스트 질문, 하이브리드 검색·답변, 질문 재구성, 검수 질문, 최초 승인 | 검색·청킹 설정 조정(#82), 검색 순위 결합 개선 |
+| chatbot | 목록·상세·설치 코드·도메인·활성화·표시 설정, 위젯 로더·iframe·세션, 방문자 질문 API(멀티 턴·동시 10건 제한), 빈도 제한 | 답변 캐시(P2) |
+| token | 지갑·묶음·예약·확정·반환·원장, 충전 상품 3종, 부족·소진 알림, 일별 사용량, 환불 잠금·회수, 탈퇴 포기, 만료 예약 회수 | 결제 전 충전 주문 중복 방지 |
+| support | 상담방·메시지·업무 카드 이력, STOMP 송수신·빈도 제한, 최초 담당 선점, 업무 변경 신호(결제 상태 포함) | 인계·강제 인계(#74), 일반 문의·읽음(P1) |
+| notification | 16종 알림 기록(중복 방지), 목록·미확인 수·확인, 30초 폴링, 클릭 이동 | 자동 테스트 미통과 알림 발송, 개별·전체 읽음(#84), 공지 댓글 알림 |
+| statistics | 운영자 대기 업무 집계, 질문 결과 기록 | 고객·운영자 통계 화면(#72) |
+| board | 공지 목록(번호 페이지·제목 검색)·상세·작성·수정·삭제, 댓글(이름 가리기·분당 5건), 댓글 허용 설정 | 이벤트(P2), 공지 알림 |
+| global | 보안 체인 2개, 공통 응답·오류·요청 ID, Clock, Local/S3 저장소, Claude·Voyage·PortOne·Fake 클라이언트, 헬스체크 | — |
+| frontend | P0 화면 전부와 C15·C16 탈퇴·C18·O16·O17, 위젯 iframe 화면(별도 빌드), 포트원 결제창 | C13·C14·C17, O11·O12·O14·O15 |
+| 배포 | `v*` 태그 → GHCR → EC2 배포·헬스체크·자동 복귀, Nginx, 테스트 고객사 페이지 4개. v0.1.9까지 배포(2026-12-27 확인, [배포 가이드](./deploy.md)) | — |
