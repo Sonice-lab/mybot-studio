@@ -26,12 +26,6 @@
   color: var(--color-text-muted);
 }
 
-.c11-empty-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .c11-table-wrap {
   min-inline-size: 0;
   border: 1px solid var(--color-border);
@@ -164,6 +158,11 @@
 
 .c11-refund-error {
   color: var(--color-error);
+}
+
+.c11-refund-reason,
+.c11-refund-error {
+  word-break: keep-all;
   max-inline-size: 14rem;
   text-align: center;
   white-space: normal;

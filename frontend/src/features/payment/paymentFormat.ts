@@ -1,4 +1,5 @@
 // C11 결제 내역에서 서버 값을 화면 문구로 바꿈. 모르는 값은 서버 값 그대로 표시
+import type { PaymentView } from './paymentApi';
 import { ApiError } from '../../shared/api/ApiError';
 
 const KIND_LABELS: Record<string, string> = {
@@ -25,7 +26,7 @@ export function refundIneligibleSummary(reason: string | null): string {
     case 'TOKENS_USED':
       return '토큰 사용·예약됨';
     case 'REFUND_REQUEST_BLOCKS_APPLICATION':
-      return '환불 진행 중·종료';
+      return '다른 환불 건 진행 중';
     case 'NO_REFUNDABLE_BALANCE':
       return '환불 완료';
     case 'PAYMENT_ALREADY_REFUNDED':
@@ -40,14 +41,18 @@ export function refundIneligibleSummary(reason: string | null): string {
 }
 
 // 상세 펼침 안내 문구 (C12 RefundApplyForm의 문구와 같음)
-export function refundIneligibleMessage(reason: string | null): string {
-  switch (reason) {
+export function refundIneligibleMessage(
+  payment: Pick<PaymentView, 'refundIneligibleReason' | 'refundRequestId'>,
+): string {
+  switch (payment.refundIneligibleReason) {
     case 'PRODUCTION_NOT_COMPLETED':
       return '제작이 끝나지 않은 결제는 신청할 수 없습니다. 상담방에서 문의해 주세요.';
     case 'TOKENS_USED':
       return '이미 사용했거나 사용 중인 토큰이 있어 환불할 수 없습니다. 한 개도 쓰지 않은 충전 건만 환불할 수 있습니다.';
     case 'REFUND_REQUEST_BLOCKS_APPLICATION':
-      return '이 결제는 환불이 진행 중이거나 끝났습니다.';
+      return payment.refundRequestId
+        ? '이 결제는 환불이 진행 중이거나 끝났습니다.'
+        : '같은 챗봇의 다른 환불 건이 진행 중이라 지금은 환불을 신청할 수 없습니다.';
     case 'NO_REFUNDABLE_BALANCE':
     case 'PAYMENT_ALREADY_REFUNDED':
       return '이미 환불된 결제입니다.';

@@ -6,6 +6,7 @@ import { generatePath, Link, useNavigate } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
+import { refundIneligibleMessage } from '../payment/paymentFormat';
 import { refundApi } from './refundApi';
 import type { RefundTargetPayment } from './types.ts';
 import '../../shared/ui/screen.css';
@@ -30,27 +31,6 @@ function toMessage(error: unknown): string {
     }
   }
   return '환불을 신청하지 못했습니다. 다시 시도해 주세요.';
-}
-
-// #39 refundIneligibleReason → 안내 문구 (서버 RefundEligibilityService.IneligibleReason)
-function ineligibleMessage(reason: string | null): string {
-  switch (reason) {
-    case 'TOKENS_USED':
-      return '이미 사용했거나 사용 중인 토큰이 있어 환불할 수 없습니다. 한 개도 쓰지 않은 충전 건만 환불할 수 있습니다.';
-    case 'REFUND_REQUEST_BLOCKS_APPLICATION':
-      return '이 결제는 환불이 진행 중이거나 끝났습니다.';
-    case 'PRODUCTION_NOT_COMPLETED':
-      return '제작이 끝나지 않은 결제는 신청할 수 없습니다. 상담방에서 문의해 주세요.';
-    case 'NOT_INITIAL_PRODUCTION':
-      return '최초 제작비만 신청할 수 있습니다.';
-    case 'NO_REFUNDABLE_BALANCE':
-    case 'PAYMENT_ALREADY_REFUNDED':
-      return '이미 환불된 결제입니다.';
-    case 'PAYMENT_NOT_PAID':
-      return '결제가 완료되지 않았습니다.';
-    default:
-      return '이 결제는 환불 신청 대상이 아닙니다.';
-  }
 }
 
 type PaymentState =
@@ -185,7 +165,7 @@ export function RefundApplyForm({ paymentId }: { paymentId: string }) {
 
               {!payment.refundEligible && (
                 <p className="screen-alert" role="alert">
-                  {ineligibleMessage(payment.refundIneligibleReason)}
+                  {refundIneligibleMessage(payment)}
                 </p>
               )}
             </>

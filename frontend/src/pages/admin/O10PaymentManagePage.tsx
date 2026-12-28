@@ -1,3 +1,4 @@
+import { useAdminPaymentPageSize } from './useAdminPaymentPageSize';
 import { Pagination } from '../../shared/ui/Pagination';
 import { useState } from 'react';
 import {
@@ -23,7 +24,8 @@ import '../../features/payment/paymentManage.css';
 function PaymentList() {
   const navigate = useNavigate();
   const [input, setInput] = useState('');
-  const { state, more, reload, pagination } = usePaymentHistory(10);
+  const pageSize = useAdminPaymentPageSize();
+  const { state, more, reload, pagination } = usePaymentHistory(pageSize);
 
   return (
     <section className="o10-page o10-list-page">
@@ -87,7 +89,7 @@ function PaymentList() {
                       <td>{payment.botId}</td>
                       <td>{paymentKindLabel(payment.kind)}</td>
                       <td>{formatAmount(payment.amount, payment.currency)}</td>
-                      <td>
+                      <td data-payment-status={payment.status}>
                         <JobDetailStatusBadge status={payment.status}>
                           {paymentStatusLabel(payment.status)}
                         </JobDetailStatusBadge>

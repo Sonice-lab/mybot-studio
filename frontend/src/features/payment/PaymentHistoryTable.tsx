@@ -1,13 +1,8 @@
 import { Fragment, useEffect, useState } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router';
 import { paths } from '../../app/router/paths';
-import { useAuth } from '../../app/providers/useAuth';
 import { loadSubmissionSiteNames } from './paymentSiteNames';
 import { refundApi } from '../refund/refundApi';
-import {
-  readRefundLink,
-  rememberRefundLink,
-} from '../refund/refundLinkSession';
 import { hasAction } from '../refund/refundFormat';
 import { ApiError } from '../../shared/api/ApiError';
 import { ErrorView } from '../../shared/ui/ErrorView';
@@ -29,8 +24,7 @@ import './paymentHistory.css';
 interface PaymentHistoryTableProps {
   items: readonly PaymentView[];
   botNames: Readonly<Record<string, string>>;
-  linkedRefund: { refundId: string; paymentIds: string[] } | null;
-  onRefundCanceled: (refundId: string) => void;
+  onRefundCanceled: () => void;
 }
 
 const COLUMN_COUNT = 8;
@@ -42,7 +36,6 @@ function RefundCancelButton({
   refundId: string;
   onCanceled: PaymentHistoryTableProps['onRefundCanceled'];
 }) {
-  const memberId = useAuth().me?.id;
   const [canCancel, setCanCancel] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,9 +57,8 @@ function RefundCancelButton({
     setPending(true);
     setError(null);
     try {
-      const refund = await refundApi.cancel(refundId);
-      if (memberId) rememberRefundLink(memberId, refund);
-      onCanceled(refundId);
+      await refundApi.cancel(refundId);
+      onCanceled();
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
         setCanCancel(false);
@@ -106,51 +98,18 @@ function refundLink(paymentId: string): string {
 }
 
 function RefundAction({ payment }: { payment: PaymentView }) {
-  const memberId = useAuth().me?.id;
   const navigate = useNavigate();
   const [checked, setChecked] = useState<PaymentView | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const current = checked ?? payment;
-  const showRefundDetail =
-    !current.refundEligible &&
-    current.refundIneligibleReason === 'REFUND_REQUEST_BLOCKS_APPLICATION';
 
   const openRefund = async () => {
     setPending(true);
     setError(null);
     try {
       const detail = await paymentApi.get(payment.id);
-      if (showRefundDetail) {
-        let refundId = detail.refundRequestId;
-        if (!refundId && memberId) {
-          const rememberedId = readRefundLink(memberId, payment.id);
-          if (rememberedId) {
-            const refund = await refundApi
-              .get(rememberedId)
-              .catch((cause: unknown) => {
-                if (
-                  cause instanceof ApiError &&
-                  [403, 404].includes(cause.status)
-                )
-                  return null;
-                throw cause;
-              });
-            if (
-              refund &&
-              !['CANCELED', 'WITHDRAWN'].includes(refund.status) &&
-              refund.items.some((item) => item.paymentId === payment.id)
-            ) {
-              refundId = refund.id;
-            }
-          }
-        }
-        if (refundId) {
-          void navigate(generatePath(paths.C12, { refundId }));
-        } else {
-          setError('요청을 찾을 수 없습니다.');
-        }
-      } else if (detail.refundEligible) {
+      if (detail.refundEligible) {
         void navigate(refundLink(detail.id));
       } else {
         setChecked(detail);
@@ -162,11 +121,21 @@ function RefundAction({ payment }: { payment: PaymentView }) {
     }
   };
 
-  if (!current.refundEligible && !showRefundDetail) {
+  if (!current.refundEligible) {
+    if (current.refundRequestId) {
+      return (
+        <Link
+          className="button c11-refund-detail"
+          to={generatePath(paths.C12, { refundId: current.refundRequestId })}
+        >
+          환불 상세
+        </Link>
+      );
+    }
     return (
       <span
-        className="c11-sub"
-        title={refundIneligibleMessage(current.refundIneligibleReason)}
+        className="c11-sub c11-refund-reason"
+        title={refundIneligibleMessage(current)}
       >
         {refundIneligibleSummary(current.refundIneligibleReason)}
       </span>
@@ -177,16 +146,12 @@ function RefundAction({ payment }: { payment: PaymentView }) {
     <>
       <SubmitButton
         type="button"
-        className={
-          showRefundDetail
-            ? 'button c11-refund-detail'
-            : 'button c11-refund-action'
-        }
+        className="button c11-refund-action"
         pending={pending}
         pendingText="확인 중…"
         onClick={() => void openRefund()}
       >
-        {showRefundDetail ? '환불 상세' : '환불 신청'}
+        환불 신청
       </SubmitButton>
       {error && (
         <span className="c11-sub c11-refund-error" role="alert">
@@ -261,7 +226,6 @@ function PaymentDetailContent({
 export function PaymentHistoryTable({
   items,
   botNames,
-  linkedRefund,
   onRefundCanceled,
 }: PaymentHistoryTableProps) {
   const [submissionSiteNames, setSubmissionSiteNames] = useState<
@@ -314,11 +278,7 @@ export function PaymentHistoryTable({
         </thead>
         <tbody>
           {items.map((payment) => {
-            const refundId =
-              payment.refundRequestId ??
-              (linkedRefund?.paymentIds?.includes(payment.id)
-                ? linkedRefund.refundId
-                : null);
+            const refundId = payment.refundRequestId;
             const kind = paymentKindLabel(payment.kind);
             const siteName =
               botLabel(payment.botId, botNames) === '—'

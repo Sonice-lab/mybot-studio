@@ -45,12 +45,13 @@ export function useCursorPages<T extends { id: string }, E>(
 
   if (state.status !== 'ready') return { state, reload, more, pagination: null };
 
-  const { items, page, nextCursor } = state;
+  const { items, nextCursor } = state;
   const knownPages = Math.ceil(items.length / pageSize);
+  const page = Math.min(state.page, Math.max(1, knownPages));
   const totalPages = Math.max(1, knownPages + (nextCursor ? 1 : 0));
   const onChange = async (target: number) => {
-    if (more === 'loading' || target < 1 || target > totalPages) return;
-    if (target <= knownPages) {
+    if (more === 'loading' || target === page || target < 1 || target > totalPages) return;
+    if (target <= knownPages && (!nextCursor || target * pageSize <= items.length)) {
       setState({ ...state, page: target });
       setMore('idle');
       return;

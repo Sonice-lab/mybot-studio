@@ -5,7 +5,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { paths } from '../../app/router/paths';
-import { useAuth } from '../../app/providers/useAuth';
 import { ApiError } from '../../shared/api/ApiError';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
@@ -20,7 +19,6 @@ import { formatAmount } from '../../features/payment/paymentFormat';
 import { loadSubmissionSiteNames } from '../../features/payment/paymentSiteNames';
 import { RefundApplyForm } from '../../features/refund/RefundApplyForm';
 import { refundApi } from '../../features/refund/refundApi';
-import { rememberRefundLink } from '../../features/refund/refundLinkSession';
 import {
   formatDateTime,
   formatWon,
@@ -64,7 +62,6 @@ export function C12RefundPage() {
 }
 
 function RefundDetail({ refundId }: { refundId: string }) {
-  const memberId = useAuth().me?.id;
   const location = useLocation();
   const [state, setState] = useState<PageState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -123,9 +120,6 @@ function RefundDetail({ refundId }: { refundId: string }) {
   };
 
   const refund = state.status === 'ready' ? state.refund : null;
-  useEffect(() => {
-    if (memberId && refund) rememberRefundLink(memberId, refund);
-  }, [memberId, refund]);
   const isGeneralToken = refund?.kind === 'GENERAL_TOKEN';
   const paymentIds = [...new Set(refund?.items.map((item) => item.paymentId))];
 
@@ -134,18 +128,7 @@ function RefundDetail({ refundId }: { refundId: string }) {
       <header className="screen__header">
         <h1>환불 상세</h1>
         <p className="screen__actions">
-          <Link
-            className="button"
-            to={paths.C11}
-            state={
-              refund && !['CANCELED', 'WITHDRAWN'].includes(refund.status)
-                ? {
-                    refundId: refund.id,
-                    paymentIds: refund.items.map((item) => item.paymentId),
-                  }
-                : undefined
-            }
-          >
+          <Link className="button" to={paths.C11}>
             결제 내역
           </Link>
           <Link className="button c12-refund__primary" to={paths.C01}>

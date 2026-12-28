@@ -122,6 +122,18 @@
   overflow-wrap: anywhere;
 }
 
+@media (min-width: 1800px) and (min-height: 900px) {
+  .board-list {
+    --row-height: 6.5rem;
+  }
+
+  .board-list__title {
+    font-size: 1.1875rem;
+    line-height: 1.25;
+    color: var(--text-h);
+  }
+}
+
 .board-list__row:hover .board-list__title {
   color: var(--color-primary-strong);
 }
