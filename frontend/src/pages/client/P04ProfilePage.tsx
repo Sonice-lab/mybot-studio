@@ -96,7 +96,7 @@ export function P04ProfilePage() {
           onChange={setPhone}
           maxLength={32}
           autoComplete="tel"
-          hint="예) 010-1234-5678"
+          hint="입력 예시: 010-1234-5678 또는 01012345678"
           error={fieldErrors.phone}
         />
         {formError && (

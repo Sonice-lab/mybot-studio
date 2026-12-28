@@ -169,7 +169,7 @@
   white-space: nowrap;
 }
 
-.support-pagination {
+.support-list-page > .list-pager {
   justify-content: center;
   flex-shrink: 0;
 }
@@ -272,7 +272,7 @@
   min-block-size: 42px;
 }
 
-.support-list-page--customer:not(:has(> .support-pagination)) .support-room-results {
+.support-list-page--customer:not(:has(> .list-pager)) .support-room-results {
   margin-block-end: calc(42px + 0.65rem);
 }
 

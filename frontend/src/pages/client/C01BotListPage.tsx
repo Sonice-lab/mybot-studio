@@ -16,7 +16,7 @@ import '../../features/chatbot/chatbot.css';
 export function C01BotListPage() {
   const load = useCallback(async () => {
     const [bots, jobs] = await Promise.allSettled([
-      chatbotApi.list(),
+      chatbotApi.listWithEnded(),
       chatbotApi.listJobs(),
     ]);
     if (bots.status === 'rejected') throw bots.reason; // 챗봇 목록이 없으면 화면을 못 보여 줌
@@ -29,19 +29,21 @@ export function C01BotListPage() {
   const { state, reload } = useLoad(load, '챗봇 목록을 불러오지 못했습니다.');
 
   return (
-    <section className="bot-page">
+    <section className="bot-page studio-font c01">
       <header className="bot-page__header bot-page__header--split">
         <div>
-          <h1>내 챗봇 공방</h1>
+          <h1>내 챗봇</h1>
           <p className="bot-muted">
             챗봇의 운영 상태와 토큰 잔액을 확인하고, 설치 코드를 복사할 수
             있습니다.
           </p>
         </div>
         {/* 진행 중인 최초 제작이 있으면 C02가 새로 만들지 않고 기존 상담방으로 보냄 */}
-        <Link className="button button--primary" to={paths.C02}>
-          + 새 챗봇 제작 신청
-        </Link>
+        {state.status === 'ready' && state.data.bots.length > 0 && (
+          <Link className="button button--primary c01__create" to={paths.C02}>
+            새 챗봇 제작하기
+          </Link>
+        )}
       </header>
 
       {state.status === 'loading' && <LoadingView />}
@@ -101,7 +103,7 @@ function Ready({ bots, jobs }: { bots: BotView[]; jobs: JobSummary[] | null }) {
       {bots.length === 0 && jobs !== null && inProgress.length === 0 && (
         <div className="bot-empty">
           <span className="bot-avatar bot-avatar--large" aria-hidden="true">
-            🤖
+            <img src="/mybot-logo.png" alt="" width={46} height={46} />
           </span>
           <h2>아직 만든 챗봇이 없습니다</h2>
           <p>

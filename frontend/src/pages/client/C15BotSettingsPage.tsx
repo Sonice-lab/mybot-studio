@@ -3,21 +3,17 @@
 // 서버가 새 설정으로 바꾸면 방문자에게는 다음 질문부터(환영 문구·색상은 위젯을 새로 열 때부터) 보인다.
 // 입력 검증은 서버가 최종 판단하고, 여기서는 빠른 안내용으로 같은 규칙을 먼저 확인한다.
 import {
-  useCallback,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { generatePath, Link, useNavigate, useParams } from 'react-router';
+import { generatePath, Link, useNavigate } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
-import { useLoad } from '../../shared/hooks/useLoad';
-import { ErrorView } from '../../shared/ui/ErrorView';
-import { LoadingView } from '../../shared/ui/LoadingView';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
-import { BotTabs } from '../../features/chatbot/BotTabs';
 import { chatbotApi } from '../../features/chatbot/chatbotApi';
-import { botTitle, isIssued } from '../../features/chatbot/chatbotFormat';
+import { useBotManagement } from '../../features/chatbot/useBotManagement';
+import { isIssued } from '../../features/chatbot/chatbotFormat';
 import type { BotView } from '../../features/chatbot/types';
 import '../../features/chatbot/chatbot.css';
 
@@ -99,47 +95,7 @@ function validate(values: FormValues): FormErrors {
 }
 
 export function C15BotSettingsPage() {
-  const { botId = '' } = useParams();
-  const load = useCallback(() => chatbotApi.get(botId), [botId]);
-  const { state, reload } = useLoad(load, '챗봇 정보를 불러오지 못했습니다.');
-
-  return (
-    <section className="bot-page">
-      <p>
-        <Link to={generatePath(paths.C07, { botId })}>← 챗봇 상세</Link>
-      </p>
-      <header className="bot-page__header">
-        <h1>표시 설정</h1>
-        {state.status === 'ready' && (
-          <p className="bot-muted">{botTitle(state.data)}</p>
-        )}
-      </header>
-      <BotTabs botId={botId} />
-
-      {state.status === 'loading' && <LoadingView />}
-      {state.status === 'error' && (
-        <ErrorView
-          message={
-            state.httpStatus === 404
-              ? '챗봇을 찾을 수 없습니다.'
-              : state.message
-          }
-          onRetry={state.httpStatus === 404 ? undefined : reload}
-        />
-      )}
-      {state.status === 'ready' &&
-        (isIssued(state.data) ? (
-          <SettingsForm bot={state.data} />
-        ) : (
-          <p className="bot-notice" role="status">
-            승인이 끝난 챗봇만 표시 설정을 고칠 수 있습니다.
-          </p>
-        ))}
-    </section>
-  );
-}
-
-function SettingsForm({ bot }: { bot: BotView }) {
+  const { bot, update } = useBotManagement();
   const navigate = useNavigate();
   const [values, setValues] = useState<FormValues>(() => toForm(bot));
   const [errors, setErrors] = useState<FormErrors>({});
@@ -159,7 +115,7 @@ function SettingsForm({ bot }: { bot: BotView }) {
     setSaving(true);
     try {
       // 문의처는 빈 값이면 지우기("")로 보냄. 같은 값이면 서버가 새 설정을 만들지 않음
-      await chatbotApi.updateSettings(bot.id, {
+      const saved = await chatbotApi.updateSettings(bot.id, {
         siteName: values.siteName.trim(),
         botName: values.botName.trim(),
         color: values.color,
@@ -167,6 +123,7 @@ function SettingsForm({ bot }: { bot: BotView }) {
         contactText: values.contactText.trim(),
         contactUrl: values.contactUrl.trim(),
       });
+      update(saved);
       void navigate(generatePath(paths.C07, { botId: bot.id }));
     } catch (e) {
       setServerError(
@@ -178,9 +135,13 @@ function SettingsForm({ bot }: { bot: BotView }) {
     }
   };
 
+  if (!isIssued(bot)) {
+    return <p className="bot-notice" role="status">승인이 끝난 챗봇만 표시 설정을 고칠 수 있습니다.</p>;
+  }
+
   return (
     <article className="bot-card">
-      <p className="bot-muted">
+      <p className="bot-muted bot-settings__notice">
         저장하면 방문자가 다음 질문을 할 때부터 새 설정이 적용됩니다. 이미 열려
         있는 챗봇 창의 환영 문구와 색상은 새로 열 때 바뀝니다.
       </p>
@@ -272,15 +233,15 @@ function SettingsForm({ bot }: { bot: BotView }) {
           </p>
         )}
         <div className="bot-settings__actions">
-          <SubmitButton pending={saving} pendingText="저장 중…">
-            저장
-          </SubmitButton>
           <Link
             className="button"
             to={generatePath(paths.C07, { botId: bot.id })}
           >
             취소
           </Link>
+          <SubmitButton pending={saving} pendingText="저장 중…">
+            저장
+          </SubmitButton>
         </div>
       </form>
     </article>

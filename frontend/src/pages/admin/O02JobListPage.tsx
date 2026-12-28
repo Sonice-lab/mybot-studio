@@ -1,3 +1,4 @@
+import { Pagination } from '../../shared/ui/Pagination';
 // O02 제작 작업 목록 (운영자, API-03-02)
 // 필터는 주소(?status=&kind=)에 둠 → 대시보드 대기 업무 카드 링크로 바로 들어올 수 있음
 // 조회·이동 전용: 작업 상태 변경이나 담당자 배정은 하지 않음
@@ -29,7 +30,7 @@ export function O02JobListPage() {
   const { statuses, kind, tab, hasInvalid } = parseJobListFilters(searchParams);
   const mine = searchParams.get('mine') === 'true';
   const selectedStatuses = statuses.length > 0 ? statuses : tab.statuses;
-  const { view, reload, loadMore, loadPrevious } = useAdminJobList(
+  const { view, reload, goToPage } = useAdminJobList(
     selectedStatuses,
     kind,
     mine ? me?.id : undefined,
@@ -220,34 +221,20 @@ export function O02JobListPage() {
             />
           )}
 
-          {(view.page > 1 || view.hasMore) && (
-            <div className="o02-footer">
-              {view.more === 'error' && (
-                <p className="o02-error-text" role="alert">
-                  제작 목록을 더 불러오지 못했습니다. 다시 시도해 주세요.
-                </p>
-              )}
-              <nav className="o02-pagination" aria-label="제작 목록 페이지">
-                <button
-                  type="button"
-                  className="button"
-                  disabled={view.page === 1 || view.more === 'loading'}
-                  onClick={loadPrevious}
-                >
-                  이전
-                </button>
-                <span>{view.page} 페이지</span>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={!view.hasMore || view.more === 'loading'}
-                  onClick={() => void loadMore()}
-                >
-                  {view.more === 'loading' ? '불러오는 중…' : '다음'}
-                </button>
-              </nav>
-            </div>
-          )}
+          <div className="o02-footer">
+            {view.more === 'error' && (
+              <p className="o02-error-text" role="alert">
+                제작 목록을 더 불러오지 못했습니다. 다시 시도해 주세요.
+              </p>
+            )}
+            <Pagination
+              label="제작 목록 페이지"
+              page={view.page}
+              totalPages={view.totalPages}
+              pending={view.more === 'loading'}
+              onChange={goToPage}
+            />
+          </div>
         </>
       )}
       {selectedJobId && (

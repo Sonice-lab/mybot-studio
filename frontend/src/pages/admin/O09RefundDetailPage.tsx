@@ -4,14 +4,17 @@
 // 409(이미 다른 운영자가 처리 등)면 안내 후 최신 상태를 다시 불러옴
 // 승인 뒤 실행을 기다리는 동안은 몇 초마다 다시 불러와 결과를 바로 보여 줌
 // 스타일: 공통 화면 모양(shared/ui/screen.css)
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { paths } from '../../app/router/paths';
+import { ReviewConfirmDialog } from '../../features/production/ReviewConfirmDialog';
+import '../../features/production/submissionReview.css';
 import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
+import { useRefundPaymentInfo } from '../../features/refund/useRefundPaymentInfo';
 import { refundApi } from '../../features/refund/refundApi';
 import {
   formatDateTime,
@@ -74,6 +77,11 @@ export function O09RefundDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectAttempted, setRejectAttempted] = useState(false);
+  const approveDialog = useRef<HTMLDialogElement>(null);
+  const rejectDialog = useRef<HTMLDialogElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const reasonMissing = rejectAttempted && !rejectReason.trim();
   const [delayedRefundId, setDelayedRefundId] = useState<string | null>(null);
 
   // 다른 환불로 이동하면 늦게 온 옛 응답은 버림
@@ -141,6 +149,7 @@ export function O09RefundDetailPage() {
       const refund = await call();
       setState({ status: 'ready', refund });
       setNotice(successNotice);
+      setRejectAttempted(false);
       setRejectReason('');
     } catch (error) {
       setActionError(toActionMessage(error));
@@ -157,19 +166,22 @@ export function O09RefundDetailPage() {
       '승인했습니다. 10초 안에 결제사 환불이 자동으로 진행되고, 이 화면에 결과가 표시됩니다.',
     );
 
-  const reject = (event: FormEvent<HTMLFormElement>) => {
+  const openRejectDialog = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const reason = rejectReason.trim();
-    if (!reason) {
-      setActionError('반려 사유를 입력해 주세요.');
+    if (!rejectReason.trim()) {
+      setRejectAttempted(true);
+      reasonRef.current?.focus();
       return;
     }
-    void runAction(
+    rejectDialog.current?.showModal();
+  };
+
+  const reject = () =>
+    runAction(
       'reject',
-      () => refundApi.reject(refundId, reason),
+      () => refundApi.reject(refundId, rejectReason.trim()),
       '반려했습니다. 고객에게 반려 사유가 안내됩니다.',
     );
-  };
 
   // 재시도 결과별 안내 (#69): 불명은 다시 누르지 말고 대조를 기다림 (돈이 두 번 나갈 수 있음)
   const retryNotice = (status: string) => {
@@ -196,6 +208,7 @@ export function O09RefundDetailPage() {
   };
 
   const refund = state.status === 'ready' ? state.refund : null;
+  const paymentInfo = useRefundPaymentInfo(refund);
   const showRetry = refund?.items.some((item) => item.retryable) ?? false;
   // 제작비 환불을 아직 실행하기 전 (금액·대상 결제가 확정되지 않은 때)
   const beforeInitialExecution =
@@ -205,7 +218,7 @@ export function O09RefundDetailPage() {
     refund.pgStartedAt === null;
 
   return (
-    <section className="screen">
+    <section className="screen o09">
       <header className="screen__header">
         <h1>환불 상세</h1>
         <p className="screen__actions">
@@ -236,7 +249,11 @@ export function O09RefundDetailPage() {
             <h2>요청 정보</h2>
             <dl className="screen-dl">
               <dt>상태</dt>
-              <dd>{statusLabel(refund.status)}</dd>
+              <dd>
+                <span className="refund-badge" data-status={refund.status}>
+                  {statusLabel(refund.status)}
+                </span>
+              </dd>
               <dt>유형</dt>
               <dd>{kindLabel(refund.kind)}</dd>
               <dt>신청일</dt>
@@ -291,13 +308,21 @@ export function O09RefundDetailPage() {
               <EmptyView message="환불 대상 결제가 없습니다." />
             ) : (
               <div className="screen-table-wrap">
-                <table className="screen-table">
+                <table className="screen-table o09__payments">
+                  <colgroup>
+                    <col className="o09__payment-id" />
+                    <col className="o09__pg-id" />
+                    <col />
+                    <col className="o09__amount" />
+                    <col className="o09__status" />
+                    {showRetry && <col className="o09__retry" />}
+                  </colgroup>
                   <thead>
                     <tr>
                       <th scope="col">결제 ID</th>
-                      <th scope="col" className="screen-num">
-                        금액
-                      </th>
+                      <th scope="col">PG 결제 ID</th>
+                      <th scope="col">사이트명</th>
+                      <th scope="col">금액</th>
                       <th scope="col">상태</th>
                       {showRetry && <th scope="col">처리</th>}
                     </tr>
@@ -306,7 +331,15 @@ export function O09RefundDetailPage() {
                     {refund.items.map((item) => (
                       <tr key={item.id}>
                         <td>{item.paymentId}</td>
-                        <td className="screen-num">{formatWon(item.amount)}</td>
+                        <td>
+                          {paymentInfo
+                            ? paymentInfo.payments.get(item.paymentId)?.pgPaymentId || '—'
+                            : '조회 중…'}
+                        </td>
+                        <td className="o09__site-name">
+                          {paymentInfo ? paymentInfo.siteName || '—' : '조회 중…'}
+                        </td>
+                        <td className="o09__amount">{formatWon(item.amount)}</td>
                         <td>
                           {CLOSED_WITHOUT_PG.includes(refund.status) &&
                           item.status === 'READY'
@@ -351,8 +384,9 @@ export function O09RefundDetailPage() {
               {refund.kind === 'INITIAL' &&
                 hasAction(refund.allowedActions, 'REJECT') && (
                   <p>
-                    운영자 귀책으로 서비스를 제공하지 못한 경우에만 승인해
-                    주세요. 제작비와 토큰 충전 결제를 사용분까지 모두 환불하고,
+                    운영자 귀책으로 서비스를 제공하지 못한 경우에만 승인해 주세요.
+                    <br />
+                    제작비와 토큰 충전 결제를 사용분까지 모두 환불하고,
                     완료되면 챗봇이 종료됩니다. 단순 변심 등 고객 사유는
                     반려합니다.
                   </p>
@@ -366,29 +400,62 @@ export function O09RefundDetailPage() {
                   pending={pending === 'approve'}
                   disabled={pending !== 'none'}
                   pendingText="승인 중…"
-                  onClick={approve}
+                  onClick={() => approveDialog.current?.showModal()}
                 >
                   승인
                 </SubmitButton>
               </p>
+              <ReviewConfirmDialog
+                dialog={approveDialog}
+                title="환불을 승인하시겠습니까?"
+                message={
+                  <>
+                    승인하면 10초 안에 결제사 환불이 자동으로 진행됩니다.
+                    {refund.kind === 'INITIAL' && (
+                      <>
+                        <br />
+                        환불이 완료되면 챗봇이 종료됩니다.
+                      </>
+                    )}
+                  </>
+                }
+                confirmLabel="승인"
+                onConfirm={approve}
+              />
             </div>
           )}
 
           {hasAction(refund.allowedActions, 'REJECT') && (
-            <form className="screen-card" onSubmit={reject}>
+            <form className="screen-card" onSubmit={openRejectDialog} noValidate>
               <h2>반려</h2>
               <div className="screen-field">
                 <label htmlFor="o09-reject-reason">
-                  반려 사유 (고객에게 안내됩니다, 최대 {REASON_MAX} 자)
+                  반려 사유 (고객에게 안내됩니다)
                 </label>
                 <textarea
+                  ref={reasonRef}
                   id="o09-reject-reason"
+                  aria-invalid={reasonMissing || undefined}
+                  aria-describedby={
+                    reasonMissing ? 'o09-reject-error o09-reject-count' : 'o09-reject-count'
+                  }
                   value={rejectReason}
                   maxLength={REASON_MAX}
                   rows={4}
                   required
                   onChange={(e) => setRejectReason(e.target.value)}
                 />
+                <div className="o09__reason-feedback">
+                  {reasonMissing && (
+                    <small id="o09-reject-error" className="screen-error" role="alert">
+                      반려 사유를 입력해 주세요.
+                    </small>
+                  )}
+                  <small id="o09-reject-count" className="screen-note">
+                    {rejectReason.length.toLocaleString('ko-KR')} /{' '}
+                    {REASON_MAX.toLocaleString('ko-KR')} 자
+                  </small>
+                </div>
               </div>
               <p className="screen__actions">
                 <SubmitButton
@@ -400,6 +467,13 @@ export function O09RefundDetailPage() {
                   반려
                 </SubmitButton>
               </p>
+              <ReviewConfirmDialog
+                dialog={rejectDialog}
+                title="환불 신청을 반려하시겠습니까?"
+                message="반려하면 입력한 반려 사유가 고객에게 안내됩니다."
+                confirmLabel="반려"
+                onConfirm={() => void reject()}
+              />
             </form>
           )}
         </>

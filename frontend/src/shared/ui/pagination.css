@@ -1,0 +1,63 @@
+/* 결제·환불 목록은 표의 행 높이를 유지하고 남은 공간을 페이지 이동 위에 둔다. */
+.layout__main:has(> :is(.c11-page, .o10-list-page, .o08)) {
+  display: flex;
+  flex-direction: column;
+}
+
+.layout__main > :is(.c11-page, .o10-list-page, .o08) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+:is(.c11-page, .o10-list-page, .o08) > .list-pager {
+  margin-top: auto;
+}
+
+.list-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.list-pager__list {
+  flex-wrap: wrap;
+  justify-content: center;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-pager__page {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.list-pager__page:hover {
+  background: var(--color-primary-soft);
+}
+
+.list-pager__page--current,
+.list-pager__page--current:hover {
+  background: var(--color-primary-strong);
+  color: var(--color-surface);
+  font-weight: 700;
+  cursor: default;
+}
+
+.list-pager > .button {
+  white-space: nowrap;
+}

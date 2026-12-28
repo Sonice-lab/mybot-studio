@@ -61,7 +61,6 @@ export function C02ProductionRequestPage() {
     <section className="production-apply">
       <header className="production-apply__header">
         <h1>제작 신청</h1>
-        <p>우리 사이트에 필요한 챗봇을 운영자와 함께 만들어 보세요.</p>
       </header>
 
       <div className="production-apply__panel">

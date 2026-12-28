@@ -61,29 +61,32 @@ export function PostDetailView({
 
   return (
     <>
-      <div className="board-toolbar">
-        <Link className="button" to={listPath}>
-          목록으로
-        </Link>
-        {isAdmin && (
-          <>
-            <Link
-              className="button"
-              to={generatePath(paths.O17_EDIT, { postId: post.id })}
-            >
-              수정
-            </Link>
-            <ConfirmButton
-              label="삭제"
-              ariaLabel="공지 삭제"
-              warning="이 공지를 삭제할까요? 되돌릴 수 없습니다."
-              confirmLabel="삭제"
-              pending={deleting}
-              onConfirm={() => void remove()}
-            />
-          </>
-        )}
-      </div>
+      <header className="board-page__header">
+        <h1 className="board-post__title">{post.title}</h1>
+        <div className="board-toolbar">
+          <Link className="button" to={listPath}>
+            목록으로
+          </Link>
+          {isAdmin && (
+            <>
+              <Link
+                className="button"
+                to={generatePath(paths.O17_EDIT, { postId: post.id })}
+              >
+                수정
+              </Link>
+              <ConfirmButton
+                label="삭제"
+                ariaLabel="공지 삭제"
+                warning="이 공지를 삭제할까요? 되돌릴 수 없습니다."
+                confirmLabel="삭제"
+                pending={deleting}
+                onConfirm={() => void remove()}
+              />
+            </>
+          )}
+        </div>
+      </header>
       {deleteError && (
         <p className="board-error board-error--end" role="alert">
           {deleteError}
@@ -92,7 +95,6 @@ export function PostDetailView({
 
       <article className="board-card board-post">
         <header className="board-post__head">
-          <h1 className="board-post__title">{post.title}</h1>
           <div className="board-muted board-post__meta">
             {formatDateTime(post.createdAt)}
             {post.updatedAt !== post.createdAt &&

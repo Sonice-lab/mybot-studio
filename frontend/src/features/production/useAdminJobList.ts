@@ -32,7 +32,7 @@ export type AdminJobListView =
       phase: 'ready';
       items: AdminJobListItem[];
       page: number;
-      hasMore: boolean;
+      totalPages: number;
       more: MoreState;
     };
 
@@ -99,28 +99,21 @@ export function useAdminJobList(
       phase: 'ready',
       items: page.items,
       page: current.pageIndex + 1,
-      hasMore: current.pageIndex < current.pages.length - 1 || page.next !== null,
+      totalPages: current.pages.length + (current.pages.at(-1)?.next ? 1 : 0),
       more: current.more,
     };
   }
 
   const reload = () => setReloadCount((count) => count + 1);
 
-  const loadPrevious = () => {
-    setLoaded((prev) =>
-      prev?.key === key && prev.phase === 'ready' && prev.more !== 'loading'
-        ? { ...prev, pageIndex: Math.max(0, prev.pageIndex - 1), more: 'idle' }
-        : prev,
-    );
-  };
-
-  const loadMore = async () => {
+  const goToPage = async (number: number) => {
     if (current?.phase !== 'ready' || current.more === 'loading') return;
-    if (current.pageIndex < current.pages.length - 1) {
-      setLoaded({ ...current, pageIndex: current.pageIndex + 1, more: 'idle' });
+    if (number < 1 || number > current.pages.length + 1) return;
+    if (number <= current.pages.length) {
+      setLoaded({ ...current, pageIndex: number - 1, more: 'idle' });
       return;
     }
-    const next = current.pages[current.pageIndex].next;
+    const next = current.pages.at(-1)?.next;
     if (!next) return;
     const generation = generationRef.current; // 누른 순간의 세대
     if (loadingMoreRef.current === generation) return;
@@ -140,7 +133,7 @@ export function useAdminJobList(
           ? {
               ...prev,
               pages: [...prev.pages, result],
-              pageIndex: prev.pageIndex + 1,
+              pageIndex: prev.pages.length,
               more: 'idle',
             }
           : prev,
@@ -153,5 +146,5 @@ export function useAdminJobList(
     }
   };
 
-  return { view, reload, loadMore, loadPrevious };
+  return { view, reload, goToPage };
 }
