@@ -965,3 +965,14 @@ body:not([data-site-widget]) > iframe[title='챗봇'],
 body:not([data-site-widget]) > button[aria-label^='챗봇'] {
   display: none !important; /* loader.js의 인라인 스타일보다 우선 */
 }
+
+/* 푸터와 겹치지 않게 올림 (--site-widget-lift는 useSiteWidget이 넣음, 24·88은 loader.js 값) */
+body[data-site-widget] > button[aria-label^='챗봇'] {
+  bottom: calc(24px + var(--site-widget-lift, 0px)) !important;
+}
+
+body[data-site-widget] > iframe[title='챗봇'] {
+  bottom: calc(88px + var(--site-widget-lift, 0px)) !important;
+  /* 88: 창 아래 여백, 75: 헤더 67 + 여백 8 → 창이 헤더를 덮지 않음 */
+  max-height: calc(100vh - 163px - var(--site-widget-lift, 0px)) !important;
+}
