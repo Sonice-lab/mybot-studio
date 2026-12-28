@@ -83,7 +83,7 @@
   overflow-wrap: anywhere;
 }
 .o10-connection-details {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 @media (max-width: 768px) {
   .o10-connection-details {
@@ -134,10 +134,4 @@
   margin: 0;
   text-align: center;
   color: var(--color-text-muted);
-}
-
-@media (min-width: 769px) {
-  .layout__main > .o10-page {
-    max-inline-size: calc(100% - 5.5rem);
-  }
 }

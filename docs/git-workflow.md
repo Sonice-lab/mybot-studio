@@ -42,7 +42,7 @@ PR은 본문에 `Closes #이슈번호`를 쓰면 이슈에 자동 연결되므�
 | 기능 | `f/이슈번호-기능명` | dev → dev |
 | 머지된 기능의 버그 | `fix/이슈번호-내용` | dev → dev |
 | 배포 서버 긴급 버그 | `hotfix/이슈번호-내용` | main → main |
-| 배포 (팀장만) | PR 제목 `release/v0.1-배포` | dev → main |
+| 배포 (팀장만) | PR 제목 `[릴리스] v버전 dev → main` (예: `[릴리스] v0.1.9 dev → main`) | dev → main |
 
 - 기능명은 짧게, 영문 소문자·하이픈 권장 (예: `f/21-token-reservation`). 한글도 되지만 Windows 터미널에서 깨질 수 있음
 - 시작 전 `git switch dev` → `git pull origin dev` → `git switch -c f/21-token-reservation`
@@ -67,7 +67,7 @@ PR은 본문에 `Closes #이슈번호`를 쓰면 이슈에 자동 연결되므�
 
 ## 5. PR
 
-- **제목:** 브랜치 이름 형식 — 예) `f/21-토큰 예약·확정·반환 구현`
+- **제목:** 브랜치 이름 형식 — 예) `f/21-토큰 예약·확정·반환 구현` (배포 PR만 `[릴리스] v버전 dev → main`)
 - **본문:** `.github/pull_request_template.md` 양식, `Closes #이슈번호` 필수
 - **다른 담당자 파일·공통 파일**(`application*.yml`, `build.gradle`, `package.json`, `SecurityConfig`, 공통 엔티티·레이아웃)을 고쳤으면 "다른 담당자 파일 수정" 칸에 파일·이유·합의 링크
 - **승인 규칙** (`approval-rule` 검사)

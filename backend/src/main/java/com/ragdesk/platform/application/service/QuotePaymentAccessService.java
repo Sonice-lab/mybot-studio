@@ -9,6 +9,7 @@ import com.ragdesk.platform.global.auth.Role;
 import com.ragdesk.platform.global.error.BusinessException;
 import com.ragdesk.platform.global.error.CommonErrorCode;
 import com.ragdesk.platform.support.service.SupportRoomService;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -23,6 +24,12 @@ public class QuotePaymentAccessService {
     private final SupportRoomService supportRoomService;
     private final ChatbotService chatbotService;
     private final QuoteService quoteService;
+
+    // #370 운영자 주문 상세에서 결제 당시 견적에 연결된 제작 작업을 조회한다.
+    @Transactional(readOnly = true)
+    public Optional<Long> findProductionJobId(Long quoteId) {
+        return quoteRepository.findJobIdByQuoteId(quoteId);
+    }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public OrderSource prepareQuoteOrder(LoginUser actor, Long quoteId) {

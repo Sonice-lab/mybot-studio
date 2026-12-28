@@ -959,3 +959,21 @@
     flex: 1 1 100%;
   }
 }
+
+/* 안내 챗봇(useSiteWidget)은 이 화면에서만 보임 */
+body:not([data-site-widget]) > iframe[title='챗봇'],
+body:not([data-site-widget]) > button[aria-label^='챗봇'] {
+  display: none !important; /* loader.js의 인라인 스타일보다 우선 */
+}
+
+/* 안내 챗봇 버튼이 푸터 오른쪽 글자를 가리지 않게 이 화면에서만 자리를 비움 */
+@media (min-width: 769px) {
+  body[data-site-widget] .app-footer__right {
+    padding-right: 88px;
+  }
+}
+
+/* 열린 챗봇 창이 헤더를 덮지 않게 높이를 줄임. 88: 창 아래 여백(loader.js), 75: 헤더 67 + 여백 8 */
+body[data-site-widget] > iframe[title='챗봇'] {
+  max-height: calc(100vh - 163px) !important;
+}

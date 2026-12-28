@@ -104,10 +104,12 @@ function PaymentDetail({ orderId }: { orderId: string }) {
                 </JobDetailStatusBadge>
               </dd>
             </div>
+            {/* TODO #75: 주문 상세 API에 PG 검증 상태가 연동되면 다시 표시
             <div>
               <dt>검증 상태</dt>
               <dd>{order.verificationStatus || '-'}</dd>
             </div>
+            */}
             <div>
               <dt>PG 결제 ID</dt>
               <dd>{order.pgPaymentId}</dd>
@@ -139,7 +141,11 @@ function PaymentDetail({ orderId }: { orderId: string }) {
           <dl className="o10-details o10-connection-details">
             <div>
               <dt>고객 ID</dt>
-              <dd>-</dd>
+              <dd>{order.customerId ?? '-'}</dd>
+            </div>
+            <div>
+              <dt>고객명</dt>
+              <dd>{order.customerName || '-'}</dd>
             </div>
             <div>
               <dt>사이트명</dt>

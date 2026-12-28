@@ -236,7 +236,7 @@ function PaymentDetailContent({
         <div>
           <dt>사이트명</dt>
           <dd>
-            {issued && botName !== '—' ? (
+            {payment.kind !== 'TOKEN' && issued && botName !== '—' ? (
               <Link to={generatePath(paths.C07, { botId: payment.botId })}>
                 {botName}
               </Link>

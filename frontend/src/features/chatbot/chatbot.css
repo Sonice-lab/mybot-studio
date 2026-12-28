@@ -11,6 +11,9 @@
 }
 
 .bot-page__header--row {
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -103,6 +106,11 @@
   background: var(--color-primary-soft);
   font-size: 22px;
   line-height: 1;
+}
+
+.c01 .bot-empty .bot-avatar--large {
+  width: 68px;
+  height: 68px;
 }
 
 .bot-avatar--large {
@@ -249,14 +257,6 @@
   display: inline-block;
 }
 
-.bot-copy-result {
-  min-height: 1.5em;
-  margin: 0;
-  padding-left: 8px;
-  color: var(--color-text-muted);
-  font-size: 14px;
-}
-
 /* 탭 */
 .bot-tabs {
   display: flex;
@@ -286,7 +286,7 @@
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-bg);
+  background: var(--color-primary-soft);
   color: var(--color-text);
   font-family: var(--mono);
   font-size: 14px;
@@ -343,6 +343,11 @@
 }
 
 /* C15 표시 설정 (#83) */
+.bot-card .bot-settings__notice {
+  font-style: italic;
+  margin-bottom: 24px;
+}
+
 .bot-settings {
   display: grid;
   gap: 16px;
@@ -424,6 +429,7 @@
 }
 
 .bot-grid--cards {
+  grid-auto-rows: 1fr;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
 }
 
@@ -434,22 +440,86 @@
   padding: 20px;
 }
 
+.bot-card--ended,
+.bot-card--ended .bot-card__caption > span[aria-hidden] {
+  background: var(--color-border);
+}
+
+.bot-card--ended .bot-card__ended-message {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  text-align: center;
+  font-style: italic;
+  color: var(--color-text-muted);
+}
+
+.bot-page .bot-card__usage {
+  margin-top: auto;
+  text-align: center;
+}
+
 .bot-card--summary .bot-card__head {
   margin: 0;
 }
 
 .bot-card__name {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 8px;
+}
+
+.bot-card__name h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.bot-card__caption {
+  position: relative;
+}
+
+.bot-card__caption > span:first-child {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bot-card__caption > span[aria-hidden] {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  margin: -4px -8px;
+  top: 0;
+  left: var(--caption-offset, 0);
+  width: max-content;
+  max-width: calc(var(--caption-limit, 100%) + 16px);
+  white-space: nowrap;
+  overflow-x: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+}
+
+.bot-card__caption:is(:hover, :focus-visible) > span[aria-hidden] {
+  display: block;
+}
+
+.bot-card__caption:hover > span[aria-hidden] {
+  padding: 6px 12px;
+  margin: -6px -12px;
+  max-width: calc(var(--caption-limit, 100%) + 24px);
 }
 
 .bot-stat {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0;
-  padding: 12px 16px;
+  padding: 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg);
@@ -468,19 +538,13 @@
   font-size: 20px;
 }
 
+.bot-card__actions--secondary {
+  justify-content: flex-end;
+}
+
 .bot-card__main-action {
   flex: 1 1 120px;
   text-align: center;
-}
-
-/* 복사 결과가 없을 때 카드 아래가 비어 보이지 않게 */
-.bot-card--summary .bot-copy-result {
-  min-height: 0;
-  padding-left: 0;
-}
-
-.bot-card--summary .bot-copy-result:empty {
-  margin-top: -16px;
 }
 
 /* C01 제작 진행 중 안내: 주황 강조 (색은 index.css의 accent 토큰을 바탕색과 섞어 연하게) */
@@ -502,4 +566,151 @@
   border-radius: var(--radius-sm);
   background: var(--color-accent);
   color: var(--color-surface);
+}
+
+.c01__create {
+  align-self: flex-end;
+}
+
+/* C07·C08·C09·C15 공통 관리 화면 */
+.c07 .bot-page__header--row {
+  flex: 1 1 16rem;
+}
+
+.c07 .bot-tabs {
+  gap: 0 12px;
+  margin-bottom: 20px;
+}
+
+.c07 .bot-tabs__link--active,
+.c07 .bot-tabs__link:hover {
+  border-bottom-color: var(--color-primary-strong);
+  color: var(--color-primary-strong);
+}
+
+.c07 .bot-card,
+.c07 .screen-card {
+  min-width: 0;
+  padding: 20px 24px;
+  margin: 0 0 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.c07 .button--primary,
+.c07 .bot-form label {
+  font-weight: 600;
+}
+
+.c07 .button:not(.button--primary, .bot-button--danger):enabled:hover,
+.c07 a.button:not(.button--primary):hover {
+  border-color: var(--color-primary-strong);
+  color: var(--color-primary-strong);
+}
+
+.c07 .bot-overview {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+}
+
+.c07 .bot-overview .bot-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+}
+
+.bot-overview__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bot-overview__status h2 {
+  margin: 0;
+}
+
+.c07 .bot-overview .bot-muted {
+  font-style: italic;
+  margin-bottom: 16px;
+}
+
+.c07 .bot-overview :is(.bot-activation, .bot-card > .button) {
+  margin-top: auto;
+  align-self: flex-end;
+}
+
+.c07 .bot-card > p:has(.bot-install-copy) {
+  text-align: right;
+}
+
+.c07 .bot-settings {
+  max-width: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+.c07 .bot-settings > :not(.bot-settings__field),
+.c07 .bot-settings__field:has(textarea) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.c07 .bot-settings__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.c07 .bot-form :is(input[type='text'], input[type='url'], textarea) {
+  padding: 8px 12px;
+  min-width: 0;
+}
+
+.c07 .bot-token-panel > .screen-card {
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  .c07 .bot-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .c07 .bot-tabs {
+    gap: 0;
+  }
+
+  .c07 .bot-tabs__link {
+    padding-inline: 8px;
+  }
+
+  .c07 .bot-card,
+  .c07 .screen-card {
+    padding: 16px;
+  }
+}
+
+.bot-page .bot-token-panel {
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bot-token-panel > .screen-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bot-token-panel > .screen-status .button {
+  flex: none;
+}
+
+.bot-token-panel .screen-table th {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.bot-token-panel .screen__actions {
+  justify-content: flex-end;
 }

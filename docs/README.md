@@ -4,6 +4,7 @@
 > 이슈 본문에 링크를 넣을 때는 앞에 `https://github.com/Sonice-lab/mybot-studio/blob/dev/docs/` 를 붙입니다.
 > 이슈·브랜치·커밋·PR 규칙은 [git-workflow.md](git-workflow.md)를 봅니다.
 > 2026-12-14: dev 코드·설정 대조와 팀 제안으로 문서 내용을 갱신했습니다. 문서 파일 이름에서 `_V숫자`를 없애고 `api.md`처럼 원래 이름만 쓰며, 문서 버전은 각자 로컬 환경에서만 표시합니다. 개정 목록은 [5장](#5-문서-버전-현황-2026-12-14)을 봅니다.
+> 2026-12-27: dev 최신 코드(2026-12-25 저녁)와 통합 테스트(1~3차)·위젯 테스트 결과, 이슈 #281 반영 요청으로 문서를 다시 갱신했습니다. 제목과 ID는 그대로이며, 제목에 남은 옛 날짜는 링크를 지키려고 바꾸지 않은 것입니다.
 
 ## 1. 문서 11종 (+ 운영 문서 2종)
 
@@ -14,14 +15,18 @@
 | [business-rules.md](business-rules.md) | 업무 정책, 상태 전이, 시나리오 | `BR-XXX-nn`, `ST-nn`, `SC-nn` |
 | [architecture.md](architecture.md) | 시스템 구성, 모듈 경계, RAG·질문 처리 구조 | — |
 | [detailed-design.md](detailed-design.md) | 클래스·서비스 계약, 잠금 순서, 의사코드 | — |
-| [erd.md](erd.md) | 테이블 35개(게시판 설계 2개 포함) + JWT 부록 `member_auth_sessions` 컬럼·제약 (Flyway V2로 31개 생성, 실제 DDL·엔티티 현황은 부록 B) | 테이블 이름 |
-| [api.md](api.md) | REST·STOMP 경로, 요청·응답, 오류 코드 (3장 구현 열, 부록 B 구현 차이, 부록 C 게시판 설계) | `API-nn-nn` |
+| [erd.md](erd.md) | 테이블 35개(게시판 2개 포함) + JWT 부록 `member_auth_sessions` 컬럼·제약 (Flyway V2·V3로 33개 생성, 실제 DDL·엔티티 현황은 부록 B) | 테이블 이름 |
+| [api.md](api.md) | REST·STOMP 경로, 요청·응답, 오류 코드 (3장 구현 열, 부록 B 구현 차이, 부록 C 게시판) | `API-nn-nn` |
 | [screens.md](screens.md) | 화면 목록·이동·상태별 버튼 | `P/C/O/N/V` + 번호 |
+| [design-guide.md](design-guide.md) | 디자인 철학, 색상·글꼴·형태 기준, 화면을 만들 때 지킬 것 | — |
 | [security-policy.md](security-policy.md) | 역할·권한, 인증, 보안 검증, 미결정 회의 안건 | `SEC-nn` |
 | [conventions.md](conventions.md) | 코드·Git·리뷰·테스트 규칙 | — |
 | [tech-stack.md](tech-stack.md) | 기술 선택과 이유, 실제 버전 | — |
 | [deploy.md](deploy.md) | 배포·롤백·운영 `.env`·체크리스트 (운영 문서) | — |
-| [search-eval-results.md](search-eval-results.md) | 검색 품질 평가 결과·근거 임계값 0.25 (운영 문서, #47·#193·#230) | — |
+| [search-eval-results.md](search-eval-results.md) | 검색 품질 평가 결과·근거 임계값 0.25 ·위젯 본 테스트와 알려진 한계 (운영 문서, #47·#193·#230) | — |
+| [multi-turn-eval-results.md](multi-turn-eval-results.md) | 연속 질문(멀티 턴) 평가 결과 (운영 문서, #81·#364) | — |
+| [portone-v2-validation-results.md](portone-v2-validation-results.md) | 포트원 V2 수동 승인·부분 취소·멱등성 검증 기록 (운영 문서, #13) | — |
+| [integration-test-1-results.md](integration-test-1-results.md) · [2차](integration-test-2-results.md) · [3차](integration-test-3-results.md) | 배포 서버 통합 테스트 결과 — v0.1.3, v0.1.8, v0.1.9 (운영 문서) | — |
 
 ## 2. ID를 보면 어디로 가나
 
@@ -176,7 +181,7 @@
 |---|---|
 | 기능 | [F-BRD-001](functional-spec.md#f-brd-001-공지-목록상세-조회-p0) · [F-BRD-002](functional-spec.md#f-brd-002-공지-작성수정삭제-p0) · [F-BRD-003](functional-spec.md#f-brd-003-댓글-작성삭제-p0) · [F-BRD-004](functional-spec.md#f-brd-004-글별-댓글-허용-설정-p0) · [F-BRD-005](functional-spec.md#f-brd-005-이벤트-게시글-p2) |
 | 업무 규칙 | [2.17 게시판](business-rules.md#217-게시판) |
-| 테이블 | [`board_posts`·`board_comments` (설계)](erd.md#435-게시판-설계) |
+| 테이블 | [`board_posts`·`board_comments` ](erd.md#435-게시판-설계) |
 | API 장 | [부록 C. 게시판 API 설계](api.md#부록-c-게시판-api-설계-2026-12-15) |
 | API | [API-10-01](api.md#api-10-01--get-boardposts) · [API-10-02](api.md#api-10-02--get-boardpostspostid) · [API-10-03](api.md#api-10-03--post-adminboardposts) · [API-10-04](api.md#api-10-04--put-adminboardpostspostid) · [API-10-05](api.md#api-10-05--delete-adminboardpostspostid) · [API-10-06](api.md#api-10-06--get-boardpostspostidcomments) · [API-10-07](api.md#api-10-07--post-boardpostspostidcomments) · [API-10-08](api.md#api-10-08--delete-boardcommentscommentid) |
 | 상세설계 | [부록 C. 게시판 설계](detailed-design.md#부록-c-게시판-설계-2026-12-15) |
@@ -195,14 +200,47 @@
 | 공통 요청·응답 계약 | [2. 공통 요청·응답 계약](api.md#2-공통-요청응답-계약) |
 | 테스트 추적 | [17. 테스트 및 기능 추적](detailed-design.md#17-테스트-및-기능-추적) |
 | 검색 품질 평가 결과 (#47) | [search-eval-results.md](search-eval-results.md) |
+| 연속 질문 평가 결과 (#81) | [multi-turn-eval-results.md](multi-turn-eval-results.md) |
+| 포트원 검증 기록 (#13) | [portone-v2-validation-results.md](portone-v2-validation-results.md) |
+| 통합 테스트 결과 | [1차](integration-test-1-results.md) · [2차](integration-test-2-results.md) · [3차](integration-test-3-results.md) |
+| 통합 테스트 요약·P1 이슈 구현 상태 | [PRD 5장](prd.md#5-완료-기준) · [PRD 6장](prd.md#6-개발-범위-및-우선순위) |
+| 규칙과 현재 구현이 다른 곳 | [업무 규칙 6장](business-rules.md#6-미확정-사항) |
+| 배포 이력·서버 점검 결과 | [배포 가이드 5장](deploy.md#5-배포-흐름-태그) · [7장](deploy.md#7-확인-체크리스트-23-테스트-항목) |
 | 기능·화면·규칙 추적 | [16. 기능·화면·업무 규칙 추적](api.md#16-기능화면업무-규칙-추적) |
 | JWT 결정 사항 (C-12) | [보안 부록](security-policy.md#부록-jwt-인증-적용-기준) · [API 부록](api.md#부록-jwt-인증-api-계약) · [ERD 부록](erd.md#부록-jwt-인증-데이터-계약) · [상세설계 부록](detailed-design.md#부록-jwt방문자-질문충전-가격-처리) |
 | JWT 회의 안건 결과 (결정은 위 부록) | [보안 14. 팀 회의 후 결정할 사항](security-policy.md#14-팀-회의-후-결정할-사항-jwt-안건-16-결정-완료) |
-| 구현 현황 한눈에 보기 (2026-12-14) | [아키텍처 14장](architecture.md#14-구현-현황-2026-12-14-dev-기준) · [API 3장 구현 열](api.md#3-전체-api-목록) · [상세설계 부록 B](detailed-design.md#부록-b-구현-클래스-현황-2026-12-14-dev-기준) · [ERD 부록 B](erd.md#부록-b-실제-ddl-및-엔티티-구현-현황-2026-12-14-dev-기준) · [보안 부록 1차 구현 현황](security-policy.md#1차-구현-현황-2026-12-14-dev-10) |
+| 구현 현황 한눈에 보기 (2026-12-27 갱신) | [아키텍처 14장](architecture.md#14-구현-현황-2026-12-14-dev-기준) · [API 3장 구현 열](api.md#3-전체-api-목록) · [상세설계 부록 B](detailed-design.md#부록-b-구현-클래스-현황-2026-12-14-dev-기준) · [ERD 부록 B](erd.md#부록-b-실제-ddl-및-엔티티-구현-현황-2026-12-14-dev-기준) · [보안 부록 1차 구현 현황](security-policy.md#1차-구현-현황-2026-12-14-dev-10) |
 
 ## 5. 문서 버전 현황 (2026-12-14)
 
 규칙: 파일 이름에는 버전을 붙이지 않습니다(`api.md`, `prd.md` 등). 문서를 고쳐도 이름은 그대로 두고 내용만 갱신하므로 이슈·PR·문서 안의 링크를 고칠 필요가 없습니다. 아래 "개정 번호"는 이번 갱신 후의 내용 기준이며 파일 이름과는 무관합니다(이전 내용은 Git 이력에서 확인).
+
+**2026-12-27 개정** (dev 2026-12-25 저녁 코드 대조)
+
+| 문서 | 파일 | 개정 번호 | 이번 개정 내용 |
+|---|---|---|---|
+| PRD | `prd.md` | V4 | 통합 테스트 요약, P1 이슈 구현 상태 표, 9장 C-02·C-05~C-10·C-12, 가격 산정 실험 계획 |
+| 아키텍처 | `architecture.md` | V3 | PortOne 실제 연동, 회전·폐기, 검색 한계, 14장 구현 현황 전체 |
+| 상세설계 | `detailed-design.md` | V3 | 장별 구현 메모(견적·결제·질문·환불·탈퇴), #281 결제 신호, 14장 스케줄러, 15장 화면 표, 부록 B·C |
+| ERD | `erd.md` | V3 | Flyway V3, #281 업무 이력 키·대상 식별자, 엔티티 33개 매핑, 코드값 |
+| API | `api.md` | V3 | 3장 구현 열, #281 `allowedActions`·업무 이력, 오류 코드, 알림 16종, 부록 B 전체 |
+| 보안 정책 | `security-policy.md` | V3 | 회전·폐기·탈퇴 구현, 웹훅 서명, 12장 배포 서버 확인 항목, 부록 구현 현황 |
+| 개발 컨벤션 | `conventions.md` | V3 | 폴더 구조, 빈 엔티티 해소, 빌드 명령 |
+| 기술 스택 | `tech-stack.md` | V3 | 포트원 SDK·키, 위젯 빌드, 테스트 수, 결정 14·15 |
+| 배포 가이드 | `deploy.md` | V2 | 결제 키 4개, 배포 이력(v0.1.9까지), 서버 점검 결과 |
+| 기능명세 | `functional-spec.md` | V3 | 기능별 구현 상태 메모, F-OPS-008 새 개선 후보 |
+| 업무 규칙 | `business-rules.md` | V2 | 게시판 확정값, "규칙과 현재 구현이 다른 곳" 표 |
+| 화면 설계 | `screens.md` | V2 | 메뉴, 화면별 구현 메모, 통합 테스트에서 찾은 화면 문제 |
+| 검색 평가 | `search-eval-results.md` | — | 7장 위젯 본 테스트와 알려진 한계 추가 |
+| 멀티 턴 평가 | `multi-turn-eval-results.md` | — | 관련 링크 1곳 추가 |
+| 포트원 검증 | `portone-v2-validation-results.md` | — | "예정" 항목의 현재 상태 추가 |
+| 디자인 가이드 | `design-guide.md` | — | 새로 추가 (2026-12-22 팀 회의 공유본을 dev 구현과 대조) |
+| 통합 테스트 결과 | `integration-test-1-results.md` · `integration-test-2-results.md` · `integration-test-3-results.md` | — | 새로 추가 |
+| 문서 목록 | `README.md` | — | 문서 6개 추가, 이 표 추가 |
+
+`git-workflow.md`는 배포 PR 제목 형식만 바꿨습니다(`[릴리스] v버전 dev → main`).
+
+**2026-12-14 개정** (이전 기록)
 
 | 문서 | 파일 | 개정 번호 | 이번 개정 내용 (dev 코드·설정 대조) |
 |---|---|---|---|
@@ -222,4 +260,4 @@
 
 내용 업데이트가 없는 문서(`git-workflow.md`, `search-eval-results.md`)는 링크 이름만 정리했고 본문은 그대로입니다.
 
-문서 안의 연결 링크는 모두 위 파일 이름을 가리킵니다(2026-12-16 점검).
+문서 안의 연결 링크는 모두 위 파일 이름을 가리킵니다(2026-12-16 점검, 2026-12-27 다시 점검).

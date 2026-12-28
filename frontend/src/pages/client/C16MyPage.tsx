@@ -1,4 +1,4 @@
-// C16 회원정보 및 탈퇴 (#70, F-ACC-005·006, API-02-07·08). 탈퇴 신청(API-02-09)은 준비 중
+// C16 회원 정보 및 탈퇴 (#70, F-ACC-005·006, API-02-07·08). 탈퇴 신청(API-02-09)은 준비 중
 // 바뀐 칸만 보냄 → 저장 후 /me 다시 조회 (헤더의 이름도 바로 바뀜)
 // 스타일: 공통 화면 모양(shared/ui/screen.css) + 이 화면의 배치(C16MyPage.css)
 import { useState, type FormEvent } from 'react';
@@ -28,7 +28,7 @@ interface FieldInfo {
 const FIELDS: FieldInfo[] = [
   {
     name: 'email',
-    label: '연락받을 이메일',
+    label: '이메일',
     type: 'email',
     maxLength: 254,
     autoComplete: 'email',
@@ -46,7 +46,7 @@ const FIELDS: FieldInfo[] = [
     type: 'tel',
     maxLength: 32,
     autoComplete: 'tel',
-    hint: '예) 010-1234-5678',
+    hint: '입력 예시: 010-1234-5678 또는 01012345678',
   },
 ];
 
@@ -103,7 +103,7 @@ export function C16MyPage() {
       const next = fromMember(saved);
       setInitial(next);
       setValues(next);
-      setNotice('회원정보를 저장했습니다.');
+      setNotice('회원 정보를 저장했습니다.');
       await reloadMe(); // 헤더의 이름 등 로그인 정보도 새 값으로
     } catch (error) {
       if (!(error instanceof ApiError)) {
@@ -124,10 +124,7 @@ export function C16MyPage() {
   return (
     <section className="screen c16">
       <header className="screen__header">
-        <div>
-          <h1>회원정보</h1>
-          <p className="screen__sub">연락받을 정보를 수정할 수 있습니다.</p>
-        </div>
+        <h1>회원 정보</h1>
       </header>
 
       {notice && (
@@ -153,7 +150,14 @@ export function C16MyPage() {
               key={info.name}
               className={`screen-field c16__field--${info.name}`}
             >
-              <label htmlFor={info.name}>{info.label}</label>
+              <div className="c16__label">
+                <label htmlFor={info.name}>{info.label}</label>
+                {info.hint && (
+                  <small id={hintId} className="screen-note">
+                    {info.hint}
+                  </small>
+                )}
+              </div>
               <input
                 id={info.name}
                 name={info.name}
@@ -171,11 +175,6 @@ export function C16MyPage() {
                 aria-invalid={error ? true : undefined}
                 aria-describedby={describedBy}
               />
-              {info.hint && (
-                <small id={hintId} className="screen-note">
-                  {info.hint}
-                </small>
-              )}
               {error && (
                 <small id={errorId} className="screen-error" role="alert">
                   {error}

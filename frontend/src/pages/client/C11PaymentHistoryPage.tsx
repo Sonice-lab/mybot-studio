@@ -1,3 +1,4 @@
+import { Pagination } from '../../shared/ui/Pagination';
 // C11 결제 및 환불 내역 (F-PAY-003, API-04-07)
 // 환불 신청 버튼은 서버가 준 refundEligible만 따름. 환불 신청 화면(C12)으로 이동만 함
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -8,10 +9,9 @@ import '../../features/payment/paymentHistory.css';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
-import { SubmitButton } from '../../shared/ui/SubmitButton';
 
 export function C11PaymentHistoryPage() {
-  const { state, botNames, more, reload, loadMore } = usePaymentHistory();
+  const { state, botNames, more, reload, pagination } = usePaymentHistory(6);
   const navigate = useNavigate();
   const linkedRefund = useLocation().state as {
     refundId: string;
@@ -31,11 +31,6 @@ export function C11PaymentHistoryPage() {
           새로고침
         </button>
       </header>
-
-      <p className="c11-note" role="note">
-        결제 상세에서 환불 신청 가능 여부와 신청이 어려운 사유를 확인할 수
-        있습니다.
-      </p>
 
       {state.status === 'loading' && (
         <LoadingView message="결제 내역을 불러오는 중입니다…" />
@@ -78,24 +73,14 @@ export function C11PaymentHistoryPage() {
             />
           </div>
 
-          {state.nextCursor !== null && (
-            <div className="c11-more">
-              {more === 'error' && (
-                <p className="c11-more-error" role="alert">
-                  결제 내역을 더 불러오지 못했습니다. 다시 시도해 주세요.
-                </p>
-              )}
-              <SubmitButton
-                type="button"
-                className="button"
-                pending={more === 'loading'}
-                pendingText="불러오는 중…"
-                onClick={() => void loadMore()}
-              >
-                더 보기
-              </SubmitButton>
-            </div>
+        </>
+      )}
+      {pagination && (
+        <>
+          {more === 'error' && (
+            <p role="alert">결제 내역을 불러오지 못했습니다. 다시 시도해 주세요.</p>
           )}
+          <Pagination label="결제 내역 페이지" {...pagination} />
         </>
       )}
     </section>

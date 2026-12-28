@@ -33,3 +33,7 @@
   margin: 0;
   color: #c62828;
 }
+
+#phone-hint {
+  padding-inline-start: 1em;
+}

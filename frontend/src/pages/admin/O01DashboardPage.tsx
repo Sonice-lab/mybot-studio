@@ -71,7 +71,7 @@ export function O01DashboardPage() {
   };
 
   return (
-    <section className="screen">
+    <section className="screen studio-font o01">
       <header className="screen__header">
         <div>
           <h1>운영자 대시보드</h1>
@@ -111,15 +111,22 @@ export function O01DashboardPage() {
             })}
           </ul>
 
-          <section className="screen-card" aria-labelledby="o01-recent">
+          <section className="o01__recent" aria-labelledby="o01-recent">
             <div className="o01__recent-head">
               <h2 id="o01-recent">최근 대기 업무</h2>
-              <Link to={paths.O02}>제작 전체 보기</Link>
+              <div className="o01__recent-actions">
+                <Link className="button" to={paths.O02}>
+                  제작 목록
+                </Link>
+                <Link className="button" to={paths.O08}>
+                  환불 목록
+                </Link>
+              </div>
             </div>
             {state.data.workItems.length === 0 ? (
               <EmptyView message="처리할 대기 업무가 없습니다." />
             ) : (
-              <div className="screen-table-wrap">
+              <div className="screen-card screen-table-wrap">
                 <table className="screen-table o01__table">
                   <thead>
                     <tr>

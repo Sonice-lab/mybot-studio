@@ -3,7 +3,7 @@
          fix/31-게시글 삭제 시 500 오류 수정        (머지된 기능의 버그)
          hotfix/40-배포 서버 로그인 불가 수정       (배포 서버 긴급 버그)
      리뷰 수정 요청은 새 PR 없이 같은 브랜치에 push → 이 PR에 자동 반영
-     합칠 브랜치: f/·fix/ → dev  |  hotfix/ → main  |  배포 dev → main은 팀장만 (제목: release/v0.1-배포) -->
+     합칠 브랜치: f/·fix/ → dev  |  hotfix/ → main  |  배포 dev → main은 팀장만 (제목: [릴리스] v0.1.9 dev → main) -->
 
 ## 관련 이슈
 
