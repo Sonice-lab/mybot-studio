@@ -959,3 +959,9 @@
     flex: 1 1 100%;
   }
 }
+
+/* 안내 챗봇(useSiteWidget)은 이 화면에서만 보임 */
+body:not([data-site-widget]) > iframe[title='챗봇'],
+body:not([data-site-widget]) > button[aria-label^='챗봇'] {
+  display: none !important; /* loader.js의 인라인 스타일보다 우선 */
+}

@@ -10,6 +10,7 @@ import { DEMO_SHOP_URL, PHASES, PRICING } from './introContent';
 import { IntroIcon, type IconName } from './IntroIcon';
 import { IntroIndustryTabs } from './IntroIndustryTabs';
 import { useSectionScroll } from './useSectionScroll';
+import { useSiteWidget } from './useSiteWidget';
 import './P01ServiceIntroPage.css';
 
 // 첫 화면 오른쪽: 고객사 사이트에 위젯이 열린 모습 (장식이라 화면 낭독기는 건너뜀)
@@ -103,6 +104,7 @@ function UpgradeCard({
 
 export function P01ServiceIntroPage() {
   useSectionScroll();
+  useSiteWidget();
   const { status, me } = useAuth();
   // 로그인 상태가 확인된 경우에만 바꿈 (확인 중·오류·차단이면 비로그인과 같이 P02)
   const signedIn = status === 'authenticated' && me !== null;
