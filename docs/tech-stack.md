@@ -4,7 +4,7 @@
 |---|---|
 | 문서 역할 | **어떻게 만드는가** (기술, 구현 방식, 인프라) |
 | 짝 문서 | `docs/prd.md` — **무엇을 만드는가** (기능, 인수 기준, 범위) |
-| 작성일 | 2026-12-01 / 개정 v2 2026-12-14 (dev 코드·설정 대조) / 2026-12-15 검색 인덱스 개선 설계 메모 |
+| 작성일 | 2026-12-01 / 개정 v2 2026-12-14 (dev 코드·설정 대조) / 2026-12-15 검색 인덱스 개선 설계 메모 / 개정 v3 2026-12-27 (dev 최신 구현 대조) |
 | 원칙 | 팀이 배운 스택으로 할 수 있는 부분은 **직접 구현**하고, 외부 라이브러리·서비스는 꼭 필요한 곳에만 씁니다 |
 
 > 기능을 바꿀 때는 `prd.md`를, 기술을 바꿀 때는 이 문서를 먼저 고칩니다. 이 문서의 `AC-n`은 `prd.md`의 인수 기준 번호입니다.
@@ -17,7 +17,7 @@
 
 | 영역 | 기술 |
 |---|---|
-| 프론트엔드 | React 19.3 (Vite 8.4, TypeScript 6.0), React Router 8.5, Recharts 3.11, `@stomp/stompjs` 7.5, Node 26 |
+| 프론트엔드 | React 19.3 (Vite 8.4, TypeScript 6.0), React Router 8.5, Recharts 3.11, `@stomp/stompjs` 7.5, `@portone/browser-sdk` 0.2, Node 26 |
 | 백엔드 | Java 21, Spring Boot 4.1.3, Spring Data JPA, Spring Security (JWT + 구글 OAuth), Gradle 9.9.3 |
 | DB | 로컬 **MySQL 8.4 (Docker)** / 테스트 **MySQL 8.4 (Testcontainers)** / 배포 **RDS MySQL 8.4** |
 | 파일 저장 | **AWS S3** (PDF 원본). DB에는 **S3 키(주소값)만** 저장 |
@@ -84,7 +84,7 @@
 | 인증·권한 | Spring Security + OAuth2 Client(구글) + OAuth2 Resource Server(JWT 검증) | Access HS256 30분 / Refresh 7일. 운영자도 구글 로그인만(issuer+sub 사전 등록) — 비밀번호 로그인·BCrypt는 쓰지 않음 |
 | 검증 | spring-boot-starter-validation | 공통 응답 형식, 전역 예외 처리 |
 | 스키마 관리 | Flyway | FULLTEXT ngram 인덱스는 JPA 어노테이션으로 만들 수 없어 SQL로 관리 |
-| HTTP 클라이언트 | `RestClient` (Spring 기본) + `JdkClientHttpRequestFactory` | AI API(구현: 연결·읽기 30초), 포트원 API(미구현) |
+| HTTP 클라이언트 | `RestClient` (Spring 기본) + `JdkClientHttpRequestFactory` | AI API(구현: 연결·읽기 30초), 포트원 API(구현: 연결 5초·읽기 60초) |
 | 실시간 채팅 | spring-boot-starter-websocket (STOMP) | 제작 문의 채팅 |
 | 운영 | spring-boot-starter-actuator | 헬스체크 |
 | PDF 파싱 | Apache PDFBox 3.0.8 | 텍스트 추출은 직접 구현할 수 없어 라이브러리 사용 |
@@ -104,8 +104,8 @@
 | AI 모델 호출 | 직접 구현 | `LlmClient`·`EmbeddingClient` 인터페이스 + Real(`ClaudeLlmClient`·`VoyageEmbeddingClient`, `prod`)/Fake(`local`·`test`). 임베딩은 문서용 `embedDocuments`·질문용 `embedQuery`로 나눔 (Voyage `input_type`, 1024차원, 요청당 128개·10만 자로 나눠 호출) | AC-8, 16 |
 | 생성 작업 | 전용 `ThreadPoolTaskExecutor` (`@Async` 아님) | 커밋 후 이벤트(`@TransactionalEventListener` AFTER_COMMIT)로 실행기에 맡김, 1분마다 QUEUED 재확인(`@Scheduled`), 서버 재시작 시 멈춘 실행을 "생성 실패"로 변경(`GenerationRecovery`). 생성 2스레드·대기 100, 재테스트 1스레드·대기 20 | AC-11 |
 | 토큰 예약·차감·환불 | JPA 비관적 락 | 지갑 → 충전 건 순서로 락, 외부 호출은 트랜잭션 밖 | AC-21, 23 |
-| 주기 작업 | `@Scheduled` | 예약 회수(1분, 구현), 생성 QUEUED 재확인(1분, 구현), 견적 만료(미구현) | AC-3, 36 |
-| 결제 | 포트원 V2 REST API | 서버 결제 조회 검증, 웹훅 서명(HMAC) 검증, PG 결제 ID 유일 제약. `PaymentGateway` 인터페이스 뒤에 둠 (현재 인터페이스와 `FakePaymentGateway`만, 실제 구현은 #38·#13) | AC-4, 5, 24 |
+| 주기 작업 | `@Scheduled` | 예약 회수(1분, 구현), 생성 QUEUED 재확인(1분, 구현), 견적 만료(1분, 구현), 환불 실행(10초, 구현), 환불 대조(5분, 구현). 결제 미확정 주문 대조는 없음(#75) | AC-3, 36 |
+| 결제 | 포트원 V2 REST API | 서버 결제 조회 검증, 웹훅 서명(HMAC) 검증, PG 결제 ID 유일 제약. `PaymentGateway` 인터페이스 뒤에 둠 (구현: `PortOnePaymentGateway`(`prod`)·`FakePaymentGateway`(`local`·`test`)). 결제창은 프론트 `@portone/browser-sdk` | AC-4, 5, 24 |
 | 사이트 알림 | DB 저장 + 폴링 | 별도 기술 없이 구현. 같은 알림 중복 생성 방지. 메일은 보내지 않음 | AC-2, 27 |
 | 채팅 권한 | `ChannelInterceptor` (`StompAccessInterceptor`) | HTTP·STOMP 모두에서 다른 회사 문의방 차단. 채팅 송신 회원당 분당 20회(`ChatSendRateLimiter`) | AC-28 |
 | 요청 제한 | `ConcurrentHashMap` 1분 고정 창 (`InMemoryWidgetRateLimiter`, 서비스에서 직접 호출 — `HandlerInterceptor` 아님) | 위젯 토큰당 분당 10회, IP당 분당 30회, 질문 500자. **위젯 토큰 발급 요청에도 IP 제한(분당 10회, 구현)** | AC-33 |
@@ -127,8 +127,8 @@
 | 위젯 방문자 식별 | 위젯이 열릴 때 서버가 **짧은 수명의 위젯 토큰** 발급 → 요청 헤더로 전송. iframe은 서드파티 쿠키가 막히므로 쿠키를 쓰지 않음 |
 | 위젯 토큰의 한계 | 토큰은 누구나 새로 받을 수 있어, 토큰당 제한은 새 토큰으로 우회됩니다. **실질적인 방어는 IP 제한**이며, 토큰 발급 요청에도 IP 제한을 겁니다. 외부인이 클라이언트 토큰을 소진시키는 위험은 IP 제한으로 줄이고, 완전히 막지는 못한다는 점을 한계로 기록합니다 |
 | 공개 챗봇 ID | 위젯 조회·질문에만 사용. 관리 API는 로그인(JWT) 필수 (AC-18) |
-| 비밀값 (CI/CD) | GitHub Secrets: `EC2_HOST`, `EC2_SSH_KEY`. GitHub Actions는 `GITHUB_TOKEN`으로 GHCR에 로그인해 이미지를 푸시함. EC2가 로그인 없이 이미지를 받으려면 GHCR 패키지가 공개 상태여야 함 (**공개 설정 확인: 미확인**, 첫 배포 후 패키지 설정에서 확인) |
-| 비밀값 (운영) | EC2의 `.env` (권한 600, 커밋 금지): `ANTHROPIC_API_KEY`·`VOYAGE_API_KEY`, 구글 OAuth 시크릿, `JWT_SECRET`(32바이트 이상, 위젯 토큰 키도 여기서 파생), RDS 비밀번호. 포트원 키는 실제 구현 후 추가 |
+| 비밀값 (CI/CD) | GitHub Secrets: `EC2_HOST`, `EC2_SSH_KEY`. GitHub Actions는 `GITHUB_TOKEN`으로 GHCR에 로그인해 이미지를 푸시함. EC2가 로그인 없이 이미지를 받으려면 GHCR 패키지가 공개 상태여야 함 (공개로 설정함, [배포 가이드](./deploy.md) 4장) |
+| 비밀값 (운영) | EC2의 `.env` (권한 600, 커밋 금지): `ANTHROPIC_API_KEY`·`VOYAGE_API_KEY`, 구글 OAuth 시크릿, `JWT_SECRET`(32바이트 이상, 위젯 토큰 키도 여기서 파생), RDS 비밀번호. 포트원 `PORTONE_STORE_ID`·`PORTONE_API_SECRET`·`PORTONE_WEBHOOK_SECRET`·`PORTONE_CHANNEL_KEY` |
 | 저장소 | `.env.example`(키 이름만) 커밋 |
 | 로그 마스킹 | 비밀번호, 결제 키, 위젯 토큰, JWT·OAuth 토큰을 로그에 남기지 않음 |
 
@@ -291,10 +291,12 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 | 라우팅 | React Router 8.5.3 | 클라이언트·운영자 화면 (`app/router/paths.ts`) |
 | 서버 통신 | `fetch` 기반 `shared/api/apiClient.ts` (axios 미사용) | Bearer·`X-XSRF-TOKEN` 첨부, 401이면 갱신 1회 후 재시도 |
 | 서버 상태 | 직접 구현 (TanStack Query **미도입**) | 알림 30초 폴링 등은 훅으로 구현 |
-| 차트 | Recharts 3.11.3 | 대시보드 일별 사용량 30일, 기간별 합계 |
+| 차트 | Recharts 3.11.3 | 토큰 화면 일별 사용량 30일(구현, `DailyUsageChart`). 기간별 통계 화면은 미구현(#72) |
 | 채팅 | `@stomp/stompjs` 7.5.0 | 제작 문의 채팅 |
+| 결제창 | `@portone/browser-sdk` 0.2.3 | 제작 결제(C06)·토큰 결제(C10). 결제 토큰만 받고 승인은 서버가 함 |
+| 글꼴 | `pretendard`, `@fontsource-variable/plus-jakarta-sans` | 글꼴 파일을 빌드에 포함(외부 CDN 없음) |
 | 위젯 설치 스크립트 | 순수 JavaScript 파일 1개 | iframe만 삽입. 고객 사이트와 충돌을 피하려고 React를 쓰지 않음. 구현: 백엔드 `resources/widget/loader.js`(API-06-11) |
-| 위젯 화면 (iframe 안) | 고정 정적 파일 `/widget-assets/widget-frame.js`·`.css` (HTML은 서버가 만듦) | 위젯 토큰을 메모리에 보관. 프론트 빌드 결과물 위치는 `frontend/dist/widget-assets/` — 화면은 미구현(#50) |
+| 위젯 화면 (iframe 안) | 고정 정적 파일 `/widget-assets/widget-frame.js`·`.css` (HTML은 서버가 만듦) | 위젯 토큰을 메모리에 보관. 소스는 `frontend/src/widget`, `vite.widget.config.ts`로 따로 빌드해 `frontend/dist/widget-assets/`에 만든다(#50) |
 | 코드 형식 | ESLint 10 + Prettier 3 (`.prettierrc`: 2칸, 작은따옴표, 세미콜론) | 프론트 테스트 도구는 아직 없음 |
 | 버전 고정 | `.nvmrc` (Node) | |
 
@@ -306,7 +308,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 |---|---|---|
 | AI 모델 — 답변 | **확정(#12):** Anthropic `claude-haiku-5-5` | 키 `ANTHROPIC_API_KEY`. API 데이터는 학습 미사용·30일 내 삭제. 구현: Messages API, `anthropic-version: 2026-10-21`, `effort: low`, `max_tokens 2048`, 30초 제한·재시도 없음 |
 | AI 모델 — 임베딩 | **확정(#12):** Voyage AI `voyage-4` (Claude는 임베딩 API가 없어 Anthropic 권장 업체 사용) | 키 `VOYAGE_API_KEY`(`.env.example`에 추가됨). 기본값이 학습 사용이라 실제 고객 자료 전 opt-out (데이터 정책은 [PRD 9장](./prd.md#9-미확정-사항-및-기술-검증-항목)) |
-| PG | 포트원 V2 테스트 모드 | 웹훅 수신에 HTTPS 공개 주소 필요 → **첫 주에 도메인·HTTPS 배포를 먼저 열어 둠**. 로컬에서는 Fake 웹훅 호출(테스트 코드·HTTP 파일)로 대신함 |
+| PG | 포트원 V2 테스트 모드 | 웹훅 수신에 HTTPS 공개 주소 필요 → **첫 주에 도메인·HTTPS 배포를 먼저 열어 둠**. 수동 승인·부분 취소·멱등성 검증 완료([결과](./portone-v2-validation-results.md)), 배포 서버에서 테스트 결제·웹훅·환불 확인. 로컬에서는 Fake 웹훅 호출(테스트 코드·HTTP 파일)로 대신함 |
 | 로그인 | 구글 OAuth (Google Cloud 콘솔의 OAuth 클라이언트) | 현재 로컬(`localhost`)·운영(`mybot-studio.duckdns.org`) 리디렉션 주소를 같은 클라이언트에 등록한 상태. **운영용 클라이언트 분리 여부: 미확인** |
 | 도메인·인증서 | **확정(#23):** `mybot-studio.duckdns.org`(DuckDNS 무료) + 테스트 고객사 하위 주소 `shop-a`·`shop-b`·`shop-c` + 가상 운영기관 `agency`, Let's Encrypt(certbot) 인증서 1장에 주소 5개 | PG 웹훅, STOMP(wss), 외부 사이트 위젯에 HTTPS 필요. 예시 페이지는 `infra/web/shops/*` |
 
@@ -325,7 +327,7 @@ FULLTEXT(`MATCH ... AGAINST`)와 비관적 락은 MySQL 동작에 기댑니다. 
 | 파일 저장 | `LocalFileStorage` | CI에서 AWS를 쓰지 않음 |
 | 검색 평가 | JUnit 평가 코드 `knowledge/eval/*` + 결과표 [search-eval-results.md](./search-eval-results.md) | `RUN_SEARCH_EVAL=true`일 때만 실행(실제 API는 `RUN_SEARCH_EVAL_REAL=true` 추가), CI에서는 건너뜀 |
 
-DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `TestcontainersConfiguration`)를 씁니다. 2026-12-14 기준 테스트 Java 파일 148개·`@Test` 703개. Docker가 없으면 테스트가 실패합니다. GitHub Actions 러너에는 Docker가 있어 CI에서 그대로 동작합니다.
+DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `TestcontainersConfiguration`)를 씁니다. 2026-12-27 기준 테스트 Java 파일 229개·`@Test` 1,189개·`@ParameterizedTest` 28개(파일 수를 센 값이며 이번에 직접 실행한 결과는 아님). Docker가 없으면 테스트가 실패합니다. GitHub Actions 러너에는 Docker가 있어 CI에서 그대로 동작합니다.
 
 ---
 
@@ -339,7 +341,7 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 | DB | RDS MySQL 8.4 db.t4g.micro, 단일 AZ (Compose에서 MySQL 컨테이너 제외), 연결은 `sslMode=REQUIRED` |
 | 파일 | S3 (EC2 IAM 역할로 접근) |
 | 이미지 | GitHub Actions에서 JAR·React 정적 파일을 빌드한 뒤 이미지에 복사 (app 이미지 1개, Nginx 이미지 1개), `linux/arm64`·`linux/amd64` 두 가지 |
-| 이미지 저장소 | GHCR (GitHub Container Registry), 태그별 보관. 푸시는 `GITHUB_TOKEN`, EC2 다운로드는 패키지 공개 설정 필요 (공개 여부 미확인) |
+| 이미지 저장소 | GHCR (GitHub Container Registry), 태그별 보관. 푸시는 `GITHUB_TOKEN`, EC2 다운로드는 패키지 공개 설정으로 로그인 없이 받음 |
 | CI | GitHub Actions `ci.yml`: dev·main PR과 push마다 백엔드 `./gradlew build`(테스트 포함, 실패 시 리포트 업로드), 프론트 `npm ci`·`npm run lint`·`npm run build`. 그 밖의 워크플로: `approval-rule`(승인 규칙), `deploy`, `pr-discord-notify`, `daily-log-digest` |
 | CD | **`v*` 태그 푸시:** 이미지 빌드·GHCR 푸시 → SSH로 EC2에서 `docker compose pull && up -d` → `/api/health` 확인. **수동 실행(`workflow_dispatch`):** 빌드·푸시를 건너뛰고, GHCR에 **이미 올라가 있는** 이미지 태그를 배포(롤백·재배포용). 정식 태그는 main 커밋만 배포, 머지 전 시험은 `-rc` 태그 |
 | main 보호 | GitHub Ruleset: PR로만 병합, force push 금지, CI 통과 필수 |
@@ -381,7 +383,7 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 
 ## 11. 기술 결정 기록
 
-1~6은 2026-12-01 피드백 검토, 7~9는 2026-12-02 결정 변경, 10은 2026-12-08 #23 배포 결정, 11은 2026-12-14 구현 대조입니다. 번복된 결정은 지우지 않고 표시합니다.
+1~6은 2026-12-01 피드백 검토, 7~9는 2026-12-02 결정 변경, 10은 2026-12-08 #23 배포 결정, 11은 2026-12-14 구현 대조, 14~15는 2026-12-27 구현 대조입니다. 번복된 결정은 지우지 않고 표시합니다.
 
 | # | 피드백 | 결정 | 보완 |
 |---|---|---|---|
@@ -398,3 +400,5 @@ DB가 필요한 테스트는 모두 Testcontainers MySQL 8.4(공통 설정 `Test
 | 11 | 구현 중 확정된 세팅 (2026-12-14 dev 대조) | **반영.** Spring Boot 4.1.3·Gradle 9.9.3·Node 26 등 버전 고정, JWT 보관·CSRF(#10), 공통 패키지 `global`, Lombok 사용·springdoc 미도입, TanStack Query·axios 미도입, Spotless·pre-commit 미도입(`.editorconfig`+ESLint/Prettier), 리전 시드니, 근거 임계값 0.35(#193) | §1, §3, §6, §9. 바뀐 결정이 생기면 이 표에 행을 추가 |
 | 12 | 검색 인덱스 개선 (2026-12-15, P2 설계) | **설계.** 새 기술을 들이지 않고 지금 구성(MySQL FULLTEXT ngram + 직접 구현 하이브리드)에서 개선한다. 개선 전후는 `SearchEvalTest`로 비교한다. Elasticsearch 등은 도입하지 않는다 | §4 검색, [F-OPS-008](./functional-spec.md#f-ops-008-검색-인덱스-개선-p2) |
 | 13 | 근거 임계값 조정 (2026-12-17, #230) | **변경.** dense 최고 코사인 0.35 → 0.25. 오타·일상어 질문이 정답 근거를 찾고도 막혔다 | §3, [검색 평가 결과](./search-eval-results.md) 6장 |
+| 14 | 포트원 연동 방식 (#13·#38, 2026-12-27 대조) | **반영.** 결제창은 브라우저 SDK, 승인은 서버가 하는 수동 승인. 실제 구현은 `prod`에서 포트원 키가 있을 때만 생성, 그 밖에는 Fake. 환불 실행·대조는 `@Scheduled`(10초·5분) | §3.1, §3.2, [검증 결과](./portone-v2-validation-results.md) |
+| 15 | 검색 순위 결합의 한계 (2026-12-22 확인) | **보류.** 의미 검색 1등이 밀리는 문제를 찾았고 개선 후보 3개를 정리했다. 시연 뒤 평가를 다시 돌리고 정한다 | [검색 평가 결과](./search-eval-results.md) 7장 |

@@ -2,10 +2,10 @@
 
 | 항목 | 내용 |
 |---|---|
-| 버전 | v2.1 (2026-12-15, 게시판 설계 추가) / v2 (2026-12-14, dev 구현 대조) |
-| 작성일 | 2026-12-02 (v0.9) / 개정 2026-12-14 |
-| 구현 기준 | `backend/src/main/resources/db/migration/V2__p0_schema.sql` (#22) — 31개 테이블 생성 완료 |
-| 추가 설계 | 게시판 `board_posts`·`board_comments` 2개 (4.35, 2026-12-15). 아직 마이그레이션 없음 — 구현 때 새 Flyway 버전으로 만들고 V2는 고치지 않는다 |
+| 버전 | v3 (2026-12-27, dev 최신 구현 대조) / v2.1 (2026-12-15, 게시판 설계 추가) / v2 (2026-12-14, dev 구현 대조) |
+| 작성일 | 2026-12-02 (v0.9) / 개정 2026-12-14, 2026-12-27 |
+| 구현 기준 | `backend/src/main/resources/db/migration/V2__p0_schema.sql`(#22) 31개 + `V3__board.sql`(#226) 2개 = 33개 테이블 생성 완료 |
+| 추가 설계 | 게시판 `board_posts`·`board_comments` 2개 (4.35, 2026-12-15 설계) — V3으로 구현 완료 |
 | 기준 | prd_고정.md 및 순차 개정 문서 |
 | DB | MySQL 8.4 / Flyway, 로컬 Docker MySQL 8.4 / CI Testcontainers / 운영 RDS |
 
@@ -672,7 +672,7 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 | `to_status` | VARCHAR(32) | Y | — | to status |
 | `reason` | TEXT | Y | — | 업무 판단 사유 |
 | `event_key` | VARCHAR(160) | N | — | 이벤트 중복 방지 키 |
-| `detail` | JSON | Y | — | 업무 이벤트 세부 정보 |
+| `detail` | JSON | Y | — | 이벤트별 대상 식별자 및 업무 이벤트 세부 정보. 공개 API에서는 허용된 개별 필드만 제공 |
 
 제약·인덱스: UK(event_key); IX(job_id,id); 업무 카드 이력, 비밀·방문자 원문 제외
 
@@ -684,9 +684,41 @@ last_activity_at은 방 생성 시 created_at, 메시지 저장 트랜잭션에�
 | `SUBMISSION_RECEIVED` | 고객의 자료 제출 또는 재제출 성공 | #34 |
 | `REVISION_REQUESTED` | 운영자의 자료 보완 요청 성공 | #34 |
 | `JOB_CANCELED` | 결제 전 신청 취소 성공 | #34 |
-| `QUOTE_REGISTERED` | 검토한 제출본에 대한 견적 등록 성공 | #37 (미구현, 조회 목록에만 포함) |
+| `QUOTE_REGISTERED` | 검토한 제출본에 대한 견적 등록 성공 | #37 |
+| `QUOTE_AGREED` | 고객의 견적 동의 성공 | #37 |
+| `QUOTE_EXPIRED` | 견적 만료 상태 반영 성공 | #37 |
+| `PAYMENT_CONFIRMED` | 제작 결제 확정 성공 | #38 |
+| `JOB_IMPOSSIBLE` | 운영자의 제작 불가 판정 성공 (판정 회차마다) | #80 |
+| `JOB_IMPOSSIBLE_WITHDRAWN` | 제작 불가 판정 철회 성공 (판정 회차마다) | #80 |
 
-> 구현 현황(2026-12-14 dev): 위 5종 중 `QUOTE_REGISTERED`를 뺀 4종을 `WorkEvent` 정적 생성 메서드가 기록한다. 이 밖에 제작 신청 때 `JOB_APPLIED`(event_key `job-applied:{jobId}`)를 기록하지만 업무 카드 조회 대상(`WorkEventQueryService.CARD_EVENT_TYPES`)에는 넣지 않는다. 현재 event_key 형식: `SUBMISSION_REQUESTED:job:{jobId}`, `SUBMISSION_RECEIVED:submission:{submissionId}…`, `REVISION_REQUESTED:submission:{submissionId}…`, `JOB_CANCELED:job:{jobId}`.
+> 구현 현황(#281·#80, 2026-12-27 대조): 위 10종은 `WorkEvent` 정적 생성 메서드에서 기록하고 `WorkEventQueryService.CARD_EVENT_TYPES`에서 공개 조회 대상으로 관리한다. `JOB_APPLIED`와 `JOB_COMPLETED`는 내부 업무 이력으로 저장하며 현재 업무 카드 공개 조회 범위에 포함하지 않는다.
+
+#### 이벤트별 키 및 대상 식별자 저장 규칙
+
+| `type` | `event_key` 형식 | `detail` 대상 식별자 |
+|---|---|---|
+| `SUBMISSION_REQUESTED` | `SUBMISSION_REQUESTED:job:{jobId}` | 없음 |
+| `SUBMISSION_RECEIVED` | `SUBMISSION_RECEIVED:submission:{submissionId}` | `submissionId` |
+| `REVISION_REQUESTED` | `REVISION_REQUESTED:submission:{submissionId}` | `submissionId` |
+| `JOB_CANCELED` | `JOB_CANCELED:job:{jobId}` | 없음 |
+| `QUOTE_REGISTERED` | `QUOTE_REGISTERED:quote:{quoteId}` | `quoteId` |
+| `QUOTE_AGREED` | `QUOTE_AGREED:quote:{quoteId}` | `quoteId` |
+| `QUOTE_EXPIRED` | `QUOTE_EXPIRED:quote:{quoteId}` | `quoteId` |
+| `PAYMENT_CONFIRMED` | `PAYMENT_CONFIRMED:payment:{paymentId}` | `paymentId` |
+| `JOB_IMPOSSIBLE` | `JOB_IMPOSSIBLE:job:{jobId}:round:{회차}` | 없음 |
+| `JOB_IMPOSSIBLE_WITHDRAWN` | `JOB_IMPOSSIBLE_WITHDRAWN:job:{jobId}:round:{회차}` | 없음 |
+| `JOB_APPLIED` (내부) | `job-applied:{jobId}` | 없음 |
+| `JOB_COMPLETED` (내부) | `JOB_COMPLETED:job:{jobId}` | 승인한 지식 버전·테스트 ID와 시각 |
+
+- `event_key` 유일 제약으로 동일 이벤트의 중복 저장을 방지한다. 별개의 재제출은 서로 다른 제출본 ID로 구분한다.
+- 신규 이력의 대상 식별자는 기존 `detail` JSON 컬럼에 문자열로 저장한다. 대상 식별자가 없는 이벤트는 기존 nullable 규칙을 적용한다.
+- 이전 이력은 `event_key`에서 대상 식별자를 확인하여 조회할 수 있다.
+- 제출본과 견적은 각각의 `job_id`로 소속 제작 작업을 검증한다.
+- 결제는 `payments.order_id → payment_orders.quote_id → quotes.job_id` 관계를 통해 소속 제작 작업을 검증한다.
+- 이벤트 발생 당시의 대상을 보존한다.
+- 내부 `event_key` 및 `detail` 전체 값의 API 공개 범위는 API-08-04 응답 계약을 따른다.
+- 신규 테이블, 컬럼, 외래 키 및 인덱스 추가 없이 기존 스키마를 사용한다.
+
 
 - 업무 상태 변경과 이력 저장은 동일 트랜잭션에서 처리합니다.
 - 제출과 재제출은 `SUBMISSION_RECEIVED`로 기록하고, 제출본 버전은 `submissions`에서 관리합니다.
@@ -765,7 +797,7 @@ erDiagram
 
 **관련 문서** · [기능명세서 · 2.15 게시판](./functional-spec.md#215-게시판) · [업무 규칙 · 2.17 게시판](./business-rules.md#217-게시판) · [API 명세서 · 부록 C. 게시판 API](./api.md#부록-c-게시판-api-설계-2026-12-15) · [화면설계서](./screens.md) C18·O16·O17
 
-> 2026-12-15 추가 설계(구현 전). 공지는 P0, 이벤트는 P2이다. 아래 컬럼은 구현 때 새 Flyway 버전으로 만들며 V2 파일은 고치지 않는다.
+> 2026-12-15 추가 설계 → **구현 완료(#226, `V3__board.sql`, 2026-12-27 대조).** 공지는 P0, 이벤트는 P2(분류 값만 있고 기능은 없음)이다. 컬럼명·자료형·NULL은 아래 표와 같다.
 
 #### `board_posts` — BRD
 
@@ -782,7 +814,7 @@ erDiagram
 | `author_id` | BIGINT | N | FK members | 작성 운영자 |
 | `deleted_at` | DATETIME(6) | Y | — | 삭제(소프트) 시각 |
 
-제약·인덱스: CHECK(category IN ('NOTICE','EVENT')); CHECK(status IN ('PUBLISHED','DELETED')); IX(category,status,id) — 목록 `WHERE category=? AND status='PUBLISHED' AND id<? ORDER BY id DESC`; IX(author_id)
+제약·인덱스: `ix_board_posts_category_status_id`(category,status,id) — 목록 `WHERE category=? AND status='PUBLISHED' ORDER BY id DESC` 번호 페이지(10건); `ix_board_posts_author_id`(author_id). 설계에 있던 `category`·`status` CHECK 제약은 V2 공통 규칙(상태·분류는 Java Enum으로 검사)에 맞춰 넣지 않았다
 
 #### `board_comments` — BRD
 
@@ -797,7 +829,7 @@ erDiagram
 | `status` | VARCHAR(20) | N | DEFAULT 'VISIBLE' | `VISIBLE` · `DELETED` |
 | `deleted_at` | DATETIME(6) | Y | — | 삭제(소프트) 시각 |
 
-제약·인덱스: CHECK(status IN ('VISIBLE','DELETED')); IX(post_id,status,id) — 댓글 목록 `WHERE post_id=? AND status='VISIBLE' ORDER BY id`; IX(author_id)
+제약·인덱스: `ix_board_comments_post_id_status_id`(post_id,status,id) — 댓글 목록 `WHERE post_id=? AND status='VISIBLE' ORDER BY id` 커서 페이지(30건); `ix_board_comments_author_id`(author_id). `status` CHECK 제약은 같은 이유로 넣지 않았다
 
 ```mermaid
 erDiagram
@@ -809,7 +841,7 @@ erDiagram
 설계 메모:
 - 회원 행은 삭제하지 않고 상태만 바꾸므로 FK는 기본 RESTRICT를 따른다. 글·댓글은 삭제 대신 상태를 `DELETED`로 바꾼다(소프트 삭제).
 - 댓글 허용 여부(`comments_enabled`)는 P0부터 컬럼에 포함한다. 비허용이어도 기존 댓글은 남고 읽을 수 있다.
-- **P2 이벤트 확장 가능성:** 이벤트 기간(시작·종료), 토큰 보상 종류·수량, 당첨자 기록 등을 위해 `board_posts`에 컬럼을 더하거나 별도 테이블(예: 당첨 기록)을 만들 수 있다. 분류는 VARCHAR라 값 추가에 DDL이 필요 없고 `CHECK` 제약만 바꾼다. 토큰 지급은 토큰 모듈의 지급 계약을 거치며 이 테이블은 토큰 원장을 직접 바꾸지 않는다.
+- **P2 이벤트 확장 가능성:** 이벤트 기간(시작·종료), 토큰 보상 종류·수량, 당첨자 기록 등을 위해 `board_posts`에 컬럼을 더하거나 별도 테이블(예: 당첨 기록)을 만들 수 있다. 분류는 VARCHAR이고 CHECK 제약이 없어 값 추가에 DDL이 필요 없다. 토큰 지급은 토큰 모듈의 지급 계약을 거치며 이 테이블은 토큰 원장을 직접 바꾸지 않는다.
 - 조회 범위·권한은 [보안 정책 2장](./security-policy.md#2-역할-및-접근-권한)을 따른다.
 
 ## 5. 상태 코드 (물리 코드 제안)
@@ -818,7 +850,7 @@ erDiagram
 
 | 대상 | 코드 |
 |---|---|
-| 회원 | PROFILE_REQUIRED, ACTIVE, DISABLED, WITHDRAWAL_REQUESTED (물리 코드 제안), WITHDRAWN |
+| 회원 | PROFILE_REQUIRED, ACTIVE, DISABLED, WITHDRAWAL_REQUESTED, WITHDRAWN |
 | 상담방 | OPEN, CLOSED (일반 문의만 CLOSED) |
 | 제작 | CONSULTING, SUBMISSION_REQUIRED, REVIEWING, REVISION_REQUIRED, QUOTED, QUOTE_EXPIRED, PAID, GENERATING, TESTING, GENERATION_FAILED, TEST_FAILED, INSPECTION, PAID_REVISION_REVIEW, COMPLETED, CANCELED, IMPOSSIBLE, REFUNDING, REFUNDED |
 | 견적 | OFFERED, AGREED, EXPIRED, INVALIDATED, PAID |
@@ -828,15 +860,17 @@ erDiagram
 | 테스트 실행 | QUEUED, RUNNING, SUCCEEDED, FAILED |
 | PG 이벤트 | RECEIVED, PROCESSING, PROCESSED, FAILED |
 | 지식 | BUILDING, READY, FAILED, RETIRED |
-| 챗봇 lifecycle | PROVISIONING, ISSUED, REVOKED |
+| 챗봇 lifecycle | PROVISIONING, ISSUED, REVOKED(최초 환불 완료), WITHDRAWN(회원 탈퇴 완료, #70) |
 | 예약 | RESERVED, CONFIRMED, RETURNED |
 | 환불 신청 | REQUESTED, APPROVED, PROCESSING, UNKNOWN, PARTIAL, FAILED, COMPLETED, REJECTED, CANCELED, WITHDRAWN |
 | 환불 항목/시도 | READY, PROCESSING, UNKNOWN, FAILED, SUCCEEDED |
 | 질문 결과 | ANSWERED, FALLBACK, INSUFFICIENT_TOKEN, ERROR |
-| 게시글 (설계) | PUBLISHED, DELETED (분류 NOTICE, EVENT) |
-| 댓글 (설계) | VISIBLE, DELETED |
+| 게시글 | PUBLISHED, DELETED (분류 NOTICE, EVENT) |
+| 댓글 | VISIBLE, DELETED |
 
 상태 전이는 업무규칙 ST-01~09가 기준. 표시 상태는 조합 계산, 결제 대기와 견적 동의는 견적/주문 상태에서 도출. 토큰 부족은 지갑에서 계산, 수동 비활성과 환불 차단을 별도 유지. 최초 승인 후 교체 진행 상태와 기존 운영 상태는 독립. 미확정 결제는 시간만으로 FAILED/EXPIRED 처리하지 않는다.
+
+> 구현 현황(2026-12-27 대조): 주문의 `UNKNOWN`·`LATE_PAID`·`LATE_REFUNDED`는 코드값만 정해져 있고 현재 코드가 저장하지 않는다. 결과를 모르는 주문은 `PENDING`으로 남는다(지연 결제·자동 대조는 #75).
 
 ## 6. 데이터 무결성 및 제약조건
 
@@ -968,11 +1002,12 @@ MySQL 8.4 기준, 순환 FK는 후속 ALTER.
 |---|---|---|
 | `db/migration/V1__init.sql` | 빈 초기 마이그레이션 | 전체 |
 | `db/migration/V2__p0_schema.sql` | P0 스키마 31개 테이블(#22) + 순환 FK 5개 ALTER | 전체 |
+| `db/migration/V3__board.sql` | 게시판 2개 테이블(`board_posts`·`board_comments`, #226) | 전체 |
 | `db/seed/local/R__local_seed_members.sql` | 개발용 가상 회원 5명·워크스페이스 2개(반복 실행 시드, issuer `local-seed`) | `local` 프로파일만 |
 
 - `application.yml`: `spring.flyway.locations=classpath:db/migration`, `spring.jpa.hibernate.ddl-auto=validate`, `hibernate.jdbc.time_zone=UTC`.
 - `application-local.yml`만 `classpath:db/seed/local`을 추가한다. 운영(`prod`)·테스트에는 시드가 없다.
-- 적용된 마이그레이션은 고치지 않고 `V3__…`부터 새 버전으로 추가한다. P1 테이블(`support_read_states`)·P2(`answer_cache`)·P3(`deletion_tombstones`)는 해당 기능 착수 시 새 버전으로 만든다.
+- 적용된 마이그레이션은 고치지 않고 `V4__…`부터 새 버전으로 추가한다. P1 테이블(`support_read_states`)·P2(`answer_cache`)·P3(`deletion_tombstones`)는 해당 기능 착수 시 새 버전으로 만든다.
 
 ## 11. 기능 추적 및 검증
 
@@ -990,22 +1025,22 @@ MySQL 8.4 기준, 순환 FK는 후속 ALTER.
 | F-REF | refund_requests/items/attempts | AC22,23,44~47 |
 | F-NOT/STAT | notifications, question_outcomes | AC27,29,30,57 |
 | F-CACHE | answer_cache | AC53,61 |
-| F-BRD | board_posts, board_comments (설계) | AC71~76 |
+| F-BRD | board_posts, board_comments | AC71~76 |
 | F-OPS | 전체, deletion_tombstones | AC32,34,35,54,55,68 |
 
-P0 우선: 일반 문의/읽음 P1, 교체·설정 UI P1(기본 설정 스냅샷 테이블 P0), 통계 차트 P1(결과 저장 P0), 캐시 P2. DDL 및 Flyway는 V2(#22)로 작성 완료. 테스트 필수: 동시 최초 응답/인계 경합, 마지막 토큰 동시 예약, 예약 만료/확정, 환불/충전/질문 경합, 중복 웹훅, 부분 환불 실패, 버전 교체 중 질문, 소유권 우회, 복원 후 탈퇴 재삭제. 실제 DB 스키마·잠금·FULLTEXT는 Testcontainers MySQL 8.4 통합 테스트로 일부 검증됨(부록 B.5). PG·Mermaid 렌더링은 미검증. 테이블명·물리 타입·락 순서·상태 코드·tombstone은 작성자 설계 제안이며 팀 승인 필요.
+P0 우선: 일반 문의/읽음 P1, 교체·설정 UI P1(기본 설정 스냅샷 테이블 P0), 통계 차트 P1(결과 저장 P0), 캐시 P2. DDL 및 Flyway는 V2(#22)·V3(#226)으로 작성 완료. 테스트 필수: 동시 최초 응답/인계 경합, 마지막 토큰 동시 예약, 예약 만료/확정, 환불/충전/질문 경합, 중복 웹훅, 부분 환불 실패, 버전 교체 중 질문, 소유권 우회, 복원 후 탈퇴 재삭제. 실제 DB 스키마·잠금·FULLTEXT는 Testcontainers MySQL 8.4 통합 테스트로 일부 검증됨(부록 B.5). PG는 포트원 테스트 채널과 배포 서버의 통합 테스트로 확인했다(실제 결제 채널은 미검증). Mermaid 렌더링은 미검증. 테이블명·물리 타입·락 순서·상태 코드·tombstone은 작성자 설계 제안이며 팀 승인 필요.
 
 
 
 ## 12. 미결정 사항 및 기술 검증
 
-- ~~C-12 JWT 저장·회전·폐기 및 신규 인증 테이블: 보안 회의 대기.~~ → **결정·적용**: 부록 JWT의 `member_auth_sessions`를 V2에서 생성(#10). 1차 구현은 회전 없는 단순 갱신이며 회전·폐기는 P1 #66.
+- ~~C-12 JWT 저장·회전·폐기 및 신규 인증 테이블: 보안 회의 대기.~~ → **결정·적용**: 부록 JWT의 `member_auth_sessions`를 V2에서 생성(#10). 회전·로그아웃 폐기·탈퇴 폐기까지 구현됨(#66·#70). 남은 것은 연결 중인 STOMP 종료(#143).
 - C-13 요청 키 보존, C-14 법적 보존, C-15 캐시 개인정보·경합: 미결정.
-- PG 수동 승인·부분 취소는 미검증. 벡터 모델/차원은 확정(Voyage `voyage-4`, 1024차원, float32 little-endian BLOB — 부록 B.4). CHECK·인덱스는 V2에 적용, 복합 FK는 쓰지 않고 서비스 검증으로 유지.
-- 신규 탈퇴 필드(`withdrawal_requested_at`·`withdrawn_at`·`remaining_token_waiver_at`)와 일반방 슬롯(`general_open_slot`)은 P1 컬럼으로 V2에 이미 생성됨. 기능 구현은 P1.
-- `work_events.event_key`: UK가 있으므로 동일 조작의 재시도는 중복 이력을 만들지 않고 별개의 재제출은 각각 기록할 수 있도록 이벤트별 키 생성과 중복 처리 규칙을 쓰기 구현 시 확정한다. 자료 제출 요청·보완 요청·제출·취소(#34)는 구현됨, 견적(#37)은 미구현.
+- PG 수동 승인·부분 취소·멱등성은 테스트 채널로 검증했다([검증 결과](./portone-v2-validation-results.md)). 벡터 모델/차원은 확정(Voyage `voyage-4`, 1024차원, float32 little-endian BLOB — 부록 B.4). CHECK·인덱스는 V2에 적용, 복합 FK는 쓰지 않고 서비스 검증으로 유지.
+- 신규 탈퇴 필드(`withdrawal_requested_at`·`withdrawn_at`·`remaining_token_waiver_at`)와 일반방 슬롯(`general_open_slot`)은 P1 컬럼으로 V2에 이미 생성됨. 탈퇴는 구현 완료(#70), 일반 문의는 P1로 남음.
+- `work_events.event_key`: #281에서 공개 업무 카드 이력의 이벤트별 키 생성 및 `detail` 대상 식별자 저장 규칙을 확정했고, #80에서 제작 불가 판정·철회 2종을 더해 공개 유형은 10종이다. 기존 UK(event_key)와 이벤트별 대상 ID를 활용하여 동일 이벤트의 중복 저장을 방지하며 별개 재제출은 각각 기록한다. 상세 규칙은 4.31 `work_events`를 참조한다.
 - `work_events` 조회 인덱스: 기존 IX(job_id,id)를 유지한 채 업무 카드 이력의 `created_at DESC, id DESC` 페이지 분할(production_jobs.room_id 조인)을 적용하므로 실제 조회 쿼리의 실행 계획을 확인한다.
-- 충전 주문은 `quote_id`가 NULL이라 `uk_payment_orders_quote_id_pending_slot`로 진행 주문 중복이 막히지 않는다(DDL 주석). 결제 구현(#38) 때 챗봇 잠금 아래 서비스 검사로 막거나 별도 키를 추가한다.
+- 충전 주문은 `quote_id`가 NULL이라 `uk_payment_orders_quote_id_pending_slot`로 진행 주문 중복이 막히지 않는다(DDL 주석). 현재 코드(`TokenPaymentOrderService`)도 막지 않아 같은 챗봇에 결제 전 충전 주문이 여러 개 생길 수 있다. 화면(C10)은 결과를 확인하는 동안 결제 버튼을 끄는 방식으로만 줄인다. 서버에서 막을지는 결정이 남았다(#75와 함께 검토).
 
 ## 13. 변경 이력
 
@@ -1013,6 +1048,8 @@ P0 우선: 일반 문의/읽음 P1, 교체·설정 UI P1(기본 설정 스냅샷
 - v1 (2026-12-08): 4.31 `work_events`에 업무 카드 이력 유형 5종과 저장 규칙 추가, 12장에 `event_key` 규칙·조회 실행 계획 확인 항목 추가. 컬럼·제약 변경 없음(V2__p0_schema.sql과 일치 확인).
 - v2 (2026-12-14): dev 최신 코드 대조. 머리말·1장·3장·6장·10장·11장·12장을 실제 Flyway 적용 상태로 갱신, 부록 B(실제 DDL·엔티티 구현 현황) 추가. 4장 컬럼 표는 V2 DDL과 컬럼명·자료형·NULL이 모두 일치해 변경 없음(차이는 변경 가능한 테이블의 `updated_at`뿐이며 4장 표기 규칙에 이미 포함).
 - v2.1 (2026-12-15): 게시판 설계 추가 — 4.35 `board_posts`·`board_comments`, 2장 관계, 3장 목록, 5장 상태 코드, 11장 기능 추적, 부록 B.1 구분. 공지 P0, 이벤트 P2(테이블 확장 가능). 같은 날 4.17·8장에 검색 인덱스 개선(P2) 메모 추가(새 테이블 없음).
+- #281 (2026-12-19): 4.31 work_events 공개 이벤트, 이벤트별 event_key 및 detail 대상 식별자 저장 규칙 반영. 기존 스키마 유지. (결제 담당 반영 요청, 2026-12-27 반영)
+- v3 (2026-12-27): dev 최신 코드 대조. 머리말, 4.31(공개 유형 10종), 4.35(구현 완료·CHECK 없음·인덱스 이름), 5장(WITHDRAWN, 주문 코드 사용 현황), 10장 V3 행, 11장, 12장, 부록 JWT 회전·폐기, 부록 B 갱신. 기존 테이블의 컬럼 변경은 없음.
 
 ## 부록. JWT 인증 데이터 계약
 
@@ -1029,7 +1066,7 @@ C-12의 토큰 회전·폐기 및 이전 로그인 무효화를 위한 물리 �
 | `expires_at` | DATETIME(6) | N | UTC 절대 만료 시각. `created_at`부터 7일 |
 | `revoked_at` | DATETIME(6) | Y | UTC 폐기 시각. NULL은 폐기 기록 없음 |
 
-회원 행을 먼저 잠그는 순서로 새 로그인·갱신·폐기를 직렬화한다. 새 로그인은 현재 인증 행의 식별자·해시·기간을 교체하고 폐기 시각을 초기화한다. 갱신은 잠금 안에서 현재 해시와 만료·폐기 상태를 재검사하고 해시만 교체한다. 폐기는 현재 인증 식별자가 일치하는 행에만 기록한다. Access Token 원문과 Refresh Token 원문은 DB에 저장하지 않는다. DDL은 V2에서 생성했고(복합 PK 대신 `member_id` PK, `updated_at` 없음), 첫 로그인 동시 요청 경합은 `LoginSessionService`가 회원 행을 먼저 잠가 직렬화한다(#10, `LoginSessionServiceTest`). 1차 구현은 갱신 때 해시를 교체하지 않는 단순 갱신이며, 회전·로그아웃 시 폐기 기록은 P1 #66이다.
+회원 행을 먼저 잠그는 순서로 새 로그인·갱신·폐기를 직렬화한다. 새 로그인은 현재 인증 행의 식별자·해시·기간을 교체하고 폐기 시각을 초기화한다. 갱신은 잠금 안에서 현재 해시와 만료·폐기 상태를 재검사하고 해시만 교체한다. 폐기는 현재 인증 식별자가 일치하는 행에만 기록한다. Access Token 원문과 Refresh Token 원문은 DB에 저장하지 않는다. DDL은 V2에서 생성했고(복합 PK 대신 `member_id` PK, `updated_at` 없음), 첫 로그인 동시 요청 경합은 `LoginSessionService`가 회원 행을 먼저 잠가 직렬화한다(#10, `LoginSessionServiceTest`). 갱신할 때마다 해시를 교체하고(회전), 로그아웃·탈퇴 때 `revoked_at`을 기록한다(#66·#70).
 
 [JWT 적용 기준](./security-policy.md#부록-jwt-인증-적용-기준)
 
@@ -1037,12 +1074,14 @@ C-12의 토큰 회전·폐기 및 이전 로그인 무효화를 위한 물리 �
 
 ## 부록 B. 실제 DDL 및 엔티티 구현 현황 (2026-12-14 dev 기준)
 
-> 대상 코드: `backend/src/main/resources/db/migration/V2__p0_schema.sql`, 모듈별 `entity` 패키지. 본문 4장 표와 다른 점·본문에 없던 구현 규칙만 적는다.
+> **2026-12-27 갱신:** 제목의 날짜는 링크를 지키려고 그대로 두었다. 내용은 dev 최신 코드 기준이다.
+
+> 대상 코드: `backend/src/main/resources/db/migration/V2__p0_schema.sql`·`V3__board.sql`, 모듈별 `entity` 패키지. 본문 4장 표와 다른 점·본문에 없던 구현 규칙만 적는다.
 
 ### B.1 생성된 테이블
 
 - V2가 만든 테이블은 31개다: 본문 4장 33개(게시판 설계 2개 제외) 중 `support_read_states`(P1)·`answer_cache`(P2)·`deletion_tombstones`(P3)를 빼고, JWT 부록의 `member_auth_sessions`를 더했다.
-- 게시판 `board_posts`·`board_comments`(4.35)는 설계 단계라 V2에 없다. 본문 4장은 35개(게시판 2개 포함), 실제 생성은 31개다.
+- 게시판 `board_posts`·`board_comments`(4.35)는 V3이 만들었다(#226). 본문 4장은 35개, 실제 생성은 33개다.
 - 컬럼명·자료형·NULL 허용은 본문 4장과 모두 같다. P1 표시 컬럼(`members.withdrawal_*`, `support_rooms.*_read_seq`·`general_open_slot`)도 이미 생성돼 있다.
 - 테이블 기본 설정: `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`.
 
@@ -1084,11 +1123,11 @@ C-12의 토큰 회전·폐기 및 이전 로그인 무효화를 위한 물리 �
 
 | 상태 | 테이블 (엔티티) |
 |---|---|
-| 매핑 완료 (26개) | members(Member), member_auth_sessions(MemberAuthSession), workspaces(Workspace), notifications(Notification), bots(Bot), bot_settings(BotSetting), bot_origins(BotOrigin), token_wallets·token_lots·token_reservations·token_ledger(Token*), support_rooms·support_messages·support_assignments(Support*), production_jobs(ProductionJob), submissions(Submission), work_events(WorkEvent), test_questions(TestQuestion), knowledge_versions(KnowledgeVersion), chunks(Chunk), generation_runs(GenerationRun), test_runs(TestRun), test_results(TestResult), refund_requests·refund_items·refund_attempts(Refund*) |
-| 빈 클래스 (5개, `@Entity` 없음) | quotes(`application.entity.Quote`), payment_orders(`payment.entity.PaymentOrder`), payments(`Payment`), pg_events(`PgEvent`), question_outcomes(`statistics.entity.QuestionOutcome`) |
+| 매핑 완료 (33개, 전체) | members(Member), member_auth_sessions(MemberAuthSession), workspaces(Workspace), notifications(Notification), bots(Bot), bot_settings(BotSetting), bot_origins(BotOrigin), token_wallets·token_lots·token_reservations·token_ledger(Token*), support_rooms·support_messages·support_assignments(Support*), production_jobs(ProductionJob), submissions(Submission), quotes(Quote), work_events(WorkEvent), test_questions(TestQuestion), knowledge_versions(KnowledgeVersion), chunks(Chunk), generation_runs(GenerationRun), test_runs(TestRun), test_results(TestResult), payment_orders(PaymentOrder), payments(Payment), pg_events(PgEvent), refund_requests·refund_items·refund_attempts(Refund*), question_outcomes(QuestionOutcome), board_posts(BoardPost), board_comments(BoardComment) |
+| 빈 클래스 | 없음 (이전의 quotes·payment_orders·payments·pg_events·question_outcomes 5개도 매핑 완료) |
 
-- 매핑하지 않은 테이블은 다른 모듈이 읽기 전용 SQL로만 읽는다: `ProductionPaymentQueryService`(payment_orders·payments 요약), `ProductionJobQueryRepository`(제작 상세의 견적·주문·환불 상태 요약), `AdminDashboardQueryService`(통계 예외, NamedParameterJdbcTemplate).
-- `ddl-auto: validate`라 빈 클래스에 `@Entity`를 붙일 때는 컬럼 매핑을 DDL과 맞춰야 서버·테스트가 뜬다.
+- 엔티티와 별도로 SQL을 직접 쓰는 곳(JdbcTemplate 계열): `ProductionPaymentQueryService`(주문·결제 요약), `PaymentRefundSupport`(결제 잠금·환불액 반영), `ProductionJobQueryRepository`(제작 상세 요약), `WorkEventQueryService`(업무 이력), `TokenUsageQueryService`(일별 사용량), `AdminDashboardQueryService`(통계 예외).
+- `ddl-auto: validate`라 엔티티 매핑이 DDL과 다르면 서버·테스트가 뜨지 않는다.
 
 ### B.6 상태·유형 코드 실제 값
 
@@ -1099,16 +1138,16 @@ C-12의 토큰 회전·폐기 및 이전 로그인 무효화를 위한 물리 �
 | 제작 작업 유형 `production_jobs.kind` | `INITIAL` (문자열, 교체 `REPLACEMENT`는 P1) |
 | 상담방 유형 | `PRODUCTION`, `GENERAL` (`SupportRoomType`) |
 | 토큰 묶음 | `BASIC`, `PAID` (`TokenLotKind`) |
-| 토큰 원장 | `BASIC_GRANT`, `PURCHASE_GRANT`, `RESERVE`, `CONFIRM`, `RETURN` (`TokenLedgerKind`) |
+| 토큰 원장 | `BASIC_GRANT`, `PURCHASE_GRANT`, `RESERVE`, `CONFIRM`, `RETURN`, `RECOVER`(환불 회수, #67), `FORFEIT`(탈퇴 포기, #70) (`TokenLedgerKind`) |
 | 테스트 질문 | `CUSTOMER`, `OUTSIDE` (`TestQuestionKind`) |
 | 테스트 판정 | `EXPECTED_PAGE_MATCH`, `EXPECTED_PAGE_MISSING`, `INSUFFICIENT_EVIDENCE`, `OUTSIDE_FALLBACK`, `OUTSIDE_NOT_FALLBACK`, `SEARCH_ERROR`, `LLM_ERROR` (`TestReasonCode`) |
 | 환불 유형 | `INITIAL`, `REPLACEMENT`, `GENERAL_TOKEN`, `LATE_PAYMENT` (`RefundKind`) |
-| 업무 이력 | `JOB_APPLIED`, `SUBMISSION_REQUESTED`, `SUBMISSION_RECEIVED`, `REVISION_REQUESTED`, `JOB_CANCELED` (+ 계획 `QUOTE_REGISTERED`) |
-| 알림 유형 | 운영자: `PRODUCTION_REQUESTED`, `SUBMISSION_COMPLETED`, `GENERATION_FAILED`, `AUTO_TEST_FAILED`, `REFUND_REQUESTED` / 고객: `SUBMISSION_REQUESTED`, `REVISION_REQUESTED`, `QUOTE_OFFERED`, `PAYMENT_COMPLETED`, `PRODUCTION_COMPLETED` |
+| 업무 이력 | 공개 10종(4.31 표) + 내부 `JOB_APPLIED`, `JOB_COMPLETED` |
+| 알림 유형 | 운영자: `PRODUCTION_REQUESTED`, `SUBMISSION_COMPLETED`, `GENERATION_FAILED`, `AUTO_TEST_FAILED`(정의만 있고 보내지 않음), `REFUND_REQUESTED`, `PAYMENT_RECEIVED`, `INSPECTION_READY` / 고객: `SUBMISSION_REQUESTED`, `REVISION_REQUESTED`, `QUOTE_OFFERED`, `PAYMENT_COMPLETED`, `PRODUCTION_COMPLETED`, `TOKEN_LOW`, `TOKEN_EMPTY`, `REFUND_RESULT`, `PRODUCTION_IMPOSSIBLE` |
 | 알림 대상 `resource_type` | `PRODUCTION_JOB`, `QUOTE`, `PAYMENT`, `BOT`, `REFUND_REQUEST` |
 | 생성 실패 `generation_runs.error_code` | `NO_EXTRACTABLE_TEXT`, `INVALID_PDF`, `TIMEOUT`, `STORAGE_READ_FAILED`, `SOURCE_NOT_FOUND`, `JOB_NOT_GENERATABLE`, `EMBEDDING_INVALID`, `EMBEDDING_FAILED`, `EMBEDDING_MODEL_MISMATCH`, `INTERRUPTED_BY_RESTART`, `INTERNAL_ERROR` |
 
-주문(`CREATED`…), 견적(`OFFERED`…), PG 이벤트, 질문 결과 코드는 엔티티가 아직 없어(B.5) Java Enum이 없다. 본문 5장 값을 그대로 쓴다.
+견적은 `QuoteStatus` enum, 주문·결제·PG 이벤트 상태는 엔티티의 문자열 값(`CREATED`, `PENDING`, `PAID` 등)으로 쓴다. 값은 본문 5장과 같다.
 
 ### B.7 로컬 시드 (`R__local_seed_members.sql`)
 
