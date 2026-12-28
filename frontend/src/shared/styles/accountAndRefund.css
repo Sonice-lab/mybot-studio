@@ -60,6 +60,22 @@
   background: transparent;
 }
 
+.layout__main:has(> .c10 > .payment-empty) {
+  display: flex;
+  flex-direction: column;
+}
+
+.screen.c10:has(> .payment-empty) {
+  flex: 1;
+  grid-template-rows: auto 1fr;
+}
+
+:is(.c10, .c11-page) > .payment-empty {
+  display: grid;
+  place-items: center;
+  flex: 1;
+}
+
 .screen.o08 {
   gap: 0.65rem;
 }

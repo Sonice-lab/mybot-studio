@@ -475,6 +475,14 @@
   font-weight: 600;
 }
 
+@media (min-width: 1800px) and (min-height: 900px) {
+  .production-guide-stages {
+    /* 7단계에서 각 행이 단계 중심 간격의 약 92%를 차지하도록 한다. */
+    grid-auto-rows: 1fr;
+    row-gap: 1.2%;
+  }
+}
+
 .production-guide-step {
   display: grid;
   place-items: center;

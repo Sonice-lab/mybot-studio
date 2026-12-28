@@ -1,3 +1,4 @@
+import { useAdminPaymentPageSize } from './useAdminPaymentPageSize';
 import { Pagination } from '../../shared/ui/Pagination';
 import { useCursorPages } from '../../shared/hooks/useCursorPages';
 // O08 환불 목록 (#31, F-REF-002, API-07-02)
@@ -59,7 +60,8 @@ export function O08RefundListPage() {
     (cursor?: string) => refundApi.list({ status, kind, cursor }),
     [status, kind],
   );
-  const { state, more, reload, pagination } = useCursorPages(load, 10, toMessage);
+  const pageSize = useAdminPaymentPageSize();
+  const { state, more, reload, pagination } = useCursorPages(load, pageSize, toMessage);
 
   const changeFilter = (name: 'status' | 'kind', value: string) => {
     setSearchParams((prev) => {

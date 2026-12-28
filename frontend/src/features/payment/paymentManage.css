@@ -120,6 +120,12 @@
 .o10-table tbody tr:last-child td {
   border-bottom: 0;
 }
+.o10-table [data-payment-status='REFUNDED'] .o03-badge {
+  background: var(--code-bg);
+  border-color: currentColor;
+  color: var(--text);
+}
+
 .o10-order-number {
   font-weight: 600;
 }
