@@ -15,21 +15,8 @@ export function useSiteWidget() {
       script.async = true;
       document.body.appendChild(script);
     }
-    // 푸터가 화면에 보이는 만큼 챗봇을 위로 올려 겹치지 않게 함
-    const liftAboveFooter = () => {
-      const footer = document.querySelector('.app-footer');
-      const overlap = footer
-        ? Math.max(0, window.innerHeight - footer.getBoundingClientRect().top)
-        : 0;
-      document.body.style.setProperty('--site-widget-lift', `${overlap}px`);
-    };
-    liftAboveFooter();
-    window.addEventListener('scroll', liftAboveFooter, { passive: true });
-    window.addEventListener('resize', liftAboveFooter);
     return () => {
       delete document.body.dataset.siteWidget;
-      window.removeEventListener('scroll', liftAboveFooter);
-      window.removeEventListener('resize', liftAboveFooter);
     };
   }, []);
 }
