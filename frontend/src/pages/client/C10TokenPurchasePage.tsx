@@ -29,6 +29,7 @@ import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
 import '../../shared/ui/screen.css';
+import '../../features/payment/paymentNotice.css';
 import './C10TokenPurchasePage.css';
 
 type PageState =
@@ -40,7 +41,7 @@ type Submit =
   | { status: 'idle' }
   | { status: 'busy' }
   | { status: 'pending'; order: OrderView; checking: boolean; message: string } // 결제는 요청했지만 아직 확인 중 (202)
-  | { status: 'canceled' } // 사용자가 결제창을 닫음
+  | { status: 'canceled' } // 결제창을 닫았거나 결제가 완료되지 않음
   | { status: 'error'; message: string };
 
 // 서버 코드별 안내. 서버 기본 문구가 충전 상황과 안 맞는 것(REFUND_BLOCKED 등)은 화면에서 바꿈
@@ -110,8 +111,6 @@ export function C10TokenPurchasePage() {
   const [botId, setBotId] = useState(searchParams.get('botId') ?? '');
   const [productCode, setProductCode] = useState('');
   const [submit, setSubmit] = useState<Submit>({ status: 'idle' });
-  // 마지막 주문에서 포트원 설정이 없었는지 (주문을 만들어 봐야 알 수 있어 처음에는 false)
-  const [mockMode, setMockMode] = useState(false);
 
   // 챗봇 목록과 상품을 동시에 요청. C09에서 왔으면 그 챗봇을 미리 선택
   useEffect(() => {
@@ -175,7 +174,6 @@ export function C10TokenPurchasePage() {
     setSubmit({ status: 'busy' });
     try {
       const order = await tokenApi.createOrder(botId, productCode);
-      setMockMode(order.pgCheckout === null);
       let paymentToken = `mock-${order.pgPaymentId}`;
       if (order.pgCheckout !== null) {
         const result = await requestPgPayment({
@@ -265,13 +263,11 @@ export function C10TokenPurchasePage() {
         return;
       }
       // 확정 요청이 서버에 닿지 않은 주문은 토큰 없이 확인할 수 없음(400) → 결제되지 않은 상태
-      setSubmit({
-        status: 'error',
-        message:
-          error instanceof ApiError && error.code === 'VALIDATION_FAILED'
-            ? '결제가 완료되지 않았습니다. 다시 결제해 주세요.'
-            : toMessage(error),
-      });
+      if (error instanceof ApiError && error.code === 'VALIDATION_FAILED') {
+        setSubmit({ status: 'canceled' });
+      } else {
+        setSubmit({ status: 'error', message: toMessage(error) });
+      }
     }
   };
 
@@ -312,6 +308,34 @@ export function C10TokenPurchasePage() {
             void charge();
           }}
         >
+          {submit.status === 'canceled' && (
+            <div className="payment-notice payment-notice--status" role="status">
+              {PG_CANCELED_MESSAGE}
+            </div>
+          )}
+          {submit.status === 'error' && (
+            <div className="payment-notice payment-notice--alert" role="alert">
+              {submit.message}
+            </div>
+          )}
+          {submit.status === 'pending' && (
+            <div>
+              <div className="payment-notice payment-notice--status" role="status">
+                {submit.message}
+              </div>
+              <p className="screen__actions">
+                <SubmitButton
+                  type="button"
+                  className="button"
+                  pending={submit.checking}
+                  pendingText="확인 중…"
+                  onClick={() => void recheck(submit.order)}
+                >
+                  결제 결과 다시 확인
+                </SubmitButton>
+              </p>
+            </div>
+          )}
           <div className="screen-field">
             <label htmlFor="c10-bot">충전할 챗봇 선택</label>
             <select
@@ -331,7 +355,7 @@ export function C10TokenPurchasePage() {
                 </option>
               ))}
             </select>
-            <span className="screen-note">
+            <span className="screen-note c10__balance">
               현재 잔액:{' '}
               {balance && balance.botId === botId
                 ? `${balance.available.toLocaleString('ko-KR')}개`
@@ -391,44 +415,9 @@ export function C10TokenPurchasePage() {
               className="button button--primary c10__submit"
               disabled={locked || blocked || !productCode}
             >
-              {submit.status === 'busy'
-                ? '처리 중…'
-                : mockMode
-                  ? '모의 충전'
-                  : selectedProduct
-                    ? `${won(selectedProduct.amount)} 결제하기`
-                    : '결제하기'}
+              {submit.status === 'busy' ? '처리 중…' : '결제하기'}
             </button>
           </p>
-
-          {submit.status === 'pending' && (
-            <>
-              <p className="screen-status" role="status">
-                {submit.message}
-              </p>
-              <p className="screen__actions">
-                <SubmitButton
-                  type="button"
-                  className="button"
-                  pending={submit.checking}
-                  pendingText="확인 중…"
-                  onClick={() => void recheck(submit.order)}
-                >
-                  결제 결과 다시 확인
-                </SubmitButton>
-              </p>
-            </>
-          )}
-          {submit.status === 'canceled' && (
-            <p className="screen-status" role="status">
-              {PG_CANCELED_MESSAGE}
-            </p>
-          )}
-          {submit.status === 'error' && (
-            <p className="screen-alert" role="alert">
-              {submit.message}
-            </p>
-          )}
         </form>
       )}
     </section>

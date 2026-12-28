@@ -2,15 +2,13 @@
 // 설치 코드 복사 + 허용 도메인(origin) 등록·삭제. 챗봇은 등록한 사이트에서만 보임
 // origin 형식 검사는 서버가 함 (scheme/host/port 정확히, 와일드카드 불가 → 400 INVALID_ORIGIN)
 import { useCallback, useState, type FormEvent } from 'react';
-import { generatePath, Link, useParams } from 'react-router';
-import { paths } from '../../app/router/paths';
+import { useLocation, useParams } from 'react-router';
 import { ApiError } from '../../shared/api/ApiError';
 import { useLoad } from '../../shared/hooks/useLoad';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
-import { BotTabs } from '../../features/chatbot/BotTabs';
 import { chatbotApi } from '../../features/chatbot/chatbotApi';
 import { ConfirmAction } from '../../features/chatbot/ConfirmAction';
 import { CopyButton } from '../../features/chatbot/CopyButton';
@@ -32,15 +30,7 @@ export function C08InstallPage() {
   );
 
   return (
-    <section className="bot-page">
-      <p>
-        <Link to={generatePath(paths.C07, { botId })}>← 챗봇 상세</Link>
-      </p>
-      <header className="bot-page__header">
-        <h1>설치 코드 및 도메인</h1>
-      </header>
-      <BotTabs botId={botId} />
-
+    <>
       {state.status === 'loading' && <LoadingView />}
       {state.status === 'error' && (
         <ErrorView message={state.message} onRetry={reload} />
@@ -61,7 +51,7 @@ export function C08InstallPage() {
               <CopyButton
                 text={state.data.installation.scriptCode}
                 label="설치 코드 복사"
-                className="button button--primary"
+                className="button button--primary bot-install-copy"
               />
             </p>
             <p className="bot-muted">
@@ -85,7 +75,7 @@ export function C08InstallPage() {
           </article>
         </>
       )}
-    </section>
+    </>
   );
 }
 
@@ -96,6 +86,12 @@ interface OriginManagerProps {
 }
 
 function OriginManager({ botId, origins, onChanged }: OriginManagerProps) {
+  const { hash } = useLocation();
+  const focusOrigin = useCallback((input: HTMLInputElement | null) => {
+    if (!input || hash !== '#origin-input') return;
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: 'center' });
+  }, [hash]);
   const [value, setValue] = useState('');
   const [adding, setAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -173,6 +169,7 @@ function OriginManager({ botId, origins, onChanged }: OriginManagerProps) {
         <label htmlFor="origin-input">허용할 사이트 주소</label>
         <div className="bot-form__row">
           <input
+            ref={focusOrigin}
             id="origin-input"
             type="text"
             inputMode="url"

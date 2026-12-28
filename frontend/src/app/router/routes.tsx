@@ -22,6 +22,7 @@ import { C03ConsultationListPage } from '../../pages/client/C03ConsultationListP
 import { C04ConsultationRoomPage } from '../../pages/client/C04ConsultationRoomPage';
 import { C05SubmissionPage } from '../../pages/client/C05SubmissionPage';
 import { C06ProductionPaymentPage } from '../../pages/client/C06ProductionPaymentPage';
+import { BotManagementLayout } from '../layouts/BotManagementLayout';
 import { C07BotManagePage } from '../../pages/client/C07BotManagePage';
 import { C15BotSettingsPage } from '../../pages/client/C15BotSettingsPage';
 import { C08InstallPage } from '../../pages/client/C08InstallPage';
@@ -83,13 +84,19 @@ const router = createBrowserRouter([
           { path: paths.C04, element: <C04ConsultationRoomPage /> },
           { path: paths.C05, element: <C05SubmissionPage /> },
           { path: paths.C06, element: <C06ProductionPaymentPage /> },
-          { path: paths.C07, element: <C07BotManagePage /> },
-          { path: paths.C08, element: <C08InstallPage /> },
-          { path: paths.C09, element: <C09TokenPage /> },
+          {
+            path: paths.C07,
+            element: <BotManagementLayout />,
+            children: [
+              { index: true, element: <C07BotManagePage /> },
+              { path: paths.C08, element: <C08InstallPage /> },
+              { path: paths.C09, element: <C09TokenPage /> },
+              { path: paths.C15, element: <C15BotSettingsPage /> },
+            ],
+          },
           { path: paths.C10, element: <C10TokenPurchasePage /> },
           { path: paths.C11, element: <C11PaymentHistoryPage /> },
           { path: paths.C12, element: <C12RefundPage /> },
-          { path: paths.C15, element: <C15BotSettingsPage /> },
           { path: paths.C16, element: <C16MyPage /> },
           { path: paths.C18, element: <C18NoticeListPage /> }, // #227
           { path: paths.C18_DETAIL, element: <C18NoticeDetailPage /> }, // #227

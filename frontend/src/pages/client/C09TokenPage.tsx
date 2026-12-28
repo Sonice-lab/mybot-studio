@@ -3,15 +3,13 @@
 // 챗봇 이름과 챗봇 관리 탭(개요·설치·토큰·표시)을 같이 보여 줌. 충전 직후에는 C10이 넘긴 안내를 표시
 // 스타일: 공통 화면 모양(shared/ui/screen.css) + 챗봇 탭(chatbot.css)
 import { useEffect, useState } from 'react';
-import { generatePath, Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { useBotManagement } from '../../features/chatbot/useBotManagement';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
 import { EmptyView } from '../../shared/ui/EmptyView';
 import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
-import { BotTabs } from '../../features/chatbot/BotTabs';
-import { chatbotApi } from '../../features/chatbot/chatbotApi';
-import { botTitle } from '../../features/chatbot/chatbotFormat';
 import '../../features/chatbot/chatbot.css';
 import { DailyUsageChart } from '../../features/token/DailyUsageChart';
 import {
@@ -28,7 +26,6 @@ type PageState =
   | { status: 'error'; message: string }
   | {
       status: 'ready';
-      botName: string | null;
       wallet: WalletView;
       items: LedgerView[];
       nextCursor: string | null;
@@ -47,7 +44,8 @@ function count(value: number): string {
 }
 
 export function C09TokenPage() {
-  const { botId = '' } = useParams();
+  const { bot } = useBotManagement();
+  const botId = bot.id;
   const location = useLocation();
   // 충전 직후 C10이 넘긴 안내 ("토큰 500개를 충전했습니다.")
   const [notice, setNotice] = useState<string | null>(
@@ -62,16 +60,13 @@ export function C09TokenPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const [wallet, ledger, bot] = await Promise.all([
+        const [wallet, ledger] = await Promise.all([
           tokenApi.getWallet(botId),
           tokenApi.getLedger(botId),
-          // 이름 조회 실패는 토큰 화면을 막지 않음
-          chatbotApi.get(botId).catch(() => null),
         ]);
         if (!cancelled) {
           setState({
             status: 'ready',
-            botName: bot ? botTitle(bot) : null,
             wallet,
             items: ledger.items,
             nextCursor: ledger.nextCursor,
@@ -114,33 +109,7 @@ export function C09TokenPage() {
   };
 
   return (
-    <section className="screen">
-      <p>
-        <Link to={generatePath(paths.C07, { botId })}>← 챗봇 상세</Link>
-      </p>
-      <header className="screen__header">
-        <div>
-          <h1>
-            {state.status === 'ready' && state.botName
-              ? `${state.botName} · 토큰`
-              : '토큰 관리'}
-          </h1>
-        </div>
-        <p className="screen__actions">
-          <Link
-            className="button button--primary"
-            to={`${paths.C10}?botId=${encodeURIComponent(botId)}`}
-          >
-            충전
-          </Link>
-          <Link className="button" to={paths.C11}>
-            결제 내역
-          </Link>
-        </p>
-      </header>
-
-      <BotTabs botId={botId} />
-
+    <div className="screen bot-token-panel">
       {notice && (
         <p className="screen-status" role="status">
           {notice}{' '}
@@ -182,6 +151,16 @@ export function C09TokenPage() {
               정상 답변 1건마다 토큰 1개를 사용합니다. 답변을 준비하는 동안
               1개를 예약해 두고, 답변에 실패하면 돌려받습니다.
             </p>
+            {bot.lifecycle !== 'REVOKED' && (
+              <div className="screen__actions">
+                <Link className="button button--primary" to={`${paths.C10}?botId=${encodeURIComponent(botId)}`}>
+                  충전
+                </Link>
+                <Link className="button" to={paths.C11}>
+                  결제 내역
+                </Link>
+              </div>
+            )}
           </div>
 
           <div className="screen-card">
@@ -238,6 +217,6 @@ export function C09TokenPage() {
           </div>
         </>
       )}
-    </section>
+    </div>
   );
 }

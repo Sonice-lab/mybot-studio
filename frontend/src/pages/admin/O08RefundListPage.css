@@ -1,15 +1,18 @@
 /* O08 환불 목록 배치. 카드·표 모양과 색은 shared/ui/screen.css를 그대로 씀 */
+.o08 .screen-table--wide {
+  min-width: 54rem;
+}
+
+.o08__row .button {
+  text-decoration: none;
+}
+
 .o08__row {
   cursor: pointer;
 }
 
 .o08__row:hover {
-  background: var(--color-bg);
-}
-
-/* 필터 두 개를 나란히, 좁은 화면에서는 위아래로 */
-.o08__filters {
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  background: var(--color-primary-soft);
 }
 
 /* 긴 사유는 칸 안에서 줄을 바꿔 표가 옆으로 밀리지 않게 */

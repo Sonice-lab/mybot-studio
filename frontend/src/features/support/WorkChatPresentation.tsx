@@ -461,7 +461,7 @@ export function CancelJobButton({
               onClick={() => dialog.current?.close()}
               autoFocus
             >
-              돌아가기
+              취소
             </button>
             <button
               type="submit"

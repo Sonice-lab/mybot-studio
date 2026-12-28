@@ -1,6 +1,5 @@
 .bot-page.o07-page {
   inline-size: 100%;
-  max-inline-size: calc(100% - 5.5rem);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -231,10 +230,4 @@
 .o07-page .o07-tab-panel > .bot-card > p:has(> .button--primary) > .button {
   order: 1;
   margin-inline-start: 0;
-}
-
-@media (max-width: 768px) {
-  .bot-page.o07-page {
-    max-inline-size: 100%;
-  }
 }

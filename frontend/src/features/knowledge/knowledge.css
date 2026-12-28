@@ -54,16 +54,25 @@
 
 /* 검수 채팅 */
 .kn-chat {
-  max-height: 360px;
+  box-sizing: border-box;
   margin: 0 0 12px;
   padding: 12px;
-  overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-bg);
 }
 
-.kn-turn {
+.kn-chat:has(> .bot-muted:only-child) {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+}
+
+.kn-chat > .bot-muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.kn-turn:not(:last-child) {
   margin-bottom: 16px;
 }
 
@@ -85,6 +94,10 @@
 
 .kn-a p {
   margin: 8px 0 0;
+}
+
+.kn-a > .kn-sr-only + p {
+  margin-top: 0;
 }
 
 .kn-answer {
@@ -248,4 +261,68 @@
 
 .kn-question-edit-notice {
   font-style: italic;
+}
+
+.kn-inspection-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 8px;
+}
+
+.kn-inspection-input .kn-textarea {
+  box-sizing: border-box;
+  height: 42px;
+  line-height: 24px;
+  min-width: 0;
+}
+
+.kn-inspection-input > p {
+  grid-column: 1;
+  margin: 0;
+  text-align: right;
+}
+
+.kn-approve > .bot-error {
+  text-align: right;
+  margin: 0 0 8px;
+}
+
+.kn-approve-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.kn-approve-actions > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kn-approve-actions > .button,
+.kn-approve .o05-confirm-dialog .button--primary {
+  background: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+
+.kn-inspection-input > .button.button--primary {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: 600;
+}
+
+.kn-inspection-input > .button.button--primary:disabled {
+  opacity: 1;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.kn-inspection-input > .button.button--primary:enabled:hover {
+  border-color: var(--color-primary-strong);
 }

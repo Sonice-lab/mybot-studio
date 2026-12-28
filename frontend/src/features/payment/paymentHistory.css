@@ -5,8 +5,7 @@
   max-inline-size: 72rem;
   min-inline-size: 0;
   align-self: flex-start;
-  gap: 1rem;
-  font-family: 'Pretendard Variable', Pretendard, var(--font-sans);
+  gap: 0.65rem;
 }
 
 .c11-header {
