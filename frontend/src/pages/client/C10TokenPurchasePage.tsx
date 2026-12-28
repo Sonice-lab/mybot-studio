@@ -298,7 +298,9 @@ export function C10TokenPurchasePage() {
         <ErrorView message={state.message} onRetry={retry} />
       )}
       {state.status === 'ready' && state.bots.length === 0 && (
-        <EmptyView message="충전할 수 있는 챗봇이 없습니다. 챗봇이 발급된 뒤 충전할 수 있습니다." />
+        <div className="payment-empty">
+          <EmptyView message="충전할 수 있는 챗봇이 없습니다. 챗봇이 발급된 뒤 충전할 수 있습니다." />
+        </div>
       )}
       {state.status === 'ready' && state.bots.length > 0 && (
         <form

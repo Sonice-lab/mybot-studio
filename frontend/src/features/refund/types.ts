@@ -54,6 +54,7 @@ export interface RefundPage {
 
 // GET /payments/{id} (#39 PaymentView)에서 환불 신청 폼이 쓰는 값만
 export interface RefundTargetPayment {
+  refundRequestId: string | null;
   id: string;
   kind: 'PRODUCTION' | 'TOKEN';
   productName: string;
