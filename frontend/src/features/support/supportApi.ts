@@ -117,7 +117,7 @@ export async function listRooms(options: {
   unassigned?: boolean;
   operatorId?: string;
   customerPreview?: boolean;
-}): Promise<RoomPage> {
+}) {
   const query = new URLSearchParams({ type: 'PRODUCTION' });
   if (options.status) query.set('status', options.status);
   query.set('limit', '100');
@@ -200,6 +200,7 @@ export async function listRooms(options: {
   }
   return {
     items: pageItems,
+    totalPages: Math.max(1, Math.ceil(items.length / limit)),
     nextCursor: hasMore ? `activity:${end}` : null,
     hasMore,
   };

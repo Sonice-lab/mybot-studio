@@ -135,9 +135,3 @@
   text-align: center;
   color: var(--color-text-muted);
 }
-
-@media (min-width: 769px) {
-  .layout__main > .o10-page {
-    max-inline-size: calc(100% - 5.5rem);
-  }
-}

@@ -1,10 +1,13 @@
-/* C10 토큰 결제 배치. 카드·입력칸·선택지 모양과 색은 shared/ui/screen.css를 그대로 씀 */
-.c10 {
-  max-width: 768px;
-}
-
 .c10__form {
   gap: 20px;
+}
+
+.c10__balance {
+  text-align: right;
+}
+
+.c10__form > .payment-notice {
+  margin-bottom: 0;
 }
 
 .c10__form select {
@@ -75,11 +78,10 @@
 }
 
 .c10__submit {
-  width: 100%;
-  padding-block: 12px;
+  min-width: min(100%, 160px);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .c10__products {
     grid-template-columns: minmax(0, 1fr);
   }

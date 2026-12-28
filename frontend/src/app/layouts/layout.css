@@ -49,6 +49,8 @@
 }
 
 .side-menu {
+  font-size: 17px;
+  line-height: 1.5;
   width: 200px;
   flex-shrink: 0;
   border-right: 1px solid var(--border);
@@ -70,7 +72,7 @@
 
 .side-menu__link.active {
   color: var(--text-h);
-  font-weight: 600;
+  font-weight: 700;
   background: var(--code-bg);
 }
 
@@ -86,6 +88,12 @@
   border-bottom: 1px solid var(--border);
 }
 
+.side-menu__guide:has(> .side-menu__toggle[aria-expanded='false']) {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .side-menu__toggle {
   display: flex;
   align-items: center;
@@ -96,6 +104,7 @@
   background: none;
   color: var(--text);
   font: inherit;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -107,7 +116,7 @@
 
 .side-menu__link--sub {
   padding-left: 36px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .side-menu__link--sub:hover {
@@ -120,16 +129,7 @@
   padding: 24px;
 }
 
-/* 제작·문의 페이지 본문을 상단 로그아웃 버튼의 왼쪽 기준선까지 확장한다. */
-.layout__main > :is(
-    .support-list-page,
-    .o02-page,
-    .o03-page,
-    .o05-page,
-    .o06-page,
-    .c05-page,
-    .c06-page
-  ):not(.support-chat-page) {
+.layout__body > .layout__main > section:not(.support-chat-page) {
   box-sizing: border-box;
   inline-size: 100%;
   max-inline-size: calc(100% - 5.5rem);
@@ -179,15 +179,7 @@
     padding: 16px;
   }
 
-  .layout__main > :is(
-      .support-list-page,
-      .o02-page,
-      .o03-page,
-      .o05-page,
-      .o06-page,
-      .c05-page,
-      .c06-page
-    ):not(.support-chat-page) {
+  .layout__body > .layout__main > section:not(.support-chat-page) {
     max-inline-size: 100%;
   }
 }
@@ -318,4 +310,31 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* 문의 내역 기준. 페이지 최상단 헤더에만 적용한다. */
+.layout__main > section:not(.support-chat-page) > header:has(h1) {
+  align-items: flex-start;
+  margin-block-start: 0;
+  padding-block-start: 0;
+}
+
+.layout__main > section:not(.support-chat-page) > :is(header, .support-list-heading) h1 {
+  display: flex;
+  align-items: center;
+  min-block-size: 42px;
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.layout__main > section > header.production-apply__header h1 {
+  margin-bottom: 0.65rem;
+}
+
+.layout__main > section:not(.support-chat-page) > header:has(h1) > :is(.button, .screen__actions, .o03-header-actions, .o05-links, .o06-header-actions, .o07-header-actions, .o10-header-actions) {
+  margin-inline-start: auto;
+  justify-content: flex-end;
 }

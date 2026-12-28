@@ -97,12 +97,14 @@ function WithdrawalDialog({
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [agreed, setAgreed] = useState(false);
   const blocked = eligibility.blockers.length > 0;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     dialog?.showModal();
+    cancelRef.current?.focus();
     return () => {
       if (dialog?.open) dialog.close();
     };
@@ -111,25 +113,26 @@ function WithdrawalDialog({
   return (
     <dialog
       ref={dialogRef}
+      className="c16__withdrawal-dialog"
       aria-labelledby="withdrawal-dialog-title"
       onCancel={(event) => {
         event.preventDefault(); // Esc: 처리 중에는 닫지 않음
         if (!submitting) onClose();
       }}
     >
-      <h3 id="withdrawal-dialog-title">
+      <h2 id="withdrawal-dialog-title">
         {withdrawalRequested ? '탈퇴를 완료할까요?' : '탈퇴를 신청할까요?'}
-      </h3>
+      </h2>
       {!withdrawalRequested && (
         <p>
-          <strong>신청 후에는 철회할 수 없습니다.</strong> 새 제작·교체·충전도
-          할 수 없게 됩니다.
+          <strong>신청 후에는 철회할 수 없습니다.</strong> 새 제작·교체·충전도 할 수 없게 됩니다.
         </p>
       )}
       {blocked ? (
         <p>
-          아직 정리할 항목이 있어 지금은 신청만 접수됩니다. 항목이 정리된 뒤
-          다시 눌러 탈퇴를 완료해 주세요.
+          아직 정리할 항목이 있어 지금은 신청만 접수됩니다.
+          <br />
+          항목이 정리된 뒤 다시 눌러 탈퇴를 완료해 주세요.
         </p>
       ) : (
         <p>탈퇴가 바로 완료되고, 모든 챗봇이 종료되며 로그아웃됩니다.</p>
@@ -149,18 +152,19 @@ function WithdrawalDialog({
           : '탈퇴에 동의합니다.'}
       </label>
       {error && <p role="alert">{error}</p>}
-      <div>
+      <div className="screen__actions">
         <button
+          ref={cancelRef}
           type="button"
           className="button"
           disabled={submitting}
           onClick={onClose}
         >
           취소
-        </button>{' '}
+        </button>
         <button
           type="button"
-          className="button"
+          className="button button--primary"
           disabled={!agreed || submitting}
           onClick={onConfirm}
         >

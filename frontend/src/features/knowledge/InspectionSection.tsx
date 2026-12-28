@@ -6,7 +6,8 @@ import { generatePath, useNavigate } from 'react-router';
 import { paths } from '../../app/router/paths';
 import { ApiError } from '../../shared/api/ApiError';
 import { SubmitButton } from '../../shared/ui/SubmitButton';
-import { ConfirmAction } from '../chatbot/ConfirmAction';
+import { ReviewConfirmDialog } from '../production/ReviewConfirmDialog';
+import '../production/submissionReview.css';
 import { knowledgeApi } from './knowledgeApi';
 import {
   INSPECTION_QUESTION_MAX,
@@ -68,6 +69,7 @@ function InspectionChat({ jobId }: { jobId: string }) {
   const [value, setValue] = useState('');
   const [sending, setSending] = useState(false);
   const nextId = useRef(1);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const length = value.trim().length;
   const tooLong = length > INSPECTION_QUESTION_MAX;
@@ -81,6 +83,7 @@ function InspectionChat({ jobId }: { jobId: string }) {
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canSend) return;
+    inputRef.current?.focus({ preventScroll: true });
     const question = value.trim();
     const id = nextId.current++;
     setTurns((prev) => [...prev, { id, question }]);
@@ -143,11 +146,12 @@ function InspectionChat({ jobId }: { jobId: string }) {
 
       <form className="bot-form" onSubmit={(e) => void send(e)}>
         <label htmlFor="inspection-question">검수 질문</label>
-        <div className="bot-form__row">
+        <div className="kn-inspection-input">
           <textarea
+            ref={inputRef}
             id="inspection-question"
             className="kn-textarea"
-            rows={2}
+            rows={1}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
@@ -172,14 +176,14 @@ function InspectionChat({ jobId }: { jobId: string }) {
           >
             질문하기
           </SubmitButton>
+          <p
+            id="inspection-question-help"
+            className={tooLong ? 'bot-error' : 'bot-muted'}
+          >
+            {tooLong ? `${INSPECTION_QUESTION_MAX} 자 이하로 줄여 주세요. ` : ''}
+            {length}/{INSPECTION_QUESTION_MAX} 자
+          </p>
         </div>
-        <p
-          id="inspection-question-help"
-          className={tooLong ? 'bot-error' : 'bot-muted'}
-        >
-          {tooLong ? `${INSPECTION_QUESTION_MAX} 자 이하로 줄여 주세요. ` : ''}
-          {length}/{INSPECTION_QUESTION_MAX} 자
-        </p>
       </form>
     </section>
   );
@@ -234,6 +238,7 @@ function Approve({
   onChanged: () => void;
 }) {
   const navigate = useNavigate();
+  const approvalDialog = useRef<HTMLDialogElement>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -266,7 +271,12 @@ function Approve({
         승인하면 챗봇이 켜지고 설치 코드를 쓸 수 있게 됩니다. 기본 토큰 100개는
         챗봇당 한 번만 지급됩니다.
       </p>
-      <p>
+      {error && (
+        <p className="bot-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="kn-approve-actions">
         <label>
           <input
             type="checkbox"
@@ -276,25 +286,22 @@ function Approve({
           />{' '}
           위 검수 채팅 등으로 실제 답변을 직접 확인했습니다.
         </label>
-      </p>
-      {confirmed ? (
-        <ConfirmAction
-          label="최종 승인"
-          warning="승인하면 되돌릴 수 없습니다."
-          confirmLabel="승인 확인"
-          pending={pending}
-          onConfirm={() => void approve()}
-        />
-      ) : (
-        <button type="button" className="button" disabled>
-          최종 승인
+        <button
+          type="button"
+          className="button button--primary"
+          disabled={!confirmed || pending}
+          onClick={() => approvalDialog.current?.showModal()}
+        >
+          {pending ? '승인 중…' : '최종 승인'}
         </button>
-      )}
-      {error && (
-        <p className="bot-error" role="alert">
-          {error}
-        </p>
-      )}
+      </div>
+      <ReviewConfirmDialog
+        dialog={approvalDialog}
+        title="최종 승인하시겠습니까?"
+        message="승인하면 되돌릴 수 없습니다."
+        confirmLabel="승인"
+        onConfirm={() => void approve()}
+      />
     </section>
   );
 }

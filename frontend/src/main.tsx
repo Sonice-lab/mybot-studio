@@ -5,6 +5,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './index.css';
 import './shared/styles/fonts.css';
+import './shared/styles/accountAndRefund.css';
 import { AuthProvider } from './app/providers/AuthProvider';
 import { AppRouter } from './app/router/routes';
 

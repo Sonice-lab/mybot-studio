@@ -1,3 +1,4 @@
+import '../payment/paymentNotice.css';
 import { useState } from 'react';
 import { generatePath, Link } from 'react-router';
 import { paths } from '../../app/router/paths';
@@ -227,7 +228,7 @@ export function QuotePaymentActions({
   const busy = running !== null;
   const roomPath = generatePath(paths.C04, { roomId: job.roomId });
   const paymentNotice = notice && (
-    <p className={`c06-notice c06-notice--${notice.kind}`} role={notice.kind === 'alert' ? 'alert' : 'status'}>
+    <p className={`payment-notice payment-notice--${notice.kind}`} role={notice.kind === 'alert' ? 'alert' : 'status'}>
       {notice.text}
     </p>
   );

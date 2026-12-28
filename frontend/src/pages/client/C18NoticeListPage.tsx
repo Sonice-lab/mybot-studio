@@ -6,9 +6,6 @@ import '../../features/board/board.css';
 export function C18NoticeListPage() {
   return (
     <section className="board-page">
-      <header className="board-page__header">
-        <h1>공지</h1>
-      </header>
       <PostListView detailPath={paths.C18_DETAIL} />
     </section>
   );

@@ -1,3 +1,4 @@
+import { Pagination } from '../../shared/ui/Pagination';
 import { useState } from 'react';
 import {
   generatePath,
@@ -22,7 +23,7 @@ import '../../features/payment/paymentManage.css';
 function PaymentList() {
   const navigate = useNavigate();
   const [input, setInput] = useState('');
-  const { state, more, reload, loadMore } = usePaymentHistory();
+  const { state, more, reload, pagination } = usePaymentHistory(10);
 
   return (
     <section className="o10-page o10-list-page">
@@ -115,22 +116,16 @@ function PaymentList() {
                 </tbody>
               </table>
             </div>
-            {more === 'error' && (
-              <p role="alert">추가 결제 내역을 불러오지 못했습니다.</p>
-            )}
-            {state.nextCursor && (
-              <div className="o10-actions">
-                <button
-                  className="button"
-                  disabled={more === 'loading'}
-                  onClick={() => void loadMore()}
-                >
-                  {more === 'loading' ? '불러오는 중…' : '더 보기'}
-                </button>
-              </div>
-            )}
           </>
         ))}
+      {pagination && (
+        <>
+          {more === 'error' && (
+            <p role="alert">결제 내역을 불러오지 못했습니다. 다시 시도해 주세요.</p>
+          )}
+          <Pagination label="결제 내역 페이지" {...pagination} />
+        </>
+      )}
     </section>
   );
 }

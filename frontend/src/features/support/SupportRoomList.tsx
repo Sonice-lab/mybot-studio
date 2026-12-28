@@ -1,3 +1,4 @@
+import { Pagination } from '../../shared/ui/Pagination';
 import { useEffect, useState } from 'react';
 import { generatePath, Link, useLocation, useSearchParams } from 'react-router';
 import { useAuth } from '../../app/providers/useAuth';
@@ -6,8 +7,10 @@ import { ErrorView } from '../../shared/ui/ErrorView';
 import { LoadingView } from '../../shared/ui/LoadingView';
 import { ConsultationStartButton } from './ConsultationStartButton';
 import { formatActivity, listRooms, roomError } from './supportApi';
-import type { RoomPage } from './supportApi';
 import './support.css';
+
+const ROOM_PAGE_SIZE = 5;
+type RoomPage = Awaited<ReturnType<typeof listRooms>>;
 
 const savedInquiryPages = new Map<string, RoomPage>();
 const pageCacheLimit = 30;
@@ -77,7 +80,7 @@ function RoomList({
           unassigned,
           operatorId,
           customerPreview: !operator,
-          limit: 5,
+          limit: ROOM_PAGE_SIZE,
         });
         if (disposed) return;
         if (operator) {
@@ -128,10 +131,10 @@ function RoomList({
     else setParams(next);
   }
 
-  function goToPage(stack: string[]) {
+  function goToPage(number: number) {
     const next = new URLSearchParams(params);
     next.delete('cursor');
-    stack.forEach((value) => next.append('cursor', value));
+    for (let i = 1; i < number; i++) next.append('cursor', 'activity:' + i * ROOM_PAGE_SIZE);
     setParams(next);
   }
 
@@ -293,34 +296,14 @@ function RoomList({
           </>
         )}
       </div>
-      {!error &&
-        page &&
-        (cursors.length > 0 || (page.hasMore && page.nextCursor)) && (
-          <nav
-            className="support-toolbar support-pagination"
-            aria-label="문의 목록 페이지"
-          >
-            <button
-              type="button"
-              className="button"
-              disabled={!cursor}
-              onClick={() => goToPage(cursors.slice(0, -1))}
-            >
-              이전
-            </button>
-            <span>{cursors.length + 1} 페이지</span>
-            <button
-              type="button"
-              className="button"
-              disabled={!page.hasMore || !page.nextCursor}
-              onClick={() => {
-                if (page.nextCursor) goToPage([...cursors, page.nextCursor]);
-              }}
-            >
-              다음
-            </button>
-          </nav>
-        )}
+      {!error && page && (
+        <Pagination
+          label="문의 목록 페이지"
+          page={cursors.length + 1}
+          totalPages={page.totalPages}
+          onChange={goToPage}
+        />
+      )}
     </section>
   );
 }
