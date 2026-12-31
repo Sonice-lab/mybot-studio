@@ -14,6 +14,44 @@
 
 아직 구현하지 않은 기능은 [PRD 6장](docs/prd.md#6-개발-범위-및-우선순위)에 있습니다.
 
+## 활용 공공데이터
+
+| 항목 | 내용 |
+| --- | --- |
+| 자료명 | 2026년 청년일자리도약장려금 사업운영 지침 일부 개정안(2026.10월) |
+| 제공기관 | 고용노동부 |
+| 출처 | [고용노동부 공지사항](https://www.moel.go.kr/news/notice/noticeView.do?bbs_seq=20261000802) (2026-10-22 게시) |
+| 원본 형식 | PDF, 198쪽 |
+| 활용 위치 | 청년일자리 지원사업 운영기관 예시 사이트(agency)의 챗봇 |
+
+수집·가공 과정
+
+1. 고용노동부 공지사항에서 지침 PDF를 내려받습니다.
+2. 참여 요건, 지원 내용, 신청 절차, 지급 제한을 추려 10쪽, 20개 조항의 안내 문서로 재구성합니다.
+3. 재구성한 PDF를 챗봇에 등록하면 텍스트 추출 → 청킹 → 임베딩을 거쳐 MySQL에 저장됩니다.
+
+> 재구성한 문서의 기관명과 상담 정보는 시연용 가상 정보입니다. 실제 지침과 다를 수 있으므로 신청 전에는 고용노동부 공식 안내를 확인하세요.
+
+## 생성형 AI 활용
+
+| 단계 | 내용 |
+| --- | --- |
+| 임베딩 | Voyage로 PDF 조각과 질문을 벡터로 변환 |
+| 검색 | 의미 검색과 키워드 검색(MySQL FULLTEXT) 결과를 RRF로 결합해 근거 3개 선택 |
+| 답변 | Claude가 선택된 근거만으로 답변 생성. 근거가 없으면 답하지 않고 문의처 안내 |
+| 연속 질문 | 최근 대화를 반영해 질문을 재구성한 뒤 검색 |
+
+```mermaid
+flowchart LR
+    A[PDF 등록] --> B[텍스트 추출·청킹]
+    B --> C[임베딩]
+    C --> D[(MySQL)]
+    Q[방문자 질문] --> R[하이브리드 검색]
+    D --> R
+    R -->|근거 있음| L[Claude 답변 생성]
+    R -->|근거 없음| N[문의처 안내]
+```
+
 ## 폴더 구조
 
 | 폴더 | 내용 |
@@ -24,7 +62,7 @@
 | `docs/` | 설계·운영 문서와 테스트 결과. 아래 [문서](#문서) 참고 |
 | `.run/` | IntelliJ 공유 실행 설정 |
 
-## 버전 요약
+## 기술 스택
 
 | 영역 | 항목 | 버전 |
 | --- | --- | --- |
@@ -42,6 +80,8 @@
 | | EC2 | 1대, `t4g.small` (메모리 2GB) |
 | | RDS | MySQL 8.4 |
 | | S3 | PDF 원본 저장 |
+| 외부 연동 | 생성형 AI | Claude (답변), Voyage (임베딩) |
+| | 결제·로그인 | 포트원 V2, Google OAuth |
 | 이미지 저장소 | GHCR | GitHub Container Registry |
 
 ## 문서
@@ -75,13 +115,29 @@
 
    ```powershell
    cd frontend
-   npm install
+   npm ci
    npm run dev
    ```
 
 로컬 MySQL 끄기: `docker compose -f infra/docker-compose.yml down` (데이터 유지, `-v`를 붙이면 데이터까지 삭제)
 
-자세한 내용은 Wiki [개발-환경-세팅](https://github.com/Sonice-lab/mybot-studio/wiki/개발-환경-세팅)을 봅니다.
+### 환경 변수
+
+- API 키, DB 접속 정보, JWT 비밀키는 소스코드에 넣지 않고 환경 변수로 분리합니다.
+- 필요한 항목은 [`infra/.env.example`](infra/.env.example)에 있습니다. 실제 값을 넣은 `.env`는 커밋하지 않습니다.
+
+### 테스트
+
+Docker Desktop을 켠 상태에서 실행합니다.
+
+```powershell
+cd backend
+.\gradlew.bat test
+```
+
+통합 테스트 3차(v0.1.9) 결과: 81개 중 통과 72, 일부 통과 3, 실패 0, 미실시 6. 자세한 내용은 [3차 결과](docs/integration-test-3-results.md)에 있습니다.
+
+개발 환경 설정은 Wiki [개발-환경-세팅](https://github.com/Sonice-lab/mybot-studio/wiki/개발-환경-세팅)을 봅니다.
 
 ## PR 규칙
 
